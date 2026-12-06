@@ -22,6 +22,9 @@ export default {
     "boxhilltravel.departure": "团期管理"
   },
   login: {
+    eyebrow: "后台登录",
+    subtitle: "登录以管理线路、订单和网站内容。",
+    copyright: "© {year} BoxHillTravel LLC 版权所有",
     username: "用户名",
     password: "密码",
     login: "登 录",
