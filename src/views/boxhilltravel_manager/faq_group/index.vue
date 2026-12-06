@@ -130,6 +130,7 @@ import { useSearchToggle } from '@/hooks/form/useSearchToggle';
 import { useTableSelection } from '@/hooks/table/useTableSelection';
 import modal from '@/plugins/modal';
 import { useDict } from '@/utils/dict';
+import { useBoxhillI18n } from '../useBoxhillI18n';
 
 const { holidays_faq_module } = toRefs<any>(useDict('holidays_faq_module'));
 
