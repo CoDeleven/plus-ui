@@ -4,9 +4,9 @@
       <el-form ref="loginRef" :model="loginForm" :rules="loginRules" class="login-form">
         <div class="title-box">
           <div>
-            <p class="eyebrow">Workspace Sign In</p>
-            <h3 class="title">{{ title }}</h3>
-            <p class="subtitle">使用当前账号体系登录到业务工作台。</p>
+            <p class="eyebrow">{{ $t('login.eyebrow') }}</p>
+            <h3 class="title"><img :src="logoFull" :alt="title" class="title-logo" /></h3>
+            <p class="subtitle">{{ $t('login.subtitle') }}</p>
           </div>
           <lang-select />
         </div>
@@ -89,7 +89,7 @@
     </div>
 
     <div class="el-login-footer">
-      <span>Copyright © 2018-{{ currentYear }} 疯狂的狮子Li All Rights Reserved.</span>
+      <span>{{ $t('login.copyright', { year: currentYear }) }}</span>
     </div>
   </div>
 </template>
@@ -102,6 +102,7 @@ import { authRouterUrl } from '@/api/system/social/auth';
 import { LoginData } from '@/api/types';
 import { HttpStatus } from '@/enums/RespEnum';
 import { useUserStore } from '@/store/modules/user';
+import logoFull from '@/assets/logo/logo-full.png';
 
 const title = import.meta.env.VITE_APP_TITLE;
 const currentYear = new Date().getFullYear();
@@ -371,6 +372,13 @@ onMounted(() => {
     letter-spacing: -0.03em;
   }
 
+  .title-logo {
+    display: block;
+    height: 52px;
+    width: auto;
+    max-width: 100%;
+  }
+
   .subtitle {
     margin: 8px 0 0;
     color: var(--app-text-muted);
@@ -543,6 +551,10 @@ onMounted(() => {
 
   .title-box {
     flex-direction: column;
+
+    .title-logo {
+      height: 42px;
+    }
   }
 
   .social-panel {

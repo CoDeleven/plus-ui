@@ -22,6 +22,9 @@ export default {
     "boxhilltravel.departure": "Departures"
   },
   login: {
+    eyebrow: "Admin Sign In",
+    subtitle: "Sign in to manage tours, bookings and website content.",
+    copyright: "© {year} BoxHillTravel LLC. All rights reserved.",
     username: "Username",
     password: "Password",
     login: "Login",
