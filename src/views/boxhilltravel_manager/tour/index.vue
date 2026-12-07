@@ -115,16 +115,24 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('countriesShort')" align="center" prop="countryNames" min-width="96">
+        <el-table-column :label="bt('countriesShort')" align="center" prop="countryNames" width="136">
           <template #default="scope">
             <div v-if="scope.row.countryNames?.length" class="tour-country-flags">
-              <template v-for="(country, idx) in countryFlagsOf(scope.row.countryNames)" :key="`${country.name}-${idx}`">
+              <template v-for="(country, idx) in visibleFlags(scope.row.countryNames)" :key="`${country.name}-${idx}`">
                 <el-tooltip :content="country.name" placement="top" :show-after="150">
-                  <span v-if="country.emoji" class="tour-flag tour-flag--emoji" role="img" :aria-label="country.name">{{ country.emoji }}</span>
+                  <img v-if="country.image" class="tour-flag tour-flag--img" :src="country.image" :alt="country.name" />
                   <span v-else-if="country.code" class="tour-flag tour-flag--code" role="img" :aria-label="country.name">{{ country.code }}</span>
-                  <span v-else class="tour-flag tour-flag--name">{{ country.name }}</span>
+                  <span v-else class="tour-flag-name">{{ country.name }}</span>
                 </el-tooltip>
               </template>
+              <el-tooltip v-if="scope.row.countryNames.length > MAX_FLAGS" placement="top" :show-after="150">
+                <template #content>
+                  <div class="tour-country-tooltip">
+                    <div v-for="(name, idx) in scope.row.countryNames" :key="`${name}-${idx}`">{{ name }}</div>
+                  </div>
+                </template>
+                <span class="tour-flag tour-flag--more">+{{ scope.row.countryNames.length - (MAX_FLAGS - 1) }}</span>
+              </el-tooltip>
             </div>
             <span v-else>-</span>
           </template>
@@ -476,7 +484,13 @@ import modal from '@/plugins/modal';
 import { checkPermi } from '@/utils/permission';
 import tab from '@/plugins/tab';
 import { globalHeaders, download as requestDownload } from '@/utils/request';
-import { countryFlagsOf } from './countryFlag';
+import { countryFlagsOf, MAX_FLAGS } from './countryFlag';
+
+/** All flags when there are up to 4 countries, otherwise the first 3 (a "+N" badge follows) */
+const visibleFlags = (names: unknown) => {
+  const flags = countryFlagsOf(names);
+  return flags.length > MAX_FLAGS ? flags.slice(0, MAX_FLAGS - 1) : flags;
+};
 
 const { bt } = useBoxhillI18n();
 
@@ -1063,38 +1077,52 @@ onMounted(() => {
   flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
+  /* at most 2 rows of 18px flags */
+  max-height: 41px;
+  overflow: hidden;
 }
 
+/* Every flag, code badge and "+N" badge is the same 24x18 (4:3) box */
 .tour-flag {
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  width: 24px;
+  height: 18px;
+  border-radius: 2px;
+  cursor: default;
+}
+
+.tour-flag--img {
+  display: block;
+  object-fit: cover;
+  /* subtle edge so white flags (Japan) stay visible */
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.14);
+}
+
+.tour-flag--code,
+.tour-flag--more {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  cursor: default;
-  line-height: 1;
-}
-
-.tour-flag--emoji {
-  font-size: 20px;
-  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Twemoji Mozilla', sans-serif;
-}
-
-/* Where flag emoji cannot be drawn (Windows): a small flag-shaped badge with the ISO code */
-.tour-flag--code {
-  min-width: 26px;
-  height: 18px;
-  padding: 0 3px;
-  border-radius: 3px;
   border: 1px solid var(--el-border-color);
   background: var(--el-fill-color-light);
   color: var(--el-text-color-regular);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 600;
-  letter-spacing: 0.5px;
+  line-height: 1;
 }
 
-.tour-flag--name {
+.tour-flag--more {
+  width: auto;
+  min-width: 24px;
+  padding: 0 3px;
+  color: var(--el-text-color-secondary);
+}
+
+.tour-flag-name {
   font-size: 12px;
+  line-height: 18px;
   color: var(--el-text-color-regular);
 }
 
