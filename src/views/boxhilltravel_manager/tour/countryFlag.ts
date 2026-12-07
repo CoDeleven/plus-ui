@@ -1,9 +1,9 @@
 /**
  * Country name -> ISO 3166-1 alpha-2 code, and flag rendering helpers for the Tour List.
  *
- * Flags are emoji built from the ISO code (no network, no extra dependency). Windows does not
- * draw flag emoji (it shows two letters), so supportsFlagEmoji() checks once with a canvas and
- * the page falls back to a small code badge ("VN") when flags cannot be drawn.
+ * Flags are emoji built from the ISO code (no network, no extra dependency), drawn once to a small
+ * 4:3 image so they all share one size. Windows does not draw flag emoji (it shows two letters), so
+ * supportsFlagEmoji() checks once and the page falls back to a same-size code badge ("VN").
  */
 
 const COUNTRY_CODES: Record<string, string> = {
@@ -218,16 +218,75 @@ export const supportsFlagEmoji = (): boolean => {
   return flagSupportCache;
 };
 
-export type CountryFlag = { name: string; code?: string; emoji?: string };
+const EMOJI_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji","Twemoji Mozilla",sans-serif';
+const flagImageCache = new Map<string, string | undefined>();
 
-/** One entry per country: emoji when it can be drawn, otherwise the code; unmapped names keep the name */
+/**
+ * The flag emoji drawn on a canvas, trimmed to the flag itself and stretched to a 4:3 image
+ * (48x36, shown at 24x18). This gives every flag the same size and shape on every system,
+ * so it can get rounded corners and a border. Returns undefined when it cannot be drawn.
+ */
+export const flagImageOf = (code: string): string | undefined => {
+  if (flagImageCache.has(code)) return flagImageCache.get(code);
+  let url: string | undefined;
+  try {
+    const size = 96;
+    const src = document.createElement('canvas');
+    src.width = src.height = size;
+    const sctx = src.getContext('2d', { willReadFrequently: true });
+    if (sctx) {
+      sctx.textBaseline = 'middle';
+      sctx.textAlign = 'center';
+      sctx.font = `72px ${EMOJI_FONT}`;
+      sctx.fillText(flagEmojiOf(code), size / 2, size / 2);
+      const px = sctx.getImageData(0, 0, size, size).data;
+      let minX = size, minY = size, maxX = -1, maxY = -1;
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          if (px[(y * size + x) * 4 + 3] > 16) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+      if (maxX > minX && maxY > minY) {
+        // Trim a pixel of anti-aliased edge (and Apple's rounded corners) on each side
+        const inset = 2;
+        const sx = minX + inset, sy = minY + inset;
+        const sw = maxX - minX + 1 - inset * 2, sh = maxY - minY + 1 - inset * 2;
+        const out = document.createElement('canvas');
+        out.width = 48;
+        out.height = 36;
+        const octx = out.getContext('2d');
+        if (octx) {
+          octx.imageSmoothingQuality = 'high';
+          octx.drawImage(src, sx, sy, sw, sh, 0, 0, 48, 36);
+          url = out.toDataURL('image/png');
+        }
+      }
+    }
+  } catch {
+    url = undefined;
+  }
+  flagImageCache.set(code, url);
+  return url;
+};
+
+export type CountryFlag = { name: string; code?: string; image?: string };
+
+/** One entry per country: a flag image when it can be drawn, otherwise the code; unmapped names keep the name */
 export const countryFlagsOf = (names: unknown): CountryFlag[] => {
   if (!Array.isArray(names)) return [];
-  const useEmoji = supportsFlagEmoji();
+  const useImage = supportsFlagEmoji();
   return names
     .filter((n) => typeof n === 'string' && n.trim())
     .map((name: string) => {
       const code = countryCodeOf(name);
-      return { name: name.trim(), code, emoji: code && useEmoji ? flagEmojiOf(code) : undefined };
+      return { name: name.trim(), code, image: code && useImage ? flagImageOf(code) : undefined };
     });
 };
+
+/** Up to 4 countries are all shown; more than 4 shows the first 3 plus a "+N" badge */
+export const MAX_FLAGS = 4;
