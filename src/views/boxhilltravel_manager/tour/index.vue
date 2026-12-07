@@ -91,20 +91,18 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('publishShort')" align="center" prop="status" width="138">
+        <el-table-column :label="bt('publishShort')" align="center" prop="status" width="72">
           <template #default="scope">
-            <div class="tour-status-cell">
-              <el-tag size="small" :type="scope.row.status === statusActiveValue ? 'success' : 'info'" disable-transitions>
-                {{ scope.row.status === statusActiveValue ? bt('published') : bt('draft') }}
-              </el-tag>
+            <el-tooltip :content="scope.row.status === statusActiveValue ? bt('published') : bt('draft')" placement="top" :show-after="300">
               <el-switch
                 v-model="scope.row.status"
                 size="small"
                 :active-value="statusActiveValue"
                 :inactive-value="statusInactiveValue"
+                :aria-label="scope.row.status === statusActiveValue ? bt('published') : bt('draft')"
                 @change="handleStatusChange(scope.row)"
               />
-            </div>
+            </el-tooltip>
           </template>
         </el-table-column>
         <el-table-column :label="bt('days')" align="center" prop="durationDays" width="64" />
@@ -117,39 +115,30 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('countriesShort')" align="center" prop="countryNames" min-width="108">
+        <el-table-column :label="bt('countriesShort')" align="center" prop="countryNames" min-width="96">
           <template #default="scope">
-            <el-tooltip
-              v-if="scope.row.countryNames?.length"
-              placement="top"
-              effect="dark"
-              popper-class="tour-country-tooltip"
-            >
-              <template #content>
-                <div class="tour-country-tooltip-content">
-                  <div v-for="country in scope.row.countryNames" :key="country">{{ country }}</div>
-                </div>
+            <div v-if="scope.row.countryNames?.length" class="tour-country-flags">
+              <template v-for="(country, idx) in countryFlagsOf(scope.row.countryNames)" :key="`${country.name}-${idx}`">
+                <el-tooltip :content="country.name" placement="top" :show-after="150">
+                  <span v-if="country.emoji" class="tour-flag tour-flag--emoji" role="img" :aria-label="country.name">{{ country.emoji }}</span>
+                  <span v-else-if="country.code" class="tour-flag tour-flag--code" role="img" :aria-label="country.name">{{ country.code }}</span>
+                  <span v-else class="tour-flag tour-flag--name">{{ country.name }}</span>
+                </el-tooltip>
               </template>
-              <span class="tour-country-summary">
-                <span class="tour-country-first">{{ scope.row.countryNames[0] }}</span>
-                <el-tag v-if="scope.row.countryNames.length > 1" size="small" class="tour-country-more">
-                  +{{ scope.row.countryNames.length - 1 }}
-                </el-tag>
-              </span>
-            </el-tooltip>
+            </div>
             <span v-else>-</span>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('priceShort')" align="right" prop="salePrice" width="112">
+        <el-table-column :label="bt('priceShort')" align="right" prop="salePrice" width="120">
           <template #default="scope">
             <div class="tour-price">
-              <span class="tour-price-sale">{{ formatPrice(scope.row.salePrice) }} <small>{{ scope.row.currency }}</small></span>
-              <span v-if="hasDetailValue(scope.row.basePrice) && scope.row.basePrice !== scope.row.salePrice" class="tour-price-base">{{ formatPrice(scope.row.basePrice) }}</span>
-              <span v-if="hasDetailValue(scope.row.singleSupplement) && Number(scope.row.singleSupplement) > 0" class="tour-price-extra" :title="bt('singleSupplement')">{{ bt('singleSuppShort') }} {{ formatPrice(scope.row.singleSupplement) }}</span>
+              <span class="tour-price-sale">{{ formatMoney(scope.row.salePrice, scope.row.currency) }}</span>
+              <span v-if="hasDetailValue(scope.row.basePrice) && Number(scope.row.basePrice) !== Number(scope.row.salePrice)" class="tour-price-base">{{ formatMoney(scope.row.basePrice, scope.row.currency) }}</span>
+              <span v-if="hasDetailValue(scope.row.singleSupplement) && Number(scope.row.singleSupplement) > 0" class="tour-price-extra" :title="bt('singleSupplement')">{{ bt('singleSuppShort') }} {{ formatMoney(scope.row.singleSupplement, scope.row.currency) }}</span>
             </div>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('sort')" align="center" prop="sortOrder" width="76">
+        <el-table-column :label="bt('sort')" align="center" prop="sortOrder" width="100">
           <template #default="scope">
             <el-input-number
               v-model="scope.row.sortOrder"
@@ -159,7 +148,7 @@
               size="small"
               :controls="false"
               :disabled="!canEditTour"
-              style="width: 46px"
+              class="tour-sort-input"
               @change="(value: number | undefined, oldValue: number | undefined) => handleSortChange(scope.row, value, oldValue)"
             />
           </template>
@@ -487,6 +476,7 @@ import modal from '@/plugins/modal';
 import { checkPermi } from '@/utils/permission';
 import tab from '@/plugins/tab';
 import { globalHeaders, download as requestDownload } from '@/utils/request';
+import { countryFlagsOf } from './countryFlag';
 
 const { bt } = useBoxhillI18n();
 
@@ -655,10 +645,37 @@ const categoryTags = (row: Partial<TourVO>): CategoryTag[] => {
   return tags;
 };
 
-const formatPrice = (value: unknown) => {
+const DEFAULT_CURRENCY = 'USD';
+
+/** ISO currency code for a row: the value itself, or the code inside its dict label; USD when empty/unknown */
+const currencyCodeOf = (currency: unknown): string => {
+  if (!hasDetailValue(currency)) return DEFAULT_CURRENCY;
+  const candidates = [String(currency), findDictLabel(holidays_currency_unit.value, currency) || ''];
+  for (const text of candidates) {
+    const match = text.toUpperCase().match(/\b[A-Z]{3}\b/);
+    if (match) {
+      try {
+        new Intl.NumberFormat('en-US', { style: 'currency', currency: match[0] });
+        return match[0];
+      } catch {
+        /* not a currency code, keep looking */
+      }
+    }
+  }
+  return DEFAULT_CURRENCY;
+};
+
+/** "$2,590" for USD; other currencies get their own symbol (e.g. "A$2,590") */
+const formatMoney = (value: unknown, currency?: unknown) => {
   if (!hasDetailValue(value)) return '-';
   const num = Number(value);
-  return Number.isFinite(num) ? num.toLocaleString('en-AU', { maximumFractionDigits: 2 }) : String(value);
+  if (!Number.isFinite(num)) return String(value);
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: currencyCodeOf(currency),
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2
+  }).format(num);
 };
 
 const handleRowMore = (command: string, row: Partial<TourVO>) => {
@@ -971,10 +988,12 @@ onMounted(() => {
   color: var(--el-text-color-secondary);
 }
 
-.tour-status-cell {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+.tour-sort-input {
+  width: 64px;
+}
+
+.tour-sort-input :deep(.el-input__inner) {
+  text-align: center;
 }
 
 .tour-category-tags {
@@ -1039,22 +1058,44 @@ onMounted(() => {
   font-size: 12px;
 }
 
-.tour-country-first {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.tour-country-flags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
 }
 
-.tour-country-summary {
+.tour-flag {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  max-width: 100%;
+  cursor: default;
+  line-height: 1;
 }
 
-.tour-country-more {
-  flex-shrink: 0;
+.tour-flag--emoji {
+  font-size: 20px;
+  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Twemoji Mozilla', sans-serif;
+}
+
+/* Where flag emoji cannot be drawn (Windows): a small flag-shaped badge with the ISO code */
+.tour-flag--code {
+  min-width: 26px;
+  height: 18px;
+  padding: 0 3px;
+  border-radius: 3px;
+  border: 1px solid var(--el-border-color);
+  background: var(--el-fill-color-light);
+  color: var(--el-text-color-regular);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+
+.tour-flag--name {
+  font-size: 12px;
+  color: var(--el-text-color-regular);
 }
 
 .tour-detail-descriptions :deep(.el-descriptions__label) {
@@ -1063,9 +1104,3 @@ onMounted(() => {
 }
 </style>
 
-<style>
-.tour-country-tooltip-content {
-  line-height: 1.8;
-  white-space: nowrap;
-}
-</style>
