@@ -7,46 +7,53 @@
             <div><h3>{{ bt('filters') }}</h3></div>
           </div>
         </template>
-        <el-form ref="queryFormRef" :model="queryParams" :inline="true" class="query-form">
+        <el-form ref="queryFormRef" :model="queryParams" label-position="top" class="tour-filter-form" @submit.prevent>
+          <div class="tour-filter-grid">
             <el-form-item :label="bt('tourCode')" prop="code">
-              <el-input v-model="queryParams.code" :placeholder="bt('enterTourCode')" clearable @keyup.enter="handleQuery" />
+              <el-input v-model="queryParams.code" :placeholder="bt('searchCodePlaceholder')" clearable @keyup.enter="handleQuery" />
             </el-form-item>
             <el-form-item :label="bt('tourName')" prop="name">
-              <el-input v-model="queryParams.name" :placeholder="bt('enterTourName')" clearable @keyup.enter="handleQuery" />
-            </el-form-item>
-            <el-form-item :label="bt('countriesVisited')" prop="countryName">
-              <el-input v-model="queryParams.countryName" :placeholder="bt('enterCountryName')" clearable @keyup.enter="handleQuery" />
-            </el-form-item>
-            <el-form-item :label="bt('travelStyle')" prop="travelStyle">
-              <el-select v-model="queryParams.travelStyle" :placeholder="bt('selectTravelStyle')" clearable >
-                <el-option v-for="dict in holidays_tour_travel_style" :key="dict.value" :label="dict.label" :value="dict.value"/>
-              </el-select>
-            </el-form-item>
-            <el-form-item :label="bt('serviceLevel')" prop="serviceLevel">
-              <el-select v-model="queryParams.serviceLevel" :placeholder="bt('selectServiceLevel')" clearable >
-                <el-option v-for="dict in holidays_tour_service_level" :key="dict.value" :label="dict.label" :value="dict.value"/>
-              </el-select>
-            </el-form-item>
-            <el-form-item :label="bt('physicalRating')" prop="physicalRating">
-              <el-select v-model="queryParams.physicalRating" :placeholder="bt('selectPhysicalRating')" clearable >
-                <el-option v-for="dict in holidays_tour_physical_rating" :key="dict.value" :label="dict.label" :value="dict.value"/>
-              </el-select>
-            </el-form-item>
-            <el-form-item :label="bt('tourType')" prop="tripType">
-              <el-select v-model="queryParams.tripType" :placeholder="bt('selectTourType')" clearable >
-                <el-option v-for="dict in holidays_tour_trip_type" :key="dict.value" :label="dict.label" :value="dict.value"/>
-              </el-select>
+              <el-input v-model="queryParams.name" :placeholder="bt('searchNamePlaceholder')" clearable @keyup.enter="handleQuery" />
             </el-form-item>
             <el-form-item :label="bt('publishStatus')" prop="status">
-              <el-select v-model="queryParams.status" :placeholder="bt('selectPublishStatus')" clearable >
-                <el-option :label="bt('enabled')" :value="0" />
-                <el-option :label="bt('disabled')" :value="1" />
+              <el-select v-model="queryParams.status" :placeholder="bt('anyStatus')" clearable>
+                <el-option :label="bt('published')" :value="statusActiveValue" />
+                <el-option :label="bt('unpublished')" :value="statusInactiveValue" />
               </el-select>
             </el-form-item>
-            <el-form-item>
+            <el-form-item :label="bt('countriesVisited')" prop="countryName">
+              <el-input v-model="queryParams.countryName" :placeholder="bt('countryPlaceholder')" clearable @keyup.enter="handleQuery" />
+            </el-form-item>
+            <div v-show="showMoreFilters" class="tour-filter-spacer" aria-hidden="true"></div>
+            <el-form-item v-show="showMoreFilters" :label="bt('travelStyle')" prop="travelStyle">
+              <el-select v-model="queryParams.travelStyle" :placeholder="bt('anyStatus')" clearable>
+                <el-option v-for="dict in holidays_tour_travel_style" :key="dict.value" :label="dict.label" :value="dict.value" />
+              </el-select>
+            </el-form-item>
+            <el-form-item v-show="showMoreFilters" :label="bt('serviceLevel')" prop="serviceLevel">
+              <el-select v-model="queryParams.serviceLevel" :placeholder="bt('anyStatus')" clearable>
+                <el-option v-for="dict in holidays_tour_service_level" :key="dict.value" :label="dict.label" :value="dict.value" />
+              </el-select>
+            </el-form-item>
+            <el-form-item v-show="showMoreFilters" :label="bt('physicalRating')" prop="physicalRating">
+              <el-select v-model="queryParams.physicalRating" :placeholder="bt('anyStatus')" clearable>
+                <el-option v-for="dict in holidays_tour_physical_rating" :key="dict.value" :label="dict.label" :value="dict.value" />
+              </el-select>
+            </el-form-item>
+            <el-form-item v-show="showMoreFilters" :label="bt('tourType')" prop="tripType">
+              <el-select v-model="queryParams.tripType" :placeholder="bt('anyStatus')" clearable>
+                <el-option v-for="dict in holidays_tour_trip_type" :key="dict.value" :label="dict.label" :value="dict.value" />
+              </el-select>
+            </el-form-item>
+            <div class="tour-filter-actions">
+              <el-button link type="primary" class="tour-filter-more" @click="showMoreFilters = !showMoreFilters">
+                {{ showMoreFilters ? bt('fewerFilters') : bt('moreFilters') }}
+                <el-icon class="el-icon--right"><component :is="showMoreFilters ? 'ArrowUp' : 'ArrowDown'" /></el-icon>
+              </el-button>
               <el-button type="primary" icon="Search" @click="handleQuery">{{ bt('search') }}</el-button>
               <el-button icon="Refresh" @click="resetQuery">{{ bt('reset') }}</el-button>
-            </el-form-item>
+            </div>
+          </div>
         </el-form>
       </el-card>
     </div>
@@ -59,65 +66,58 @@
           </div>
           <div class="toolbar-actions">
             <el-button type="primary" plain icon="Plus" @click="handleAdd" v-hasPermi="['boxhilltravel_manager:tour:add']">{{ bt('add') }}</el-button>
-            <el-button type="success" plain icon="Edit" :disabled="single" @click="handleUpdate()" v-hasPermi="['boxhilltravel_manager:tour:edit']">{{ bt('edit') }}</el-button>
-            <el-button type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()" v-hasPermi="['boxhilltravel_manager:tour:remove']">{{ bt('delete') }}</el-button>
-            <el-button type="info" plain icon="Top" @click="handleImport" v-hasPermi="['boxhilltravel_manager:tour:add']">批量导入</el-button>
+            <el-button type="info" plain icon="Top" @click="handleImport" v-hasPermi="['boxhilltravel_manager:tour:add']">{{ bt('importAction') }}</el-button>
+            <el-button v-if="!multiple" type="danger" plain icon="Delete" @click="handleDelete()" v-hasPermi="['boxhilltravel_manager:tour:remove']">{{ bt('delete') }} ({{ ids.length }})</el-button>
             <right-toolbar v-model:show-search="showSearch" :search="false" @query-table="getList"></right-toolbar>
           </div>
         </div>
       </template>
 
-      <el-table v-loading="loading" border class="data-table" :data="tourList" @selection-change="handleSelectionChange">
-        <el-table-column type="selection" width="55" align="center" />
-        <el-table-column :label="bt('tourId')" align="center" prop="id" />
-        <el-table-column :label="bt('sortOrder')" align="center" prop="sortOrder" width="130">
+      <el-table v-loading="loading" border class="data-table tour-table" :data="tourList" @selection-change="handleSelectionChange">
+        <el-table-column type="selection" width="44" align="center" fixed="left" />
+        <el-table-column :label="bt('tour')" prop="name" min-width="190">
           <template #default="scope">
-            <el-input-number
-              v-model="scope.row.sortOrder"
-              :min="0"
-              :step="1"
-              step-strictly
-              size="small"
-              :controls="false"
-              :disabled="!canEditTour"
-              style="width: 80px"
-              @change="(value: number | undefined, oldValue: number | undefined) => handleSortChange(scope.row, value, oldValue)"
-            />
+            <div class="tour-cell">
+              <el-image v-if="scope.row.coverImageUrl" class="tour-thumb" :src="scope.row.coverImageUrl" fit="cover" lazy>
+                <template #error>
+                  <div class="tour-thumb tour-thumb--empty"><el-icon><PictureFilled /></el-icon></div>
+                </template>
+              </el-image>
+              <div v-else class="tour-thumb tour-thumb--empty"><el-icon><PictureFilled /></el-icon></div>
+              <div class="tour-cell-text">
+                <a class="tour-name-link" :title="scope.row.name" @click.prevent="handleItinerary(scope.row)">{{ scope.row.name }}</a>
+                <span class="tour-code">{{ scope.row.code }}</span>
+              </div>
+            </div>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('tourCodeUnique')" align="center" prop="code" />
-        <el-table-column :label="bt('tourName')" align="center" prop="name" min-width="200">
+        <el-table-column :label="bt('publishShort')" align="center" prop="status" width="138">
           <template #default="scope">
-            <a class="text-blue-500 cursor-pointer hover:underline hover:text-blue-700" @click.prevent="handleItinerary(scope.row)">{{ scope.row.name }}</a>
+            <div class="tour-status-cell">
+              <el-tag size="small" :type="scope.row.status === statusActiveValue ? 'success' : 'info'" disable-transitions>
+                {{ scope.row.status === statusActiveValue ? bt('published') : bt('draft') }}
+              </el-tag>
+              <el-switch
+                v-model="scope.row.status"
+                size="small"
+                :active-value="statusActiveValue"
+                :inactive-value="statusInactiveValue"
+                @change="handleStatusChange(scope.row)"
+              />
+            </div>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('durationDays')" align="center" prop="durationDays" />
-        <el-table-column :label="bt('travelStyle')" align="center" prop="travelStyle" min-width="100">
+        <el-table-column :label="bt('days')" align="center" prop="durationDays" width="64" />
+        <el-table-column :label="bt('category')" prop="travelStyle" min-width="174">
           <template #default="scope">
-            <dict-tag :options="holidays_tour_travel_style" :value="scope.row.travelStyle"/>
+            <div class="tour-category-tags">
+              <template v-for="cat in categoryTags(scope.row)" :key="cat.key">
+                <el-tag size="small" :type="cat.type" :class="cat.cls" :title="cat.title" disable-transitions>{{ cat.label }}</el-tag>
+              </template>
+            </div>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('serviceLevel')" align="center" prop="serviceLevel" min-width="100">
-          <template #default="scope">
-            <dict-tag :options="holidays_tour_service_level" :value="scope.row.serviceLevel"/>
-          </template>
-        </el-table-column>
-        <el-table-column :label="bt('physicalRating')" align="center" prop="physicalRating" min-width="100">
-          <template #default="scope">
-            <dict-tag :options="holidays_tour_physical_rating" :value="scope.row.physicalRating"/>
-          </template>
-        </el-table-column>
-        <el-table-column :label="bt('tourType')" align="center" prop="tripType" min-width="120">
-          <template #default="scope">
-            <dict-tag :options="holidays_tour_trip_type" :value="scope.row.tripType"/>
-          </template>
-        </el-table-column>
-        <el-table-column :label="bt('collectionTag')" align="center" prop="collectionTag" min-width="120">
-          <template #default="scope">
-            <dict-tag :options="holidays_tour_collection" :value="scope.row.collectionTag"/>
-          </template>
-        </el-table-column>
-        <el-table-column :label="bt('countriesVisited')" align="center" prop="countryNames" min-width="160">
+        <el-table-column :label="bt('countriesShort')" align="center" prop="countryNames" min-width="108">
           <template #default="scope">
             <el-tooltip
               v-if="scope.row.countryNames?.length"
@@ -131,7 +131,7 @@
                 </div>
               </template>
               <span class="tour-country-summary">
-                <span>{{ scope.row.countryNames[0] }}</span>
+                <span class="tour-country-first">{{ scope.row.countryNames[0] }}</span>
                 <el-tag v-if="scope.row.countryNames.length > 1" size="small" class="tour-country-more">
                   +{{ scope.row.countryNames.length - 1 }}
                 </el-tag>
@@ -140,57 +140,46 @@
             <span v-else>-</span>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('minAge')" align="center" prop="minAge" />
-        <el-table-column :label="bt('basePrice')" align="center" prop="basePrice" />
-        <el-table-column :label="bt('salePrice')" align="center" prop="salePrice" />
-        <el-table-column :label="bt('singleSupplement')" align="center" prop="singleSupplement" min-width="150" />
-        <el-table-column :label="bt('currency')" align="center" prop="currency">
+        <el-table-column :label="bt('priceShort')" align="right" prop="salePrice" width="112">
           <template #default="scope">
-            <dict-tag :options="holidays_currency_unit" :value="scope.row.currency"/>
+            <div class="tour-price">
+              <span class="tour-price-sale">{{ formatPrice(scope.row.salePrice) }} <small>{{ scope.row.currency }}</small></span>
+              <span v-if="hasDetailValue(scope.row.basePrice) && scope.row.basePrice !== scope.row.salePrice" class="tour-price-base">{{ formatPrice(scope.row.basePrice) }}</span>
+              <span v-if="hasDetailValue(scope.row.singleSupplement) && Number(scope.row.singleSupplement) > 0" class="tour-price-extra" :title="bt('singleSupplement')">{{ bt('singleSuppShort') }} {{ formatPrice(scope.row.singleSupplement) }}</span>
+            </div>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('coverImageUrl')" align="center" prop="coverImageUrl" width="100">
+        <el-table-column :label="bt('sort')" align="center" prop="sortOrder" width="76">
           <template #default="scope">
-            <image-preview :src="scope.row.coverImageUrl" :width="50" :height="50"/>
-          </template>
-        </el-table-column>
-        <el-table-column :label="bt('mapUrl')" align="center" prop="mapImageUrl" width="100">
-          <template #default="scope">
-            <image-preview :src="scope.row.mapImageUrl" :width="50" :height="50"/>
-          </template>
-        </el-table-column>
-        <el-table-column :label="bt('galleryImages')" align="center" prop="imagesUrl" width="100">
-          <template #default="scope">
-            <image-preview :src="scope.row.imagesUrl" :width="50" :height="50"/>
-          </template>
-        </el-table-column>
-        <el-table-column :label="bt('status')" align="center" prop="status">
-          <template #default="scope">
-            <el-switch
-              v-model="scope.row.status"
-              :active-value="statusActiveValue"
-              :inactive-value="statusInactiveValue"
-              @change="handleStatusChange(scope.row)"
+            <el-input-number
+              v-model="scope.row.sortOrder"
+              :min="0"
+              :step="1"
+              step-strictly
+              size="small"
+              :controls="false"
+              :disabled="!canEditTour"
+              style="width: 46px"
+              @change="(value: number | undefined, oldValue: number | undefined) => handleSortChange(scope.row, value, oldValue)"
             />
           </template>
         </el-table-column>
-        <el-table-column :label="bt('actions')" align="center" class-name="small-padding fixed-width" :min-width="200">
+        <el-table-column :label="bt('actions')" align="center" fixed="right" width="248" class-name="tour-actions-col">
           <template #default="scope">
-            <el-tooltip :content="bt('details')" placement="top">
-              <el-button link type="primary" icon="View" @click="handleDetail(scope.row)"></el-button>
-            </el-tooltip>
-            <el-tooltip :content="bt('serviceItems')" placement="top">
-              <el-button link type="primary" icon="Tickets" @click="handleServiceItem(scope.row)"></el-button>
-            </el-tooltip>
-            <el-tooltip :content="bt('departures')" placement="top">
-              <el-button link type="primary" icon="Calendar" @click="handleDeparture(scope.row)"></el-button>
-            </el-tooltip>
-            <el-tooltip :content="bt('edit')" placement="top">
-              <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['boxhilltravel_manager:tour:edit']"></el-button>
-            </el-tooltip>
-            <el-tooltip :content="bt('delete')" placement="top">
-              <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['boxhilltravel_manager:tour:remove']"></el-button>
-            </el-tooltip>
+            <div class="tour-row-actions">
+              <el-button link type="primary" @click="handleUpdate(scope.row)" v-hasPermi="['boxhilltravel_manager:tour:edit']">{{ bt('edit') }}</el-button>
+              <el-button link type="primary" @click="handleDeparture(scope.row)">{{ bt('departures') }}</el-button>
+              <el-button link type="danger" @click="handleDelete(scope.row)" v-hasPermi="['boxhilltravel_manager:tour:remove']">{{ bt('delete') }}</el-button>
+              <el-dropdown trigger="click" @command="(cmd: string) => handleRowMore(cmd, scope.row)">
+                <el-button link type="primary">{{ bt('more') }}<el-icon class="tour-more-caret"><ArrowDown /></el-icon></el-button>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item command="detail" icon="View">{{ bt('details') }}</el-dropdown-item>
+                    <el-dropdown-item command="serviceItem" icon="Tickets">{{ bt('serviceItems') }}</el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -477,7 +466,8 @@
 <script setup name="Tour" lang="ts">
 
 import { useBoxhillI18n } from '../useBoxhillI18n';
-import {  addTour,
+import {
+  addTour,
   changeTourStatus,
   updateTourSort,
   delTour,
@@ -625,6 +615,56 @@ const { dialog, resetForm: reset, openDialog, showDialog, closeDialog } = useFor
 });
 
 const hasDetailValue = (value: unknown) => value !== undefined && value !== null && value !== '';
+
+/** "More filters": collapsed by default, opened automatically when any of its fields has a value */
+const showMoreFilters = ref(false);
+watch(
+  () => [queryParams.value.travelStyle, queryParams.value.serviceLevel, queryParams.value.physicalRating, queryParams.value.tripType],
+  (values) => {
+    if (values.some((value) => hasDetailValue(value))) {
+      showMoreFilters.value = true;
+    }
+  },
+  { immediate: true }
+);
+
+const findDictLabel = (options: DictDataOption[] | undefined, value: unknown) => {
+  if (!hasDetailValue(value)) return undefined;
+  const match = (options || []).find((item) => String(item.value) === String(value));
+  return match ? match.label : String(value);
+};
+
+type CategoryTag = { key: string; label: string; title: string; type: 'primary' | 'success' | 'warning' | 'info' | 'danger'; cls?: string };
+
+/** Compact tags for the merged "Category" column; each kind gets its own subtle colour */
+const categoryTags = (row: Partial<TourVO>): CategoryTag[] => {
+  const kinds: Array<{ key: string; title: string; options: DictDataOption[]; value: unknown; type: CategoryTag['type']; cls?: string }> = [
+    { key: 'travelStyle', title: bt('travelStyle'), options: holidays_tour_travel_style.value, value: row.travelStyle, type: 'primary' },
+    { key: 'serviceLevel', title: bt('serviceLevel'), options: holidays_tour_service_level.value, value: row.serviceLevel, type: 'success' },
+    { key: 'physicalRating', title: bt('physicalRating'), options: holidays_tour_physical_rating.value, value: row.physicalRating, type: 'warning' },
+    { key: 'tripType', title: bt('tourType'), options: holidays_tour_trip_type.value, value: row.tripType, type: 'info' },
+    { key: 'collectionTag', title: bt('collectionTag'), options: holidays_tour_collection.value, value: row.collectionTag, type: 'danger', cls: 'tour-tag-collection' }
+  ];
+  const tags: CategoryTag[] = [];
+  kinds.forEach((kind) => {
+    const label = findDictLabel(kind.options, kind.value);
+    if (label) {
+      tags.push({ key: kind.key, label, title: `${kind.title}: ${label}`, type: kind.type, cls: kind.cls });
+    }
+  });
+  return tags;
+};
+
+const formatPrice = (value: unknown) => {
+  if (!hasDetailValue(value)) return '-';
+  const num = Number(value);
+  return Number.isFinite(num) ? num.toLocaleString('en-AU', { maximumFractionDigits: 2 }) : String(value);
+};
+
+const handleRowMore = (command: string, row: Partial<TourVO>) => {
+  if (command === 'detail') handleDetail(row);
+  else if (command === 'serviceItem') handleServiceItem(row);
+};
 
 
 const getList = async () => {
@@ -819,6 +859,192 @@ onMounted(() => {
 </script>
 
 <style scoped>
+/* ---------- Filters ---------- */
+.tour-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  gap: 4px 16px;
+  align-items: end;
+}
+
+.tour-filter-form :deep(.el-form-item) {
+  margin: 0 0 8px;
+  min-width: 0;
+}
+
+.tour-filter-form :deep(.el-form-item__label) {
+  font-weight: 400;
+  font-size: 13px;
+  line-height: 20px;
+  margin-bottom: 4px;
+  padding: 0;
+  color: var(--el-text-color-regular);
+}
+
+.tour-filter-form :deep(.el-input),
+.tour-filter-form :deep(.el-select) {
+  width: 100%;
+}
+
+.tour-filter-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-bottom: 8px;
+  white-space: nowrap;
+}
+
+.tour-filter-actions .el-button + .el-button {
+  margin-left: 0;
+}
+
+.tour-filter-more {
+  margin-right: 4px;
+}
+
+@media (max-width: 1100px) {
+  .tour-filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tour-filter-spacer {
+    display: none !important;
+  }
+
+  .tour-filter-actions {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---------- Table ---------- */
+.tour-table :deep(.el-table__header .cell) {
+  white-space: nowrap;
+}
+
+.tour-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.tour-thumb {
+  flex: 0 0 48px;
+  width: 48px;
+  height: 36px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.tour-thumb--empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--el-fill-color-light);
+  color: var(--el-text-color-placeholder);
+  font-size: 16px;
+}
+
+.tour-cell-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.tour-name-link {
+  color: var(--el-color-primary);
+  cursor: pointer;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.tour-name-link:hover {
+  text-decoration: underline;
+}
+
+.tour-code {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.tour-status-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tour-category-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.tour-tag-collection {
+  font-style: italic;
+}
+
+.tour-price {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.3;
+}
+
+.tour-price-sale {
+  font-weight: 500;
+  color: var(--el-text-color-primary);
+}
+
+.tour-price-sale small {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--el-text-color-secondary);
+}
+
+.tour-price-base {
+  font-size: 12px;
+  color: var(--el-text-color-placeholder);
+  text-decoration: line-through;
+}
+
+.tour-price-extra {
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--el-text-color-secondary);
+}
+
+.tour-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.tour-row-actions .el-button.is-link {
+  width: auto !important;
+  height: auto !important;
+  min-width: 0 !important;
+  padding: 2px 0 !important;
+  margin-left: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+}
+
+.tour-more-caret {
+  margin-left: 2px;
+  font-size: 12px;
+}
+
+.tour-country-first {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .tour-country-summary {
   display: inline-flex;
   align-items: center;

@@ -63,10 +63,10 @@
       <div class="avatar-container">
         <el-dropdown class="avatar-dropdown" trigger="click" @command="handleCommand">
           <div class="avatar-wrapper">
-            <img :src="userStore.avatar" class="user-avatar" />
+            <img v-if="showUserAvatar" :src="userStore.avatar" class="user-avatar" alt="" @error="avatarLoadFailed = true" />
+            <img v-else :src="appLogo" class="user-avatar user-avatar--logo" alt="" />
             <div class="avatar-meta">
               <span class="avatar-name">{{ displayName }}</span>
-              <span class="avatar-role">Workspace</span>
             </div>
             <el-icon class="avatar-arrow"><caret-bottom /></el-icon>
           </div>
@@ -93,6 +93,7 @@
 import type { ElMessageBoxOptions } from 'element-plus';
 import { CaretBottom } from '@element-plus/icons-vue';
 import appLogo from '@/assets/logo/logo.png';
+import defaultAvatar from '@/assets/images/profile.jpg';
 import { NavTypeEnum } from '@/enums/NavTypeEnum';
 import tab from '@/plugins/tab';
 import router from '@/router';
@@ -112,6 +113,16 @@ const noticeStore = storeToRefs(useNoticeStore());
 const navType = computed(() => settingsStore.navType);
 const showLogo = computed(() => settingsStore.sidebarLogo);
 const displayName = computed(() => userStore.nickname || '管理员');
+
+// 头像为空、为系统默认头像或加载失败时，显示站点 logo
+const avatarLoadFailed = ref(false);
+watch(
+  () => userStore.avatar,
+  () => {
+    avatarLoadFailed.value = false;
+  }
+);
+const showUserAvatar = computed(() => !!userStore.avatar && userStore.avatar !== defaultAvatar && !avatarLoadFailed.value);
 
 // 搜索菜单
 const searchMenuRef = ref<InstanceType<typeof SearchMenu>>();
@@ -412,6 +423,13 @@ const handleCommand = (command: string) => {
           box-shadow: none;
         }
 
+        .user-avatar--logo {
+          object-fit: contain;
+          background: #fff;
+          border: 1px solid var(--app-surface-border);
+          padding: 2px;
+        }
+
         .avatar-meta {
           display: flex;
           flex-direction: column;
@@ -420,18 +438,13 @@ const handleCommand = (command: string) => {
         }
 
         .avatar-name {
-          max-width: 88px;
+          max-width: 140px;
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;
           color: var(--app-text-title);
           font-size: 12px;
           font-weight: 600;
-        }
-
-        .avatar-role {
-          color: var(--app-text-muted);
-          font-size: 11px;
         }
 
         .avatar-arrow {
