@@ -40,8 +40,11 @@
         <el-table-column :label="bt('description')" align="center" prop="description" :show-overflow-tooltip="true" />
         <el-table-column :label="bt('activityIcon')" align="center" prop="activityIcon">
           <template #default="scope">
-            <el-tooltip v-if="scope.row.activityIcon" :content="scope.row.activityIcon" placement="top">
-              <svg-icon :icon-class="scope.row.activityIcon" />
+            <el-tooltip v-if="findActivityIcon(scope.row.activityIcon)" :content="activityIconLabel(scope.row.activityIcon)" placement="top">
+              <activity-icon-glyph class="activity-icon-cell" :value="scope.row.activityIcon" />
+            </el-tooltip>
+            <el-tooltip v-else-if="scope.row.activityIcon" content="网站上无法显示，请重新选择 / Not shown on the website, please choose again" placement="top">
+              <span class="activity-icon-cell--invalid">{{ scope.row.activityIcon }}</span>
             </el-tooltip>
             <span v-else>-</span>
           </template>
@@ -82,8 +85,8 @@
       <pagination v-show="total > 0" :total="total" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" @pagination="getList" />
     </el-card>
     
-    <el-dialog :title="dialog.title" v-model="dialog.visible" width="500px" append-to-body destroy-on-close @closed="handleDialogClosed">
-      <el-form ref="tour_itinerary_activityFormRef" :model="form" :rules="rules" label-width="80px">
+    <el-dialog :title="dialog.title" v-model="dialog.visible" width="620px" append-to-body destroy-on-close @closed="handleDialogClosed">
+      <el-form ref="tour_itinerary_activityFormRef" :model="form" :rules="rules" label-width="120px">
         <el-form-item :label="bt('itineraryId')" prop="itineraryId">
           <el-input v-model="form.itineraryId" disabled />
         </el-form-item>
@@ -97,7 +100,7 @@
             <el-input v-model="form.description" type="textarea" :placeholder="bt('enterContent')" />
         </el-form-item>
         <el-form-item :label="bt('activityIcon')" prop="activityIcon">
-          <icon-select v-model="form.activityIcon" />
+          <activity-icon-select v-model="form.activityIcon" />
         </el-form-item>
         <el-form-item :label="bt('subtitles')" prop="subtitle">
           <el-select
@@ -136,6 +139,9 @@
 <script setup name="Tour_itinerary_activity" lang="ts">
 
 import { useBoxhillI18n } from '../useBoxhillI18n';
+import ActivityIconGlyph from './components/ActivityIconGlyph.vue';
+import ActivityIconSelect from './components/ActivityIconSelect.vue';
+import { findActivityIcon } from './components/activityIcons';
 import {  addTour_itinerary_activity,
   delTour_itinerary_activity,
   getTour_itinerary_activity,
@@ -260,6 +266,11 @@ const parseSubtitleValues = (subtitle?: string | Array<string | number> | null):
   return [subtitleText];
 };
 
+const activityIconLabel = (value?: string) => {
+  const icon = findActivityIcon(value);
+  return icon ? `${icon.zh} / ${icon.en}` : value || '';
+};
+
 const stringifySubtitleValues = (subtitles: string[]) => JSON.stringify(subtitles.map(item => item.trim()).filter(Boolean));
 
 const resetSelectedSubtitles = () => {
@@ -376,3 +387,14 @@ onMounted(() => {
 });
 </script>
 
+<style scoped>
+.activity-icon-cell {
+  color: var(--el-color-primary);
+  font-size: 16px;
+}
+
+.activity-icon-cell--invalid {
+  color: var(--el-color-warning);
+  font-size: 12px;
+}
+</style>
