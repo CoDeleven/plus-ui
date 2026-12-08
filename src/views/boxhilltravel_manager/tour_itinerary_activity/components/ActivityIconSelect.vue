@@ -1,0 +1,285 @@
+<template>
+  <div class="activity-icon-select">
+    <el-popover v-model:visible="visible" trigger="click" placement="bottom-start" :width="560" popper-class="activity-icon-popper" @show="handleShow">
+      <template #reference>
+        <div class="activity-icon-trigger" :class="{ 'is-open': visible, 'is-invalid': isUnknown }" role="button" tabindex="0">
+          <span class="activity-icon-trigger__icon">
+            <activity-icon-glyph v-if="current" :value="current.value" />
+            <el-icon v-else><Picture /></el-icon>
+          </span>
+          <span class="activity-icon-trigger__text">
+            <template v-if="current">
+              <span class="activity-icon-trigger__label">{{ current.zh }}</span>
+              <span class="activity-icon-trigger__sub">{{ current.en }}</span>
+            </template>
+            <template v-else-if="isUnknown">
+              <span class="activity-icon-trigger__label">{{ modelValue }}</span>
+            </template>
+            <span v-else class="activity-icon-trigger__placeholder">点击选择图标 / Choose an icon</span>
+          </span>
+          <el-icon v-if="modelValue" class="activity-icon-trigger__clear" title="清除 / Clear" @click.stop="clearIcon"><CircleClose /></el-icon>
+          <el-icon class="activity-icon-trigger__caret"><ArrowDown /></el-icon>
+        </div>
+      </template>
+
+      <div class="activity-icon-panel">
+        <el-input
+          ref="searchInputRef"
+          v-model="keyword"
+          clearable
+          :prefix-icon="Search"
+          placeholder="搜索图标，例如：床、酒店、bus、meal / Search, e.g. bed"
+        />
+        <el-scrollbar ref="scrollbarRef" max-height="380px" class="activity-icon-panel__scroll">
+          <template v-for="group in filteredGroups" :key="group.key">
+            <div class="activity-icon-group__title">{{ group.zh }} · {{ group.en }}</div>
+            <div class="activity-icon-grid">
+              <button
+                v-for="icon in group.icons"
+                :key="icon.value"
+                type="button"
+                class="activity-icon-tile"
+                :class="{ 'is-active': current?.value === icon.value }"
+                :data-value="icon.value"
+                :title="`${icon.zh} / ${icon.en} (${icon.value})`"
+                @click="selectIcon(icon.value)"
+              >
+                <activity-icon-glyph class="activity-icon-tile__glyph" :value="icon.value" />
+                <span class="activity-icon-tile__zh">{{ icon.zh }}</span>
+                <span class="activity-icon-tile__en">{{ icon.en }}</span>
+              </button>
+            </div>
+          </template>
+          <el-empty v-if="!filteredGroups.length" :image-size="60" description="没有找到图标 / No matching icon" />
+        </el-scrollbar>
+      </div>
+    </el-popover>
+    <div v-if="isUnknown" class="activity-icon-warning">
+      当前图标「{{ modelValue }}」在网站上无法正常显示，请重新选择。<br />
+      The current icon does not show on the website, please choose another one.
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ArrowDown, CircleClose, Picture, Search } from '@element-plus/icons-vue';
+import ActivityIconGlyph from './ActivityIconGlyph.vue';
+import { ACTIVITY_ICON_GROUPS, findActivityIcon } from './activityIcons';
+
+const props = defineProps<{
+  modelValue?: string | null;
+}>();
+
+const emit = defineEmits<{
+  (e: 'update:modelValue', value: string | undefined): void;
+}>();
+
+const visible = ref(false);
+const keyword = ref('');
+const searchInputRef = ref();
+const scrollbarRef = ref();
+
+const current = computed(() => findActivityIcon(props.modelValue));
+const isUnknown = computed(() => !!props.modelValue?.trim() && !current.value);
+
+const filteredGroups = computed(() => {
+  const terms = keyword.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!terms.length) return ACTIVITY_ICON_GROUPS;
+  return ACTIVITY_ICON_GROUPS.map(group => {
+    const groupText = `${group.zh} ${group.en}`.toLowerCase();
+    const icons = group.icons.filter(icon => {
+      const text = `${icon.zh} ${icon.en} ${icon.keywords} ${icon.value} ${groupText}`.toLowerCase();
+      return terms.every(term => text.includes(term));
+    });
+    return { ...group, icons };
+  }).filter(group => group.icons.length);
+});
+
+const selectIcon = (value: string) => {
+  // When the stored value is an older alias of this icon (e.g. "fa fa-automobile"), keep it unchanged.
+  if (current.value?.value !== value) {
+    emit('update:modelValue', value);
+  }
+  visible.value = false;
+};
+
+const clearIcon = () => {
+  emit('update:modelValue', undefined);
+  visible.value = false;
+};
+
+const handleShow = async () => {
+  keyword.value = '';
+  await nextTick();
+  searchInputRef.value?.focus?.();
+  const selected = current.value?.value;
+  if (!selected) return;
+  const wrap: HTMLElement | undefined = scrollbarRef.value?.wrapRef;
+  const tile = wrap?.querySelector<HTMLElement>(`[data-value="${selected}"]`);
+  if (wrap && tile) {
+    scrollbarRef.value.setScrollTop(Math.max(tile.offsetTop - 60, 0));
+  }
+};
+</script>
+
+<style lang="scss" scoped>
+.activity-icon-select {
+  width: 100%;
+}
+
+.activity-icon-trigger {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 4px 10px;
+  border: 1px solid var(--el-border-color);
+  border-radius: var(--el-border-radius-base);
+  background: var(--el-fill-color-blank);
+  cursor: pointer;
+  transition: border-color 0.2s ease;
+
+  &:hover,
+  &.is-open {
+    border-color: var(--el-color-primary);
+  }
+
+  &.is-invalid {
+    border-color: var(--el-color-warning);
+  }
+}
+
+.activity-icon-trigger__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--el-color-primary-light-9);
+  color: var(--el-color-primary);
+  font-size: 15px;
+  flex-shrink: 0;
+}
+
+.activity-icon-trigger__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  line-height: 1.25;
+}
+
+.activity-icon-trigger__label {
+  color: var(--el-text-color-primary);
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.activity-icon-trigger__sub,
+.activity-icon-trigger__placeholder {
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+}
+
+.activity-icon-trigger__placeholder {
+  font-size: 13px;
+  color: var(--el-text-color-placeholder);
+}
+
+.activity-icon-trigger__clear,
+.activity-icon-trigger__caret {
+  color: var(--el-text-color-placeholder);
+  flex-shrink: 0;
+}
+
+.activity-icon-trigger__clear:hover {
+  color: var(--el-color-danger);
+}
+
+.activity-icon-warning {
+  margin-top: 4px;
+  color: var(--el-color-warning);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.activity-icon-panel__scroll {
+  margin-top: 8px;
+}
+
+.activity-icon-group__title {
+  padding: 8px 2px 6px;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.activity-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 6px;
+  padding: 0 2px 6px;
+}
+
+.activity-icon-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 4px 6px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+  background: var(--el-fill-color-blank);
+  color: var(--el-text-color-regular);
+  cursor: pointer;
+  font: inherit;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    color 0.15s ease;
+
+  &:hover {
+    border-color: var(--el-color-primary);
+    color: var(--el-color-primary);
+  }
+
+  &.is-active {
+    border-color: var(--el-color-primary);
+    background: var(--el-color-primary-light-9);
+    color: var(--el-color-primary);
+    box-shadow: inset 0 0 0 1px var(--el-color-primary);
+  }
+}
+
+.activity-icon-tile__glyph {
+  margin-bottom: 2px;
+  font-size: 20px;
+}
+
+.activity-icon-tile__zh,
+.activity-icon-tile__en {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.3;
+}
+
+.activity-icon-tile__zh {
+  font-size: 12px;
+}
+
+.activity-icon-tile__en {
+  font-size: 11px;
+  color: var(--el-text-color-secondary);
+}
+
+.activity-icon-tile.is-active .activity-icon-tile__en {
+  color: inherit;
+}
+</style>
