@@ -1,36 +1,58 @@
 <template>
   <div class="activity-icon-select">
-    <el-popover v-model:visible="visible" trigger="click" placement="bottom-start" :width="560" popper-class="activity-icon-popper" @show="handleShow">
-      <template #reference>
-        <div class="activity-icon-trigger" :class="{ 'is-open': visible, 'is-invalid': isUnknown }" role="button" tabindex="0">
-          <span class="activity-icon-trigger__icon">
-            <activity-icon-glyph v-if="current" :value="current.value" />
-            <el-icon v-else><Picture /></el-icon>
-          </span>
-          <span class="activity-icon-trigger__text">
-            <template v-if="current">
-              <span class="activity-icon-trigger__label">{{ current.zh }}</span>
-              <span class="activity-icon-trigger__sub">{{ current.en }}</span>
-            </template>
-            <template v-else-if="isUnknown">
-              <span class="activity-icon-trigger__label">{{ modelValue }}</span>
-            </template>
-            <span v-else class="activity-icon-trigger__placeholder">点击选择图标 / Choose an icon</span>
-          </span>
-          <el-icon v-if="modelValue" class="activity-icon-trigger__clear" title="清除 / Clear" @click.stop="clearIcon"><CircleClose /></el-icon>
-          <el-icon class="activity-icon-trigger__caret"><ArrowDown /></el-icon>
-        </div>
-      </template>
+    <div
+      class="activity-icon-trigger"
+      :class="{ 'is-open': visible, 'is-invalid': isUnknown }"
+      role="button"
+      tabindex="0"
+      @click="openPanel"
+      @keydown.enter.prevent="openPanel"
+      @keydown.space.prevent="openPanel"
+    >
+      <span class="activity-icon-trigger__icon">
+        <activity-icon-glyph v-if="current" :value="current.value" />
+        <el-icon v-else><Picture /></el-icon>
+      </span>
+      <span class="activity-icon-trigger__text">
+        <template v-if="current">
+          <span class="activity-icon-trigger__label">{{ current.zh }}</span>
+          <span class="activity-icon-trigger__sub">{{ current.en }}</span>
+        </template>
+        <template v-else-if="isUnknown">
+          <span class="activity-icon-trigger__label">{{ modelValue }}</span>
+        </template>
+        <span v-else class="activity-icon-trigger__placeholder">点击选择图标 / Choose an icon</span>
+      </span>
+      <el-icon v-if="modelValue" class="activity-icon-trigger__clear" title="清除 / Clear" @click.stop="clearIcon"><CircleClose /></el-icon>
+      <span class="activity-icon-trigger__choose">选择图标 / Choose</span>
+    </div>
+    <div v-if="isUnknown" class="activity-icon-warning">
+      当前图标「{{ modelValue }}」在网站上无法正常显示，请重新选择。<br />
+      The current icon does not show on the website, please choose another one.
+    </div>
 
+    <el-dialog
+      v-model="visible"
+      title="选择图标 / Choose an icon"
+      width="min(720px, calc(100vw - 32px))"
+      align-center
+      append-to-body
+      close-on-click-modal
+      close-on-press-escape
+      class="activity-icon-dialog"
+      @opened="handleOpened"
+    >
       <div class="activity-icon-panel">
-        <el-input
-          ref="searchInputRef"
-          v-model="keyword"
-          clearable
-          :prefix-icon="Search"
-          placeholder="搜索图标，例如：床、酒店、bus、meal / Search, e.g. bed"
-        />
-        <el-scrollbar ref="scrollbarRef" max-height="380px" class="activity-icon-panel__scroll">
+        <div class="activity-icon-panel__search">
+          <el-input
+            ref="searchInputRef"
+            v-model="keyword"
+            clearable
+            :prefix-icon="Search"
+            placeholder="搜索图标，例如：床、酒店、bus、meal / Search, e.g. bed"
+          />
+        </div>
+        <el-scrollbar ref="scrollbarRef" class="activity-icon-panel__scroll">
           <template v-for="group in filteredGroups" :key="group.key">
             <div class="activity-icon-group__title">{{ group.zh }} · {{ group.en }}</div>
             <div class="activity-icon-grid">
@@ -53,16 +75,12 @@
           <el-empty v-if="!filteredGroups.length" :image-size="60" description="没有找到图标 / No matching icon" />
         </el-scrollbar>
       </div>
-    </el-popover>
-    <div v-if="isUnknown" class="activity-icon-warning">
-      当前图标「{{ modelValue }}」在网站上无法正常显示，请重新选择。<br />
-      The current icon does not show on the website, please choose another one.
-    </div>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ArrowDown, CircleClose, Picture, Search } from '@element-plus/icons-vue';
+import { CircleClose, Picture, Search } from '@element-plus/icons-vue';
 import ActivityIconGlyph from './ActivityIconGlyph.vue';
 import { ACTIVITY_ICON_GROUPS, findActivityIcon } from './activityIcons';
 
@@ -95,6 +113,11 @@ const filteredGroups = computed(() => {
   }).filter(group => group.icons.length);
 });
 
+const openPanel = () => {
+  keyword.value = '';
+  visible.value = true;
+};
+
 const selectIcon = (value: string) => {
   // When the stored value is an older alias of this icon (e.g. "fa fa-automobile"), keep it unchanged.
   if (current.value?.value !== value) {
@@ -108,12 +131,14 @@ const clearIcon = () => {
   visible.value = false;
 };
 
-const handleShow = async () => {
-  keyword.value = '';
+const handleOpened = async () => {
   await nextTick();
   searchInputRef.value?.focus?.();
   const selected = current.value?.value;
-  if (!selected) return;
+  if (!selected) {
+    scrollbarRef.value?.setScrollTop(0);
+    return;
+  }
   const wrap: HTMLElement | undefined = scrollbarRef.value?.wrapRef;
   const tile = wrap?.querySelector<HTMLElement>(`[data-value="${selected}"]`);
   if (wrap && tile) {
@@ -190,10 +215,25 @@ const handleShow = async () => {
   color: var(--el-text-color-placeholder);
 }
 
-.activity-icon-trigger__clear,
-.activity-icon-trigger__caret {
+.activity-icon-trigger__clear {
   color: var(--el-text-color-placeholder);
   flex-shrink: 0;
+}
+
+.activity-icon-trigger__choose {
+  flex-shrink: 0;
+  padding: 2px 10px;
+  border-radius: var(--el-border-radius-base);
+  background: var(--el-color-primary-light-9);
+  color: var(--el-color-primary);
+  font-size: 12px;
+  line-height: 22px;
+  white-space: nowrap;
+}
+
+.activity-icon-trigger:hover .activity-icon-trigger__choose {
+  background: var(--el-color-primary);
+  color: #fff;
 }
 
 .activity-icon-trigger__clear:hover {
@@ -207,8 +247,24 @@ const handleShow = async () => {
   line-height: 1.4;
 }
 
+.activity-icon-panel {
+  display: flex;
+  flex-direction: column;
+  /* dialog is at most 80vh tall: leave room for its header and padding */
+  height: calc(80vh - 110px);
+  min-height: 260px;
+}
+
+.activity-icon-panel__search {
+  flex-shrink: 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
 .activity-icon-panel__scroll {
-  margin-top: 8px;
+  flex: 1;
+  min-height: 0;
+  margin-top: 4px;
 }
 
 .activity-icon-group__title {
@@ -281,5 +337,13 @@ const handleShow = async () => {
 
 .activity-icon-tile.is-active .activity-icon-tile__en {
   color: inherit;
+}
+</style>
+
+<style lang="scss">
+.el-dialog.activity-icon-dialog {
+  max-height: 80vh;
+  margin-top: 0;
+  margin-bottom: 0;
 }
 </style>
