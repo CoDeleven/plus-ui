@@ -67,7 +67,7 @@
         <div v-if="canOrders && !ordersHidden" class="panel">
           <div class="panel-head">
             <h3>{{ bt('homeLatestOrders') }}</h3>
-            <el-link type="primary" underline="never" @click="go('order')">{{ bt('homeViewAll') }}</el-link>
+            <el-link v-if="links.order" type="primary" underline="never" @click="go('order')">{{ bt('homeViewAll') }}</el-link>
           </div>
           <el-skeleton v-if="latestOrdersLoading" animated :rows="4" />
           <el-empty v-else-if="!latestOrders.length" :image-size="60" :description="bt('homeNoOrders')" />
@@ -95,7 +95,7 @@
         <div v-if="canEnquiries && !enquiriesHidden" class="panel">
           <div class="panel-head">
             <h3>{{ bt('homeLatestEnquiries') }}</h3>
-            <el-link type="primary" underline="never" @click="go('contact_us')">{{ bt('homeViewAll') }}</el-link>
+            <el-link v-if="links.contact_us" type="primary" underline="never" @click="go('contact_us')">{{ bt('homeViewAll') }}</el-link>
           </div>
           <el-skeleton v-if="latestEnquiriesLoading" animated :rows="4" />
           <el-empty v-else-if="!latestEnquiries.length" :image-size="60" :description="bt('homeNoEnquiries')" />
@@ -161,7 +161,10 @@ import { listOrder } from '@/api/boxhilltravel_manager/order';
 import type { OrderAmount, OrderVO } from '@/api/boxhilltravel_manager/order/types';
 import { listReview } from '@/api/boxhilltravel_manager/review';
 import { menuTitles } from '@/lang/menuTitles';
+import modal from '@/plugins/modal';
+import { resolveMenuPath } from '@/router/menuPath';
 import { useAppStore } from '@/store/modules/app';
+import { usePermissionStore } from '@/store/modules/permission';
 import { useDict } from '@/utils/dict';
 import { checkPermi } from '@/utils/permission';
 import { useBoxhillI18n } from '@/views/boxhilltravel_manager/useBoxhillI18n';
@@ -189,6 +192,7 @@ type TodoResult = CountResult | { state: 'loading' };
 const { bt } = useBoxhillI18n();
 const router = useRouter();
 const appStore = useAppStore();
+const permissionStore = usePermissionStore();
 const { holidays_currency_unit } = toRefs<any>(useDict('holidays_currency_unit'));
 
 const today = new Date();
@@ -212,17 +216,20 @@ const canOrders = can('order');
 const canReviews = can('review');
 const canEnquiries = can('contact_us');
 
-/** Registered URL of a page (routes are named after their `menuTitles` key), or the default URL. */
-const pagePath = (page: PageName): string | undefined => {
-  const key = PAGES[page].key;
-  const found = router.getRoutes().find(route => route.meta?.title === key && !route.path.includes(':'));
-  if (found) return found.path;
-  return can(page) ? `/${key}` : undefined;
-};
+/**
+ * Real URL of a page, looked up by its component in the menu the backend sent (sys_menu paths can
+ * differ from the file paths), or undefined when this user has no such menu. Never a guessed URL.
+ */
+const pagePath = (page: PageName): string | undefined =>
+  resolveMenuPath(PAGES[page].key, {
+    menuTree: permissionStore.getSidebarRoutes() as any,
+    registered: router.getRoutes() as any
+  });
 
 const go = (page: PageName, query?: Record<string, string>) => {
   const path = pagePath(page);
   if (path) router.push({ path, query });
+  else modal.msgWarning(bt('homePageNotInMenu'));
 };
 
 const menuTitle = (key: string) => {
@@ -383,10 +390,12 @@ const loadAll = async () => {
 };
 
 // ---- Quick links ----
+/** Resolved URL of each page (menus are loaded before this page renders). */
+const links = computed(() => Object.fromEntries((Object.keys(PAGES) as PageName[]).map(page => [page, can(page) ? pagePath(page) : undefined])) as Record<PageName, string | undefined>);
+
 const quickLinks = computed(() =>
   (['order', 'tour', 'destination', 'review', 'contact_us'] as PageName[])
-    .filter(page => can(page))
-    .map(page => ({ key: PAGES[page].key as string, icon: PAGES[page].icon as Component, path: pagePath(page) }))
+    .map(page => ({ key: PAGES[page].key as string, icon: PAGES[page].icon as Component, path: links.value[page] }))
     .filter((link): link is { key: string; icon: Component; path: string } => Boolean(link.path))
 );
 
