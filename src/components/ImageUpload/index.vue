@@ -25,19 +25,21 @@
     </el-upload>
     <!-- 上传提示 -->
     <div v-if="showTip" class="el-upload__tip">
-      请上传
-      <template v-if="fileSize">
-        大小不超过
-        <b style="color: #f56c6c">{{ fileSize }}MB</b>
-      </template>
-      <template v-if="fileType">
-        格式为
-        <b style="color: #f56c6c">{{ fileType.join('/') }}</b>
-      </template>
-      的文件
+      <i18n-t keypath="upload.tip" tag="span" scope="global">
+        <template #size>
+          <i18n-t v-if="fileSize" keypath="upload.tipSize" tag="span" scope="global">
+            <template #value><b style="color: #f56c6c">{{ fileSize }}MB</b></template>
+          </i18n-t>
+        </template>
+        <template #type>
+          <i18n-t v-if="fileType" keypath="upload.tipType" tag="span" scope="global">
+            <template #value><b style="color: #f56c6c">{{ fileType.join('/') }}</b></template>
+          </i18n-t>
+        </template>
+      </i18n-t>
     </div>
 
-    <el-dialog v-model="dialogVisible" title="预览" width="800px" append-to-body>
+    <el-dialog v-model="dialogVisible" :title="t('upload.preview')" width="800px" append-to-body>
       <img :src="dialogImageUrl" style="display: block; max-width: 100%; margin: 0 auto" />
     </el-dialog>
   </div>
@@ -50,6 +52,9 @@ import type { OssVO, SysOssExt } from '@/api/system/oss/types';
 import modal from '@/plugins/modal';
 import { propTypes } from '@/utils/propTypes';
 import { globalHeaders } from '@/utils/request';
+import { useI18n } from 'vue-i18n';
+
+const { t } = useI18n();
 
 const props = defineProps({
   modelValue: {
@@ -156,35 +161,35 @@ const handleBeforeUpload = (file: any) => {
     isImg = file.type.indexOf('image') > -1;
   }
   if (!isImg) {
-    modal.msgError(`文件格式不正确, 请上传${props.fileType.join('/')}图片格式文件!`);
+    modal.msgError(t('upload.imageFormatError', { types: props.fileType.join('/') }));
     return false;
   }
   if (file.name.includes(',')) {
-    modal.msgError('文件名不正确，不能包含英文逗号!');
+    modal.msgError(t('upload.fileNameComma'));
     return false;
   }
   if (props.fileSize) {
     const isLt = file.size / 1024 / 1024 < props.fileSize;
     if (!isLt) {
-      modal.msgError(`上传头像图片大小不能超过 ${props.fileSize} MB!`);
+      modal.msgError(t('upload.imageSizeExceed', { size: props.fileSize }));
       return false;
     }
   }
 
   //压缩图片，开启压缩并且大于指定的压缩大小时才压缩
   if (props.compressSupport && file.size / 1024 > props.compressTargetSize) {
-    modal.loading('正在上传图片，请稍候...');
+    modal.loading(t('upload.uploadingImage'));
     number.value++;
     return compressAccurately(file, props.compressTargetSize);
   } else {
-    modal.loading('正在上传图片，请稍候...');
+    modal.loading(t('upload.uploadingImage'));
     number.value++;
   }
 };
 
 // 文件个数超出
 const handleExceed = () => {
-  modal.msgError(`上传文件数量不能超过 ${props.limit} 个!`);
+  modal.msgError(t('upload.countExceed', { limit: props.limit }));
 };
 
 // 上传成功回调
@@ -231,7 +236,7 @@ const uploadedSuccessfully = () => {
 
 // 上传失败
 const handleUploadError = () => {
-  modal.msgError('上传图片失败');
+  modal.msgError(t('upload.imageUploadFailed'));
   modal.closeLoading();
 };
 

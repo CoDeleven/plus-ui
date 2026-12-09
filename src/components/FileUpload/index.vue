@@ -18,20 +18,22 @@
       v-if="!disabled"
     >
       <!-- 上传按钮 -->
-      <el-button type="primary">选取文件</el-button>
+      <el-button type="primary">{{ t('upload.selectFile') }}</el-button>
     </el-upload>
     <!-- 上传提示 -->
     <div v-if="showTip && !disabled" class="el-upload__tip">
-      请上传
-      <template v-if="fileSize">
-        大小不超过
-        <b style="color: #f56c6c">{{ fileSize }}MB</b>
-      </template>
-      <template v-if="fileType">
-        格式为
-        <b style="color: #f56c6c">{{ fileType.join('/') }}</b>
-      </template>
-      的文件
+      <i18n-t keypath="upload.tip" tag="span" scope="global">
+        <template #size>
+          <i18n-t v-if="fileSize" keypath="upload.tipSize" tag="span" scope="global">
+            <template #value><b style="color: #f56c6c">{{ fileSize }}MB</b></template>
+          </i18n-t>
+        </template>
+        <template #type>
+          <i18n-t v-if="fileType" keypath="upload.tipType" tag="span" scope="global">
+            <template #value><b style="color: #f56c6c">{{ fileType.join('/') }}</b></template>
+          </i18n-t>
+        </template>
+      </i18n-t>
     </div>
     <!-- 文件列表 -->
     <transition-group class="upload-file-list el-upload-list el-upload-list--text" name="el-fade-in-linear" tag="ul">
@@ -40,7 +42,7 @@
           <span class="el-icon-document">{{ getFileName(file.name) }}</span>
         </el-link>
         <div class="ele-upload-list__item-content-action">
-          <el-button type="danger" v-if="!disabled" link @click="handleDelete(index)">删除</el-button>
+          <el-button type="danger" v-if="!disabled" link @click="handleDelete(index)">{{ t('upload.delete') }}</el-button>
         </div>
       </li>
     </transition-group>
@@ -53,6 +55,9 @@ import type { SysOssExt } from '@/api/system/oss/types';
 import modal from '@/plugins/modal';
 import { propTypes } from '@/utils/propTypes';
 import { globalHeaders } from '@/utils/request';
+import { useI18n } from 'vue-i18n';
+
+const { t } = useI18n();
 
 const props = defineProps({
   modelValue: {
@@ -143,36 +148,36 @@ const handleBeforeUpload = (file: any) => {
     const fileExt = fileName[fileName.length - 1];
     const isTypeOk = props.fileType.indexOf(fileExt) >= 0;
     if (!isTypeOk) {
-      modal.msgError(`文件格式不正确, 请上传${props.fileType.join('/')}格式文件!`);
+      modal.msgError(t('upload.fileFormatError', { types: props.fileType.join('/') }));
       return false;
     }
   }
   // 校检文件名是否包含特殊字符
   if (file.name.includes(',')) {
-    modal.msgError('文件名不正确，不能包含英文逗号!');
+    modal.msgError(t('upload.fileNameComma'));
     return false;
   }
   // 校检文件大小
   if (props.fileSize) {
     const isLt = file.size / 1024 / 1024 < props.fileSize;
     if (!isLt) {
-      modal.msgError(`上传文件大小不能超过 ${props.fileSize} MB!`);
+      modal.msgError(t('upload.fileSizeExceed', { size: props.fileSize }));
       return false;
     }
   }
-  modal.loading('正在上传文件，请稍候...');
+  modal.loading(t('upload.uploadingFile'));
   number.value++;
   return true;
 };
 
 // 文件个数超出
 const handleExceed = () => {
-  modal.msgError(`上传文件数量不能超过 ${props.limit} 个!`);
+  modal.msgError(t('upload.countExceed', { limit: props.limit }));
 };
 
 // 上传失败
 const handleUploadError = () => {
-  modal.msgError('上传文件失败');
+  modal.msgError(t('upload.fileUploadFailed'));
   modal.closeLoading();
 };
 
