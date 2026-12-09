@@ -16,6 +16,7 @@
 import { useI18n } from 'vue-i18n';
 import SvgIcon from '@/components/SvgIcon/index.vue';
 import { useAppStore } from '@/store/modules/app';
+import { useDynamicTitle } from '@/utils/dynamicTitle';
 
 const appStore = useAppStore();
 const { locale, t } = useI18n();
@@ -23,6 +24,7 @@ const { locale, t } = useI18n();
 const handleLanguageChange = (lang: any) => {
   locale.value = lang;
   appStore.changeLanguage(lang);
+  useDynamicTitle();
   ElMessage.success(t('langSelect.success'));
 };
 </script>

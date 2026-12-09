@@ -25,7 +25,7 @@
     <div class="right-menu flex align-center">
       <template v-if="appStore.device !== 'mobile'">
         <search-menu ref="searchMenuRef" />
-        <el-tooltip content="搜索" effect="dark" placement="bottom">
+        <el-tooltip :content="$t('layout.search')" effect="dark" placement="bottom">
           <div class="right-menu-item hover-effect" @click="openSearchMenu">
             <svg-icon class-name="search-icon" icon-class="search" />
           </div>
@@ -104,6 +104,9 @@ import { useUserStore } from '@/store/modules/user';
 import notice from './notice/index.vue';
 import TopBar from './TopBar/index.vue';
 import SearchMenu from './TopBar/search.vue';
+import { useI18n } from 'vue-i18n';
+
+const { t } = useI18n();
 
 const appStore = useAppStore();
 const userStore = useUserStore();
@@ -112,7 +115,7 @@ const noticeStore = storeToRefs(useNoticeStore());
 
 const navType = computed(() => settingsStore.navType);
 const showLogo = computed(() => settingsStore.sidebarLogo);
-const displayName = computed(() => userStore.nickname || '管理员');
+const displayName = computed(() => userStore.nickname || t('layout.administrator'));
 
 // 头像为空、为系统默认头像或加载失败时，显示站点 logo
 const avatarLoadFailed = ref(false);
@@ -136,9 +139,9 @@ const toggleSideBar = () => {
 };
 
 const logout = async () => {
-  await ElMessageBox.confirm('确定注销并退出系统吗？', '提示', {
-    confirmButtonText: '确定',
-    cancelButtonText: '取消',
+  await ElMessageBox.confirm(t('navbar.logoutConfirm'), t('common.systemPrompt'), {
+    confirmButtonText: t('common.confirm'),
+    cancelButtonText: t('common.cancel'),
     type: 'warning'
   } as ElMessageBoxOptions);
   userStore.logout().then(() => {

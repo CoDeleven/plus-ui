@@ -4,6 +4,7 @@ import errorCode from '@/utils/errorCode';
 import { extractErrorMessage, globalHeaders } from '@/utils/request';
 import { blobValidate } from '@/utils/ruoyi';
 import { saveBlob } from '@/utils/save';
+import i18n from '@/lang/index';
 
 const axios = axiosModule as any;
 const baseURL = import.meta.env.VITE_APP_BASE_API;
@@ -12,7 +13,7 @@ export default {
   async oss(ossId: string | number) {
     const url = baseURL + '/resource/oss/download/' + ossId;
     downloadLoadingInstance = ElLoading.service({
-      text: '正在下载数据，请稍候',
+      text: i18n.global.t('common.downloadLoading'),
       background: 'rgba(0, 0, 0, 0.7)'
     });
     try {
@@ -33,14 +34,14 @@ export default {
     } catch (r) {
       console.error(r);
       const errMsg = await extractErrorMessage(r);
-      ElMessage.error(errMsg || '下载文件出现错误，请联系管理员！');
+      ElMessage.error(errMsg || i18n.global.t('layout.downloadError'));
       downloadLoadingInstance?.close();
     }
   },
   async zip(url: string, name: string) {
     url = baseURL + url;
     downloadLoadingInstance = ElLoading.service({
-      text: '正在下载数据，请稍候',
+      text: i18n.global.t('common.downloadLoading'),
       background: 'rgba(0, 0, 0, 0.7)'
     });
     try {
@@ -61,7 +62,7 @@ export default {
     } catch (r) {
       console.error(r);
       const errMsg = await extractErrorMessage(r);
-      ElMessage.error(errMsg || '下载文件出现错误，请联系管理员！');
+      ElMessage.error(errMsg || i18n.global.t('layout.downloadError'));
       downloadLoadingInstance?.close();
     }
   },

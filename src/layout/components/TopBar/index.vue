@@ -21,7 +21,7 @@
       v-if="moreRoutes.length > 0"
     >
       <template #title>
-        <span>更多菜单</span>
+        <span>{{ $t('layout.moreMenus') }}</span>
       </template>
       <sidebar-item
         :key="menuRoute.path + index"

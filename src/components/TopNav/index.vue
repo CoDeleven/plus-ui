@@ -12,7 +12,7 @@
           v-if="item.meta && item.meta.icon && item.meta.icon !== '#'"
           :icon-class="item.meta ? item.meta.icon : ''"
         />
-        {{ item.meta?.title }}
+        {{ translateRouteTitle(String(item.meta?.title ?? '')) }}
       </el-menu-item>
     </template>
 
@@ -23,11 +23,11 @@
       popper-class="mix-topnav-popper"
       index="more"
     >
-      <template #title>更多菜单</template>
+      <template #title>{{ t('navbar.moreMenus') }}</template>
       <template v-for="(item, index) in topMenus">
         <el-menu-item v-if="index >= visibleNumber" :key="index" :index="item.path">
           <svg-icon :icon-class="item.meta ? item.meta.icon : ''" />
-          {{ item.meta?.title }}
+          {{ translateRouteTitle(String(item.meta?.title ?? '')) }}
         </el-menu-item>
       </template>
     </el-sub-menu>
@@ -40,7 +40,11 @@ import { constantRoutes } from '@/router';
 import { useAppStore } from '@/store/modules/app';
 import { usePermissionStore } from '@/store/modules/permission';
 import { useSettingsStore } from '@/store/modules/settings';
+import { useI18n } from 'vue-i18n';
+import { translateRouteTitle } from '@/utils/i18n';
 import { isHttp } from '@/utils/validate';
+
+const { t } = useI18n();
 
 // 顶部栏初始数
 const visibleNumber = ref<number>(-1);
