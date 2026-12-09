@@ -704,6 +704,7 @@ export default {
       collectionTag: "集合标签",
       singleSupplement: "单房差",
       selectCollectionTag: "选择集合标签",
+      noTag: "无标签",
       notes: "备注",
       avatar: "头像",
       created: "创建时间",

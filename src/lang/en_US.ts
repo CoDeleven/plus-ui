@@ -704,6 +704,7 @@ export default {
       collectionTag: "CollectionTag",
       singleSupplement: "Single Supplement",
       selectCollectionTag: "Select CollectionTag",
+      noTag: "No tag",
       notes: "Notes",
       avatar: "Avatar",
       created: "Created",
