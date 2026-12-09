@@ -167,6 +167,7 @@ import { useTableSelection } from '@/hooks/table/useTableSelection';
 import modal from '@/plugins/modal';
 import { parseTime } from '@/utils/ruoyi';
 import { useBoxhillI18n } from '../useBoxhillI18n';
+import { queryInt, useRouteFilter } from '../useRouteFilter';
 
 const { bt } = useBoxhillI18n();
 
@@ -208,6 +209,12 @@ const handleQuery = () => {
   queryParams.value.pageNum = 1;
   getList();
 };
+
+// Opened from a link (e.g. the home page): /contact_us?readStatus=0
+useRouteFilter(query => {
+  queryParams.value.readStatus = queryInt(query, 'readStatus');
+  queryParams.value.pageNum = 1;
+}, getList);
 
 const { resetQuery } = useSearchReset({
   queryFormRef,
