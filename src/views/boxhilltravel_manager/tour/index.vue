@@ -305,7 +305,7 @@
         </el-form-item>
         <el-form-item :label="bt('sortOrder')" prop="sortOrder">
           <el-input-number v-model="form.sortOrder" :min="0" :step="1" step-strictly controls-position="right" />
-          <span class="ml-2 text-xs text-gray-400">{{ bt('sortOrderTip') }}</span>
+          <span class="ml-2 text-xs text-[var(--el-text-color-placeholder)]">{{ bt('sortOrderTip') }}</span>
         </el-form-item>
         <el-form-item :label="bt('seoTitle')" prop="seoTitle">
           <el-input v-model="form.seoTitle" :placeholder="bt('enterSeoTitle')" />

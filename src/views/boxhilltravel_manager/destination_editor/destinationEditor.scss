@@ -213,11 +213,11 @@
   font-size: 13px;
   cursor: pointer;
   &:hover {
-    border-color: var(--el-color-primary-light-5);
+    border-color: color-mix(in srgb, var(--el-color-primary) 50%, var(--el-bg-color));
   }
   &.is-active {
     border-color: var(--el-color-primary);
-    background: var(--el-color-primary-light-9);
+    background: color-mix(in srgb, var(--el-color-primary) 10%, var(--el-bg-color));
     color: var(--el-color-primary);
     font-weight: 500;
   }

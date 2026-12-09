@@ -3,6 +3,18 @@
   padding-bottom: 72px;
 }
 
+/* The theme colour picker (utils/theme.ts) writes the light primary shades inline on <html>, so in dark
+   mode Element Plus parts inside these pages (disabled Save button, plain buttons...) stayed light blue.
+   Re-derive them from the page background here. */
+html.dark .te-page,
+html.dark .boxhilltravel_manager-destination-page {
+  --el-color-primary-light-3: color-mix(in srgb, var(--el-color-primary) 70%, var(--el-bg-color));
+  --el-color-primary-light-5: color-mix(in srgb, var(--el-color-primary) 50%, var(--el-bg-color));
+  --el-color-primary-light-7: color-mix(in srgb, var(--el-color-primary) 30%, var(--el-bg-color));
+  --el-color-primary-light-8: color-mix(in srgb, var(--el-color-primary) 20%, var(--el-bg-color));
+  --el-color-primary-light-9: color-mix(in srgb, var(--el-color-primary) 10%, var(--el-bg-color));
+}
+
 .te-muted {
   color: var(--el-text-color-secondary);
 }
@@ -149,7 +161,7 @@
     background: var(--el-fill-color-light);
   }
   &.is-active {
-    background: var(--el-color-primary-light-9);
+    background: color-mix(in srgb, var(--el-color-primary) 10%, var(--el-bg-color));
     color: var(--el-color-primary);
     font-weight: 500;
   }
@@ -248,7 +260,7 @@
   gap: 12px;
   padding: 10px 14px;
   border-radius: 6px;
-  background: var(--el-color-primary-light-9);
+  background: color-mix(in srgb, var(--el-color-primary) 10%, var(--el-bg-color));
   font-size: 13px;
 }
 .te-advanced {
@@ -310,9 +322,9 @@
 }
 .te-inline-form {
   padding: 16px 16px 12px;
-  border: 1px solid var(--el-color-primary-light-7);
+  border: 1px solid color-mix(in srgb, var(--el-color-primary) 30%, var(--el-bg-color));
   border-radius: 8px;
-  background: var(--el-color-primary-light-9);
+  background: color-mix(in srgb, var(--el-color-primary) 10%, var(--el-bg-color));
   &--nested {
     margin: 6px 0;
     background: var(--el-bg-color);
@@ -366,7 +378,7 @@
   flex-shrink: 0;
   padding: 2px 8px;
   border-radius: 4px;
-  background: var(--el-color-primary-light-9);
+  background: color-mix(in srgb, var(--el-color-primary) 10%, var(--el-bg-color));
   color: var(--el-color-primary);
   font-size: 12px;
   font-weight: 600;

@@ -43,8 +43,8 @@
         </el-table-column>
         <el-table-column :label="bt('destination')" min-width="180" show-overflow-tooltip>
           <template #default="scope">
-            <div class="font-medium text-gray-900">{{ scope.row.destinationNameEn || scope.row.destinationName || '-' }}</div>
-            <div class="text-xs text-gray-500">{{ scope.row.regionNameEn || scope.row.regionName || '-' }}</div>
+            <div class="font-medium text-[var(--el-text-color-primary)]">{{ scope.row.destinationNameEn || scope.row.destinationName || '-' }}</div>
+            <div class="text-xs text-[var(--el-text-color-secondary)]">{{ scope.row.regionNameEn || scope.row.regionName || '-' }}</div>
           </template>
         </el-table-column>
         <el-table-column :label="bt('tag')" prop="label" min-width="120" show-overflow-tooltip />
@@ -91,7 +91,7 @@
           >
             <el-option v-for="item in destinationOptions" :key="item.id" :label="getDestinationOptionLabel(item)" :value="item.id">
               <span>{{ item.nameEn || item.name }}</span>
-              <span class="float-right text-xs text-gray-400">{{ item.name }}</span>
+              <span class="float-right text-xs text-[var(--el-text-color-placeholder)]">{{ item.name }}</span>
             </el-option>
           </el-select>
         </el-form-item>

@@ -28,12 +28,12 @@
       <i18n-t keypath="upload.tip" tag="span" scope="global">
         <template #size>
           <i18n-t v-if="fileSize" keypath="upload.tipSize" tag="span" scope="global">
-            <template #value><b style="color: #f56c6c">{{ fileSize }}MB</b></template>
+            <template #value><b style="color: var(--el-color-danger)">{{ fileSize }}MB</b></template>
           </i18n-t>
         </template>
         <template #type>
           <i18n-t v-if="fileType" keypath="upload.tipType" tag="span" scope="global">
-            <template #value><b style="color: #f56c6c">{{ fileType.join('/') }}</b></template>
+            <template #value><b style="color: var(--el-color-danger)">{{ fileType.join('/') }}</b></template>
           </i18n-t>
         </template>
       </i18n-t>
