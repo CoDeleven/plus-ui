@@ -75,7 +75,26 @@
 
       <el-table v-loading="loading" border class="data-table tour-table" :data="tourList" @selection-change="handleSelectionChange">
         <el-table-column type="selection" width="44" align="center" fixed="left" />
-        <el-table-column :label="bt('tour')" prop="name" min-width="190">
+        <el-table-column :label="bt('countriesShort')" align="center" prop="countryNames" width="72" class-name="tour-country-col">
+          <template #default="scope">
+            <div v-if="scope.row.countryNames?.length" class="tour-country-flags">
+              <el-tooltip v-for="(country, idx) in visibleFlags(scope.row.countryNames)" :key="`${country.name}-${idx}`" :content="country.name" placement="top" :show-after="150">
+                <img v-if="country.image" class="tour-flag tour-flag--img" :src="country.image" :alt="country.name" />
+                <span v-else class="tour-flag tour-flag--code" role="img" :aria-label="country.name">{{ country.code || country.name.slice(0, 2).toUpperCase() }}</span>
+              </el-tooltip>
+              <el-tooltip v-if="scope.row.countryNames.length > MAX_FLAGS" placement="top" :show-after="150">
+                <template #content>
+                  <div class="tour-country-tooltip">
+                    <div v-for="(name, idx) in scope.row.countryNames" :key="`${name}-${idx}`">{{ name }}</div>
+                  </div>
+                </template>
+                <span class="tour-flag tour-flag--more">+{{ scope.row.countryNames.length - MAX_FLAGS }}</span>
+              </el-tooltip>
+            </div>
+            <span v-else>-</span>
+          </template>
+        </el-table-column>
+        <el-table-column :label="bt('tour')" prop="name" min-width="254">
           <template #default="scope">
             <div class="tour-cell">
               <el-image v-if="scope.row.coverImageUrl" class="tour-thumb" :src="scope.row.coverImageUrl" fit="cover" lazy>
@@ -113,28 +132,6 @@
                 <el-tag size="small" :type="cat.type" :class="cat.cls" :title="cat.title" disable-transitions>{{ cat.label }}</el-tag>
               </template>
             </div>
-          </template>
-        </el-table-column>
-        <el-table-column :label="bt('countriesShort')" align="center" prop="countryNames" width="136">
-          <template #default="scope">
-            <div v-if="scope.row.countryNames?.length" class="tour-country-flags">
-              <template v-for="(country, idx) in visibleFlags(scope.row.countryNames)" :key="`${country.name}-${idx}`">
-                <el-tooltip :content="country.name" placement="top" :show-after="150">
-                  <img v-if="country.image" class="tour-flag tour-flag--img" :src="country.image" :alt="country.name" />
-                  <span v-else-if="country.code" class="tour-flag tour-flag--code" role="img" :aria-label="country.name">{{ country.code }}</span>
-                  <span v-else class="tour-flag-name">{{ country.name }}</span>
-                </el-tooltip>
-              </template>
-              <el-tooltip v-if="scope.row.countryNames.length > MAX_FLAGS" placement="top" :show-after="150">
-                <template #content>
-                  <div class="tour-country-tooltip">
-                    <div v-for="(name, idx) in scope.row.countryNames" :key="`${name}-${idx}`">{{ name }}</div>
-                  </div>
-                </template>
-                <span class="tour-flag tour-flag--more">+{{ scope.row.countryNames.length - (MAX_FLAGS - 1) }}</span>
-              </el-tooltip>
-            </div>
-            <span v-else>-</span>
           </template>
         </el-table-column>
         <el-table-column :label="bt('priceShort')" align="right" prop="salePrice" width="120">
@@ -488,11 +485,8 @@ import tab from '@/plugins/tab';
 import { globalHeaders, download as requestDownload } from '@/utils/request';
 import { countryFlagsOf, MAX_FLAGS } from './countryFlag';
 
-/** All flags when there are up to 4 countries, otherwise the first 3 (a "+N" badge follows) */
-const visibleFlags = (names: unknown) => {
-  const flags = countryFlagsOf(names);
-  return flags.length > MAX_FLAGS ? flags.slice(0, MAX_FLAGS - 1) : flags;
-};
+/** At most MAX_FLAGS flags; any further countries are counted in a "+N" badge */
+const visibleFlags = (names: unknown) => countryFlagsOf(names).slice(0, MAX_FLAGS);
 
 const { bt } = useBoxhillI18n();
 
@@ -1086,12 +1080,18 @@ onMounted(() => {
   font-size: 12px;
 }
 
+/* Narrow column: tighter cell padding so two flags fit side by side */
+.tour-table :deep(.tour-country-col .cell) {
+  padding: 0 4px;
+}
+
+/* Flags sit in a 2x2 grid: up to 3 flags, then the "+N" badge */
 .tour-country-flags {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  gap: 5px;
+  gap: 5px 4px;
   /* at most 2 rows of 18px flags */
   max-height: 41px;
   overflow: hidden;
@@ -1132,12 +1132,6 @@ onMounted(() => {
   min-width: 24px;
   padding: 0 3px;
   color: var(--el-text-color-secondary);
-}
-
-.tour-flag-name {
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--el-text-color-regular);
 }
 
 .tour-detail-descriptions :deep(.el-descriptions__label) {
