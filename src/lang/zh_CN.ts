@@ -625,7 +625,6 @@ export default {
       teSaveTourFirst: "请先创建线路，再添加行程、团期和服务项",
       teSavedWithDetails: "随“保存线路信息”一起保存",
       teSavedPerItem: "每一行单独保存",
-      teCountriesFromItinerary: "网站上显示的国家（{countries}）来自行程中每天的出发地 / 目的地。",
       tePriceHint: "线路卡片上显示的起价。每个团期在“团期”中有自己的价格。",
       tePriceDeparturesNote: "每个团期有自己的原价和售价。",
       teGoToDepartures: "编辑团期价格",
