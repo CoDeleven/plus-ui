@@ -943,6 +943,7 @@ export default {
       homeOverviewTrend: "12-month trend",
       homeOverviewTopTours: "Top tours",
       homeOverviewDepartures: "Upcoming departures (seats booked / left)",
+      homePageNotInMenu: "This page is not in your menu. Open it from the side menu.",
       homeOverviewPassports: "Orders with missing or soon-expiring passports"
     }
   }

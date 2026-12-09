@@ -943,6 +943,7 @@ export default {
       homeOverviewTrend: "近 12 个月趋势",
       homeOverviewTopTours: "热门线路",
       homeOverviewDepartures: "即将出发的团期（已订 / 剩余座位）",
+      homePageNotInMenu: "你的菜单里没有这个页面，请从左侧菜单打开。",
       homeOverviewPassports: "护照未填或即将过期的订单"
     }
   }
