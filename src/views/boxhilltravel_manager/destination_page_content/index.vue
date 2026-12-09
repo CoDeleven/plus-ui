@@ -209,8 +209,10 @@
 
       <template #footer>
         <div class="dialog-footer">
-          <el-button :loading="buttonLoading" @click="submitForm(0)">{{ bt('saveDraft') }}</el-button>
-          <el-button :loading="buttonLoading" type="primary" @click="submitForm(1)">{{ bt('publish') }}</el-button>
+          <!-- Editing a published page: "Save" keeps it published. "Save draft" used to unpublish it silently (holidays #97). -->
+          <el-button v-if="!form.id || Number(form.status) !== 1" :loading="buttonLoading" @click="submitForm(0)">{{ bt('saveDraft') }}</el-button>
+          <el-button v-if="form.id && Number(form.status) === 1" :loading="buttonLoading" type="primary" @click="submitForm(1)">{{ bt('teSave') }}</el-button>
+          <el-button v-else :loading="buttonLoading" type="primary" @click="submitForm(1)">{{ bt('publish') }}</el-button>
           <el-button @click="cancel">{{ bt('cancel') }}</el-button>
         </div>
       </template>
@@ -450,10 +452,12 @@ const submitForm = (status: number) => {
   contentFormRef.value?.validate(async (valid: boolean) => {
     if (!valid) return;
     buttonLoading.value = true;
+    const wasPublished = !!form.value.id && Number(form.value.status) === 1;
     const payload = { ...form.value, status };
     const request = payload.id ? updateDestinationPageContent(payload) : addDestinationPageContent(payload);
     await request.finally(() => (buttonLoading.value = false));
-    modal.msgSuccess(status === 1 ? bt('published') : bt('saved'));
+    // a published page saved with "Save" stays published
+    modal.msgSuccess(wasPublished ? bt('savedStillPublished') : status === 1 ? bt('published') : bt('saved'));
     closeDialog();
     await getList();
   });

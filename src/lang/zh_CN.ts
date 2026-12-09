@@ -728,7 +728,8 @@ export default {
       teOldItineraryPage: "行程（旧页面）",
       teOldDeparturePage: "团期（旧页面）",
       teOldServicePage: "服务项（旧页面）",
-      teEditTourTab: "编辑："
+      teEditTourTab: "编辑：",
+      savedStillPublished: "已保存，页面仍为已发布状态。"
     }
   }
 };
