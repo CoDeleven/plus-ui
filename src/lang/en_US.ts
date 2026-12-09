@@ -625,7 +625,6 @@ export default {
       teSaveTourFirst: "Create the tour first, then add its itinerary, departures and inclusions",
       teSavedWithDetails: "Saved with “Save tour details”",
       teSavedPerItem: "Each row saves on its own",
-      teCountriesFromItinerary: "Countries shown on the website ({countries}) come from the From / To places in the itinerary.",
       tePriceHint: "The “from” price shown on the tour card. Each departure date has its own price in Departures.",
       tePriceDeparturesNote: "Departure dates have their own original price and sale price.",
       teGoToDepartures: "Edit departure prices",

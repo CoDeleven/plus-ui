@@ -120,7 +120,6 @@
                 <el-input v-model="form.notes" type="textarea" :autosize="{ minRows: 2, maxRows: 8 }" :placeholder="bt('enterContent')" />
               </el-form-item>
             </div>
-            <p v-if="savedForm.countryNames?.length" class="te-hint">{{ bt('teCountriesFromItinerary', { countries: savedForm.countryNames.join(', ') }) }}</p>
           </el-card>
 
           <el-card v-show="section === 'price'" shadow="never" class="te-section">
