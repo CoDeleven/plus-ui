@@ -728,7 +728,8 @@ export default {
       teOldItineraryPage: "Itinerary (old page)",
       teOldDeparturePage: "Departures (old page)",
       teOldServicePage: "Service items (old page)",
-      teEditTourTab: "Edit: "
+      teEditTourTab: "Edit: ",
+      savedStillPublished: "Saved. The page is still published."
     }
   }
 };
