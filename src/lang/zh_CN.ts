@@ -911,7 +911,7 @@ export default {
       homeTodoDeparting: "30 天内出发",
       homeTodoDepartingHint: "已付款或已确认的订单",
       homeTodoEnquiries: "未读客户留言",
-      homeTodoEnquiriesHint: "还没打开过的联系我们留言",
+      homeTodoEnquiriesHint: "还没标记为已读的留言",
       homeTodoReviews: "待审核评价",
       homeTodoReviewsHint: "审核通过后才会在网站显示",
       homeAllClear: "暂无待办",

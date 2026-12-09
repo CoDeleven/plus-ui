@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import type { OrderVO } from '@/api/boxhilltravel_manager/order/types';
 import { queryInt, queryText } from '@/views/boxhilltravel_manager/useRouteFilter';
-import { countText, daysUntil, departingSoon, isForbidden, latestRealOrders, settleCount, toDateKey } from '../homeData';
+import {
+  countText,
+  daysUntil,
+  departingSoon,
+  enquirySender,
+  isForbidden,
+  latestRealOrders,
+  messagePreview,
+  parseServerTime,
+  relativeServerTime,
+  settleCount,
+  toDateKey
+} from '../homeData';
 
 const order = (id: number, status: number, departureDate?: string, paidAmount: string | number = '100.00') =>
   ({ id, status, departureDate, paidAmount, orderNo: `BHT${id}` }) as unknown as OrderVO;
@@ -76,5 +88,37 @@ describe('route query helpers', () => {
   });
   it('builds local date keys', () => {
     expect(toDateKey(today)).toBe('2026-12-09');
+  });
+});
+
+describe('server times (UTC+8, no zone in the string)', () => {
+  it('reads zone-less strings as UTC+8', () => {
+    expect(parseServerTime('2026-12-10 00:05:00')).toBe(Date.parse('2026-12-09T16:05:00Z'));
+    expect(parseServerTime('2026-12-10T00:05:00')).toBe(Date.parse('2026-12-09T16:05:00Z'));
+    expect(parseServerTime('2026-12-10T00:05:00Z')).toBe(Date.parse('2026-12-10T00:05:00Z'));
+    expect(Number.isNaN(parseServerTime('yesterday'))).toBe(true);
+  });
+  it('gives the right "time ago" whatever the browser zone', () => {
+    const now = Date.parse('2026-12-09T16:10:00Z'); // 00:10 on 10 Dec in UTC+8
+    expect(relativeServerTime('2026-12-10 00:05:00', now)).toEqual({ unit: 'minutes', n: 5 });
+    expect(relativeServerTime('2026-12-10 00:09:40', now)).toEqual({ unit: 'now', n: 0 });
+    expect(relativeServerTime('2026-12-09 21:00:00', now)).toEqual({ unit: 'hours', n: 3 });
+    expect(relativeServerTime('2026-12-07 00:10:00', now)).toEqual({ unit: 'days', n: 3 });
+    expect(relativeServerTime('2026-11-01 08:00:00', now)).toEqual({ unit: 'date', text: '2026-11-01' });
+    expect(relativeServerTime(undefined, now)).toBeUndefined();
+  });
+});
+
+describe('messagePreview / enquirySender', () => {
+  it('joins lines and drops the quote heading', () => {
+    expect(messagePreview('Free tailor-made quote request\nDestination: Japan\n\nWhen: April')).toBe('Destination: Japan · When: April');
+    expect(messagePreview('Hello\r\nThanks')).toBe('Hello · Thanks');
+    expect(messagePreview(undefined)).toBe('');
+    expect(messagePreview('x'.repeat(200), 10)).toBe(`${'x'.repeat(9)}…`);
+  });
+  it('falls back to email or phone', () => {
+    expect(enquirySender({ fullName: ' Ann ' })).toBe('Ann');
+    expect(enquirySender({ fullName: '', emailAddress: '', phoneNumber: '+61 400' })).toBe('+61 400');
+    expect(enquirySender({})).toBe('-');
   });
 });

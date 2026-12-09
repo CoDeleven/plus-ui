@@ -167,7 +167,7 @@ import { useTableSelection } from '@/hooks/table/useTableSelection';
 import modal from '@/plugins/modal';
 import { parseTime } from '@/utils/ruoyi';
 import { useBoxhillI18n } from '../useBoxhillI18n';
-import { queryInt, useRouteFilter } from '../useRouteFilter';
+import { queryInt, queryText, useRouteFilter } from '../useRouteFilter';
 
 const { bt } = useBoxhillI18n();
 
@@ -210,10 +210,13 @@ const handleQuery = () => {
   getList();
 };
 
-// Opened from a link (e.g. the home page): /contact_us?readStatus=0
+// Opened from a link (e.g. the home page): /contact_us?readStatus=0, or ?id=… to open one message
 useRouteFilter(query => {
   queryParams.value.readStatus = queryInt(query, 'readStatus');
   queryParams.value.pageNum = 1;
+  const id = queryText(query, 'id');
+  // handleView is declared further down; run it once setup has finished
+  if (/^\d+$/.test(id)) nextTick(() => handleView({ id } as CustomerContactUsVO));
 }, getList);
 
 const { resetQuery } = useSearchReset({
