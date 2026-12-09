@@ -29,11 +29,6 @@
               @keyup.enter="handleQuery"
             />
           </el-form-item>
-          <el-form-item :label="bt('status')" prop="status">
-            <el-select v-model="queryParams.status" :placeholder="bt('status')" clearable>
-              <el-option v-for="item in orderStatusOptions" :key="item.value" :label="item.label" :value="item.value" />
-            </el-select>
-          </el-form-item>
           <el-form-item :label="bt('created')">
             <el-date-picker
               v-model="dateRange"
@@ -60,34 +55,76 @@
             <h3>{{ bt('orders') }}</h3>
           </div>
           <div class="toolbar-actions">
+            <el-button icon="Download" :disabled="loading" @click="handleExport">{{ bt('exportList') }}</el-button>
             <right-toolbar v-model:show-search="showSearch" :search="false" @query-table="getList"></right-toolbar>
           </div>
         </div>
       </template>
 
-      <el-table v-loading="loading" border class="data-table" :data="orderList">
-        <el-table-column :label="bt('orderNo')" align="center" prop="orderNo" min-width="180" show-overflow-tooltip />
-        <el-table-column :label="bt('tour')" align="center" prop="tourName" min-width="220" show-overflow-tooltip />
-        <el-table-column :label="bt('departure')" align="center" prop="departureDate" width="130">
+      <div class="status-bar">
+        <el-radio-group :model-value="statusTab" size="default" class="status-tabs" @change="handleStatusTab">
+          <el-radio-button value="all">{{ bt('allOrders') }}</el-radio-button>
+          <el-radio-button v-for="item in orderStatusOptions" :key="item.value" :value="item.value">
+            {{ item.label }}
+          </el-radio-button>
+        </el-radio-group>
+        <el-switch v-if="statusTab === 'all'" v-model="showAbandoned" :active-text="bt('showAllOrders')" />
+      </div>
+      <p v-if="hiddenAbandonedCount > 0" class="muted list-note">
+        {{ bt('hiddenAbandoned', { count: hiddenAbandonedCount }) }}
+      </p>
+      <p v-if="queryParams.status === ORDER_STATUS_CONFIRMED" class="muted list-note">{{ bt('orderStatusNotice') }}</p>
+
+      <el-table v-loading="loading" border class="data-table" :data="visibleOrderList">
+        <el-table-column :label="bt('orderNo')" align="center" prop="orderNo" min-width="165" show-overflow-tooltip />
+        <el-table-column :label="bt('status')" align="center" prop="status" width="130">
+          <template #default="scope">
+            <el-tag :type="statusTagType(scope.row.status)">{{ orderStatusLabel(scope.row.status) }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column :label="bt('tour')" align="center" prop="tourName" min-width="160" show-overflow-tooltip />
+        <el-table-column :label="bt('departure')" align="center" prop="departureDate" width="115">
           <template #default="scope">
             <span>{{ parseTime(scope.row.departureDate, '{y}-{m}-{d}') }}</span>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('customer')" align="center" min-width="210" show-overflow-tooltip>
+        <el-table-column :label="bt('travellers')" align="center" prop="travelerCount" width="90" />
+        <el-table-column :label="bt('totalAmount')" align="right" header-align="center" width="115">
+          <template #default="scope">
+            <span>{{ formatMoney(scope.row.totalAmount, scope.row.currency) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column :label="bt('paid')" align="right" header-align="center" width="115">
+          <template #default="scope">
+            <span>{{ formatMoney(scope.row.paidAmount, scope.row.currency) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column :label="bt('refundedShort')" align="right" header-align="center" width="115">
+          <template #default="scope">
+            <span :class="{ 'zero-amount': !(Number(scope.row.refundedAmount) > 0) }">
+              {{ formatMoney(scope.row.refundedAmount || 0, scope.row.currency) }}
+            </span>
+          </template>
+        </el-table-column>
+        <el-table-column :label="bt('customer')" align="center" min-width="190" show-overflow-tooltip>
           <template #default="scope">
             <div>{{ scope.row.customerEmail || scope.row.customerUsername }}</div>
             <div class="muted">{{ scope.row.customerUsername }}</div>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('travellers')" align="center" prop="travelerCount" width="110" />
-        <el-table-column :label="bt('amount')" align="center" width="140">
+        <el-table-column :label="bt('contactPhone')" align="center" min-width="150" show-overflow-tooltip>
           <template #default="scope">
-            <span>{{ formatMoney(scope.row.totalAmount, scope.row.currency) }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column :label="bt('status')" align="center" prop="status" width="150">
-          <template #default="scope">
-            <el-tag :type="statusTagType(scope.row.status)">{{ orderStatusLabel(scope.row.status) }}</el-tag>
+            <a
+              v-if="whatsappLink(scope.row.contactPhone)"
+              class="phone-link"
+              :href="whatsappLink(scope.row.contactPhone)"
+              target="_blank"
+              rel="noopener noreferrer"
+              :title="bt('openWhatsApp')"
+            >
+              {{ scope.row.contactPhone }}
+            </a>
+            <span v-else>{{ scope.row.contactPhone || '-' }}</span>
           </template>
         </el-table-column>
         <el-table-column :label="bt('created')" align="center" prop="createTime" width="170">
@@ -166,7 +203,20 @@
             <el-descriptions-item :label="bt('payment')">
               {{ paymentStatusLabel(detail.payment?.status) }}
             </el-descriptions-item>
+            <el-descriptions-item :label="bt('paymentDeadline')">
+              {{ parseTime(detail.paymentDeadline) || '-' }}
+            </el-descriptions-item>
+            <el-descriptions-item :label="bt('paidAmount')">
+              {{ formatMoney(detail.paidAmount, detail.currency) }}
+            </el-descriptions-item>
+            <el-descriptions-item :label="bt('totalAmount')">
+              {{ formatMoney(detail.totalAmount, detail.currency) }}
+            </el-descriptions-item>
+            <el-descriptions-item v-if="detail.remark" :label="bt('customerRemark')" :span="3">
+              <span class="remark-text">{{ detail.remark }}</span>
+            </el-descriptions-item>
           </el-descriptions>
+          <p v-if="detail.status === ORDER_STATUS_CONFIRMED" class="muted list-note">{{ bt('orderStatusNotice') }}</p>
         </el-card>
 
         <el-card shadow="never">
@@ -179,7 +229,19 @@
             <el-descriptions-item :label="bt('email')">{{ detail.customerEmail }}</el-descriptions-item>
             <el-descriptions-item :label="bt('contact')">{{ detail.contactName }}</el-descriptions-item>
             <el-descriptions-item :label="bt('contactEmail')">{{ detail.contactEmail }}</el-descriptions-item>
-            <el-descriptions-item :label="bt('phone')">{{ detail.contactPhone }}</el-descriptions-item>
+            <el-descriptions-item :label="bt('phone')">
+              <span>{{ detail.contactPhone || '-' }}</span>
+              <el-link
+                v-if="whatsappLink(detail.contactPhone)"
+                class="ml-2"
+                type="success"
+                :href="whatsappLink(detail.contactPhone)"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {{ bt('openWhatsApp') }}
+              </el-link>
+            </el-descriptions-item>
             <el-descriptions-item :label="bt('address')" :span="2">
               {{
                 compact([
@@ -202,7 +264,7 @@
             <el-descriptions-item :label="bt('unit')">
               {{ formatMoney(detail.unitPrice, detail.currency) }}
             </el-descriptions-item>
-            <el-descriptions-item :label="bt('tour')">
+            <el-descriptions-item :label="bt('tourAmount')">
               {{ formatMoney(detail.tourAmount, detail.currency) }}
             </el-descriptions-item>
             <el-descriptions-item :label="bt('extras')">
@@ -213,9 +275,18 @@
             </el-descriptions-item>
           </el-descriptions>
           <el-table v-if="detail.extras?.length" :data="detail.extras" border class="mt-3">
-            <el-table-column :label="bt('type')" prop="extraType" width="180" />
-            <el-table-column :label="bt('title')" prop="title" min-width="180" show-overflow-tooltip />
-            <el-table-column :label="bt('description')" prop="description" min-width="220" show-overflow-tooltip />
+            <el-table-column :label="bt('type')" min-width="150">
+              <template #default="scope">{{ extraTypeLabel(scope.row) }}</template>
+            </el-table-column>
+            <el-table-column :label="bt('requestedDate')" width="150">
+              <template #default="scope">
+                <strong>{{ parseExtraDates(scope.row).requestedDate || '-' }}</strong>
+              </template>
+            </el-table-column>
+            <el-table-column :label="bt('originalDate')" width="150">
+              <template #default="scope">{{ parseExtraDates(scope.row).baseDate || '-' }}</template>
+            </el-table-column>
+            <el-table-column :label="bt('description')" prop="description" min-width="200" show-overflow-tooltip />
             <el-table-column :label="bt('amount')" width="120">
               <template #default="scope">{{ formatMoney(scope.row.amount, detail?.currency) }}</template>
             </el-table-column>
@@ -261,6 +332,16 @@
             <el-descriptions-item :label="bt('refundableAmount')">
               {{ formatMinorMoney(detailRefundBalance.available, detail) }}
             </el-descriptions-item>
+            <el-descriptions-item :label="bt('paymentNo')">{{ detail.payment?.paymentNo || '-' }}</el-descriptions-item>
+            <el-descriptions-item :label="bt('paidTime')">
+              {{ parseTime(detail.payment?.paidTime) || '-' }}
+            </el-descriptions-item>
+            <el-descriptions-item :label="bt('stripeCheckoutSession')" :span="2">
+              <span class="mono">{{ detail.payment?.stripeCheckoutSessionId || '-' }}</span>
+            </el-descriptions-item>
+            <el-descriptions-item :label="bt('stripePaymentIntent')" :span="2">
+              <span class="mono">{{ detail.payment?.stripePaymentIntentId || '-' }}</span>
+            </el-descriptions-item>
           </el-descriptions>
           <p class="muted">{{ bt('refundStatusNotice') }}</p>
           <el-table :data="detail.refunds || []" border>
@@ -289,6 +370,14 @@
           <template #header>
             <h3>{{ bt('travellers') }}</h3>
           </template>
+          <el-alert
+            v-if="passportIssueCount > 0"
+            type="warning"
+            show-icon
+            :closable="false"
+            class="mb-3"
+            :title="bt('passportCheckNotice', { count: passportIssueCount })"
+          />
           <div class="traveller-layout">
             <div class="traveller-list">
               <button
@@ -299,9 +388,17 @@
                 @click="selectedTraveler = traveller"
               >
                 <strong>{{ bt('travellerLabel', { no: traveller.travelerNo }) }} - {{ fullName(traveller) }}</strong>
-                <el-tag v-if="traveller.primaryTraveler" size="small" type="primary">
-                  {{ bt('primaryTraveller') }}
-                </el-tag>
+                <div class="traveller-tags">
+                  <el-tag v-if="traveller.primaryTraveler" size="small" type="primary">
+                    {{ bt('primaryTraveller') }}
+                  </el-tag>
+                  <el-tag v-if="passportState(traveller) === 'missing'" size="small" type="danger">
+                    {{ bt('passportMissing') }}
+                  </el-tag>
+                  <el-tag v-else-if="passportState(traveller) === 'expiresSoon'" size="small" type="warning">
+                    {{ bt('passportExpiresSoon') }}
+                  </el-tag>
+                </div>
                 <span>{{ compact([traveller.email, traveller.phone]) }}</span>
               </button>
             </div>
@@ -327,10 +424,31 @@
               <h4>{{ bt('passport') }}</h4>
               <el-descriptions :column="2" border>
                 <el-descriptions-item :label="bt('passportNo')">
-                  {{ selectedTraveler.passportNumber || '-' }}
+                  <template v-if="selectedTraveler.passportNumber">
+                    <span class="mono">
+                      {{
+                        revealedPassports.has(selectedTraveler.id)
+                          ? selectedTraveler.passportNumber
+                          : maskPassport(selectedTraveler.passportNumber)
+                      }}
+                    </span>
+                    <el-button
+                      link
+                      type="primary"
+                      class="ml-2"
+                      :icon="revealedPassports.has(selectedTraveler.id) ? 'Hide' : 'View'"
+                      @click="togglePassport(selectedTraveler.id)"
+                    >
+                      {{ revealedPassports.has(selectedTraveler.id) ? bt('hidePassport') : bt('showPassport') }}
+                    </el-button>
+                  </template>
+                  <span v-else>-</span>
                 </el-descriptions-item>
                 <el-descriptions-item :label="bt('expiry')">
-                  {{ parseTime(selectedTraveler.passportExpiryDate, '{y}-{m}-{d}') }}
+                  <span>{{ parseTime(selectedTraveler.passportExpiryDate, '{y}-{m}-{d}') || '-' }}</span>
+                  <el-tag v-if="passportState(selectedTraveler) === 'expiresSoon'" class="ml-2" size="small" type="warning">
+                    {{ bt('passportExpiresSoon') }}
+                  </el-tag>
                 </el-descriptions-item>
               </el-descriptions>
               <h4>{{ bt('address') }}</h4>
@@ -440,6 +558,15 @@ import modal from '@/plugins/modal';
 import { useDict } from '@/utils/dict';
 import { parseTime } from '@/utils/ruoyi';
 import { useBoxhillI18n } from '../useBoxhillI18n';
+import {
+  buildCsv,
+  extraTypeKey,
+  isAbandonedCheckout,
+  maskPassport,
+  parseExtraDates,
+  passportExpiryState,
+  whatsappLink
+} from './orderView';
 import { getRefundBalance, minorToAmount, moneyToMinor, refundAmountError } from './refund';
 
 const { bt } = useBoxhillI18n();
@@ -459,6 +586,14 @@ const orderStatusOptions = computed(() => [
 ]);
 
 const orderList = ref<OrderVO[]>([]);
+const showAbandoned = ref(false);
+const statusTab = computed<'all' | number>(() => queryParams.value.status ?? 'all');
+const hidingAbandoned = computed(() => statusTab.value === 'all' && !showAbandoned.value);
+const visibleOrderList = computed(() =>
+  hidingAbandoned.value ? orderList.value.filter(order => !isAbandonedCheckout(order)) : orderList.value
+);
+const hiddenAbandonedCount = computed(() => orderList.value.length - visibleOrderList.value.length);
+const revealedPassports = ref(new Set<string | number>());
 const detail = ref<OrderVO>();
 const selectedTraveler = ref<OrderTravelerVO>();
 const detailVisible = ref(false);
@@ -539,11 +674,19 @@ const handleQuery = () => {
   getList();
 };
 
+const handleStatusTab = (value: string | number | boolean | undefined) => {
+  queryParams.value.status = value === 'all' ? undefined : Number(value);
+  handleQuery();
+};
+
 const { resetQuery } = useSearchReset({
   queryFormRef,
   queryParams,
   pageNumKey: 'pageNum',
-  resetExtras: resetDateRange,
+  resetExtras: () => {
+    resetDateRange();
+    queryParams.value.status = undefined;
+  },
   afterReset: handleQuery
 });
 
@@ -551,7 +694,82 @@ const handleView = async (row: OrderVO | any) => {
   const res = await getOrder(row.id);
   detail.value = res.data;
   selectedTraveler.value = detail.value.travelers?.[0];
+  revealedPassports.value = new Set();
   detailVisible.value = true;
+};
+
+const togglePassport = (id: string | number) => {
+  const next = new Set(revealedPassports.value);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  revealedPassports.value = next;
+};
+
+const passportState = (traveller: OrderTravelerVO) =>
+  passportExpiryState(traveller.passportExpiryDate, detail.value?.returnDate, detail.value?.departureDate);
+
+const passportIssueCount = computed(
+  () =>
+    (detail.value?.travelers || []).filter(traveller => {
+      const state = passportState(traveller);
+      return state === 'missing' || state === 'expiresSoon';
+    }).length
+);
+
+const extraTypeLabel = (extra: { extraType?: string; title?: string }) => {
+  const key = extraTypeKey(extra.extraType);
+  return key ? bt(key) : extra.title || extra.extraType || '-';
+};
+
+const handleExport = () => {
+  const rows = visibleOrderList.value;
+  if (!rows.length) {
+    modal.msgWarning(bt('exportEmpty'));
+    return;
+  }
+  const header = [
+    bt('orderNo'),
+    bt('tour'),
+    bt('departure'),
+    bt('return'),
+    bt('email'),
+    bt('username'),
+    bt('contact'),
+    bt('contactPhone'),
+    bt('travellers'),
+    bt('currencyShort'),
+    bt('totalAmount'),
+    bt('paid'),
+    bt('refundedShort'),
+    bt('status'),
+    bt('created')
+  ];
+  const data = rows.map(order => [
+    order.orderNo,
+    order.tourName,
+    parseTime(order.departureDate, '{y}-{m}-{d}'),
+    parseTime(order.returnDate, '{y}-{m}-{d}'),
+    order.customerEmail,
+    order.customerUsername,
+    order.contactName,
+    order.contactPhone,
+    order.travelerCount,
+    resolveCurrencyCode(order.currency) || order.currency,
+    order.totalAmount,
+    order.paidAmount,
+    order.refundedAmount ?? 0,
+    orderStatusLabel(order.status),
+    parseTime(order.createTime)
+  ]);
+  const blob = new Blob([buildCsv(header, data)], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `orders_${parseTime(new Date(), '{y}{m}{d}_{h}{i}')}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
 };
 
 const fetchOrderWithRefunds = async (id: string | number): Promise<OrderVO> => {
@@ -683,8 +901,8 @@ const orderStatusLabel = (status?: number) =>
 
 const statusTagType = (status?: number): TagProps['type'] => {
   if (status === 0) return 'warning';
-  if (status === ORDER_STATUS_PAID || status === ORDER_STATUS_CONFIRMED || status === ORDER_STATUS_COMPLETED)
-    return 'success';
+  if (status === ORDER_STATUS_CONFIRMED) return 'primary';
+  if (status === ORDER_STATUS_PAID || status === ORDER_STATUS_COMPLETED) return 'success';
   if (status === 4 || status === 5) return 'info';
   return undefined;
 };
@@ -807,7 +1025,8 @@ onMounted(() => {
 .traveller-card {
   border: 1px solid var(--el-border-color);
   border-radius: 8px;
-  background: #fff;
+  background: var(--el-bg-color);
+  color: var(--el-text-color-primary);
   padding: 12px;
   text-align: left;
   display: grid;
@@ -817,7 +1036,14 @@ onMounted(() => {
 
 .traveller-card.active {
   border-color: var(--el-color-primary);
-  background: var(--el-color-primary-light-9);
+  /* utils/theme.ts writes primary-light-N as light shades even in dark mode */
+  background: color-mix(in srgb, var(--el-color-primary) 12%, var(--el-bg-color));
+}
+
+.traveller-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .traveller-card span {
@@ -836,6 +1062,53 @@ onMounted(() => {
 
 .mt-3 {
   margin-top: 12px;
+}
+
+.mb-3 {
+  margin-bottom: 12px;
+}
+
+.ml-2 {
+  margin-left: 8px;
+}
+
+.status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.status-tabs {
+  flex-wrap: wrap;
+}
+
+.zero-amount {
+  color: var(--el-text-color-secondary);
+}
+
+.list-note {
+  margin: 0 0 12px;
+}
+
+.phone-link {
+  color: var(--el-color-success);
+  text-decoration: none;
+}
+
+.phone-link:hover {
+  text-decoration: underline;
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  word-break: break-all;
+}
+
+.remark-text {
+  white-space: pre-wrap;
 }
 
 @media (max-width: 1100px) {
