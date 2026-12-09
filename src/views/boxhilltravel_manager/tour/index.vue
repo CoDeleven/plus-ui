@@ -65,7 +65,7 @@
             <h3>{{ bt('tourList') }}</h3>
           </div>
           <div class="toolbar-actions">
-            <el-button type="primary" plain icon="Plus" @click="handleAdd" v-hasPermi="['boxhilltravel_manager:tour:add']">{{ bt('add') }}</el-button>
+            <el-button type="primary" plain icon="Plus" @click="openEditor()" v-hasPermi="['boxhilltravel_manager:tour:add']">{{ bt('add') }}</el-button>
             <el-button type="info" plain icon="Top" @click="handleImport" v-hasPermi="['boxhilltravel_manager:tour:add']">{{ bt('importAction') }}</el-button>
             <el-button v-if="!multiple" type="danger" plain icon="Delete" @click="handleDelete()" v-hasPermi="['boxhilltravel_manager:tour:remove']">{{ bt('delete') }} ({{ ids.length }})</el-button>
             <right-toolbar v-model:show-search="showSearch" :search="false" @query-table="getList"></right-toolbar>
@@ -85,7 +85,7 @@
               </el-image>
               <div v-else class="tour-thumb tour-thumb--empty"><el-icon><PictureFilled /></el-icon></div>
               <div class="tour-cell-text">
-                <a class="tour-name-link" :title="scope.row.name" @click.prevent="handleItinerary(scope.row)">{{ scope.row.name }}</a>
+                <a class="tour-name-link" :title="scope.row.name" @click.prevent="openEditor(scope.row)">{{ scope.row.name }}</a>
                 <span class="tour-code">{{ scope.row.code }}</span>
               </div>
             </div>
@@ -161,18 +161,20 @@
             />
           </template>
         </el-table-column>
-        <el-table-column :label="bt('actions')" align="center" fixed="right" width="248" class-name="tour-actions-col">
+        <el-table-column :label="bt('actions')" align="center" fixed="right" width="170" class-name="tour-actions-col">
           <template #default="scope">
             <div class="tour-row-actions">
-              <el-button link type="primary" @click="handleUpdate(scope.row)" v-hasPermi="['boxhilltravel_manager:tour:edit']">{{ bt('edit') }}</el-button>
-              <el-button link type="primary" @click="handleDeparture(scope.row)">{{ bt('departures') }}</el-button>
+              <el-button link type="primary" @click="openEditor(scope.row)" v-hasPermi="['boxhilltravel_manager:tour:edit']">{{ bt('edit') }}</el-button>
               <el-button link type="danger" @click="handleDelete(scope.row)" v-hasPermi="['boxhilltravel_manager:tour:remove']">{{ bt('delete') }}</el-button>
               <el-dropdown trigger="click" @command="(cmd: string) => handleRowMore(cmd, scope.row)">
                 <el-button link type="primary">{{ bt('more') }}<el-icon class="tour-more-caret"><ArrowDown /></el-icon></el-button>
                 <template #dropdown>
                   <el-dropdown-menu>
                     <el-dropdown-item command="detail" icon="View">{{ bt('details') }}</el-dropdown-item>
-                    <el-dropdown-item command="serviceItem" icon="Tickets">{{ bt('serviceItems') }}</el-dropdown-item>
+                    <el-dropdown-item command="quickEdit" icon="EditPen" divided>{{ bt('teQuickEdit') }}</el-dropdown-item>
+                    <el-dropdown-item command="itinerary" icon="MapLocation">{{ bt('teOldItineraryPage') }}</el-dropdown-item>
+                    <el-dropdown-item command="departure" icon="Calendar">{{ bt('teOldDeparturePage') }}</el-dropdown-item>
+                    <el-dropdown-item command="serviceItem" icon="Tickets">{{ bt('teOldServicePage') }}</el-dropdown-item>
                   </el-dropdown-menu>
                 </template>
               </el-dropdown>
@@ -694,7 +696,19 @@ const formatMoney = (value: unknown, currency?: unknown) => {
 
 const handleRowMore = (command: string, row: Partial<TourVO>) => {
   if (command === 'detail') handleDetail(row);
+  else if (command === 'quickEdit') handleUpdate(row);
+  else if (command === 'itinerary') handleItinerary(row);
+  else if (command === 'departure') handleDeparture(row);
   else if (command === 'serviceItem') handleServiceItem(row);
+};
+
+/** One page to edit everything about a tour (no row = create a new tour) */
+const openEditor = (row?: Partial<TourVO>) => {
+  if (row?.id) {
+    tab.openPage('/boxhilltravel_manager/tour_editor', bt('teEditTourTab') + row.name, { tourId: row.id });
+  } else {
+    tab.openPage('/boxhilltravel_manager/tour_editor', bt('teNewTour'), {});
+  }
 };
 
 
