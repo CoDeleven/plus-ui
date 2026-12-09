@@ -49,8 +49,8 @@
         </el-table-column>
         <el-table-column :label="bt('country')" min-width="180" show-overflow-tooltip>
           <template #default="scope">
-            <div class="font-medium text-gray-900">{{ scope.row.destinationNameEn || scope.row.destinationName || '-' }}</div>
-            <div class="text-xs text-gray-500">{{ scope.row.regionNameEn || scope.row.regionName || '-' }}</div>
+            <div class="font-medium text-[var(--el-text-color-primary)]">{{ scope.row.destinationNameEn || scope.row.destinationName || '-' }}</div>
+            <div class="text-xs text-[var(--el-text-color-secondary)]">{{ scope.row.regionNameEn || scope.row.regionName || '-' }}</div>
           </template>
         </el-table-column>
         <el-table-column :label="bt('currency')" min-width="110" show-overflow-tooltip>

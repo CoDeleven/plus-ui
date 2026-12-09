@@ -183,7 +183,7 @@ const handleOpened = async () => {
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: var(--el-color-primary-light-9);
+  background: color-mix(in srgb, var(--el-color-primary) 10%, var(--el-bg-color));
   color: var(--el-color-primary);
   font-size: 15px;
   flex-shrink: 0;
@@ -225,7 +225,7 @@ const handleOpened = async () => {
   flex-shrink: 0;
   padding: 2px 10px;
   border-radius: var(--el-border-radius-base);
-  background: var(--el-color-primary-light-9);
+  background: color-mix(in srgb, var(--el-color-primary) 10%, var(--el-bg-color));
   color: var(--el-color-primary);
   font-size: 12px;
   line-height: 22px;
@@ -234,7 +234,7 @@ const handleOpened = async () => {
 
 .activity-icon-trigger:hover .activity-icon-trigger__choose {
   background: var(--el-color-primary);
-  color: #fff;
+  color: var(--el-color-white);
 }
 
 .activity-icon-trigger__clear:hover {
@@ -307,7 +307,7 @@ const handleOpened = async () => {
 
   &.is-active {
     border-color: var(--el-color-primary);
-    background: var(--el-color-primary-light-9);
+    background: color-mix(in srgb, var(--el-color-primary) 10%, var(--el-bg-color));
     color: var(--el-color-primary);
     box-shadow: inset 0 0 0 1px var(--el-color-primary);
   }

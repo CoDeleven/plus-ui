@@ -39,8 +39,8 @@
         </el-table-column>
         <el-table-column :label="bt('destination')" min-width="180" show-overflow-tooltip>
           <template #default="scope">
-            <div class="font-medium text-gray-900">{{ scope.row.destinationNameEn || scope.row.destinationName || '-' }}</div>
-            <div class="text-xs text-gray-500">{{ scope.row.regionNameEn || scope.row.regionName || '-' }}</div>
+            <div class="font-medium text-[var(--el-text-color-primary)]">{{ scope.row.destinationNameEn || scope.row.destinationName || '-' }}</div>
+            <div class="text-xs text-[var(--el-text-color-secondary)]">{{ scope.row.regionNameEn || scope.row.regionName || '-' }}</div>
           </template>
         </el-table-column>
         <el-table-column :label="bt('level')" align="center" width="100">
@@ -88,7 +88,7 @@
             <el-option v-for="item in destinationOptions" :key="item.id" :label="getDestinationOptionLabel(item)" :value="item.id">
               <div class="flex items-center justify-between gap-3">
                 <span class="truncate">{{ item.nameEn || item.name }}</span>
-                <span class="shrink-0 text-xs text-gray-400">{{ getDestinationLevelText(item.level) }}</span>
+                <span class="shrink-0 text-xs text-[var(--el-text-color-placeholder)]">{{ getDestinationLevelText(item.level) }}</span>
               </div>
             </el-option>
           </el-select>
@@ -98,7 +98,7 @@
             <el-option v-for="item in tagOptions" :key="item.dictValue" :label="item.dictLabel" :value="item.dictValue">
               <div class="flex items-center justify-between gap-3">
                 <span class="truncate">{{ item.dictLabel }}</span>
-                <span class="shrink-0 text-xs text-gray-400">{{ item.dictValue }}</span>
+                <span class="shrink-0 text-xs text-[var(--el-text-color-placeholder)]">{{ item.dictValue }}</span>
               </div>
             </el-option>
           </el-select>
