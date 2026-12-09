@@ -62,17 +62,19 @@ export const usePermissionStore = defineStore('permission', () => {
     const rewriteRoutes = filterAsyncRouter(rdata, undefined, true);
     const defaultRoutes = filterAsyncRouter(defaultData);
     const asyncRoutes = filterDynamicRoutes(dynamicRoutes);
-    // 线路相关的隐藏页（行程/团期/服务项/线路编辑器）高亮“线路管理”菜单：使用后台菜单里线路列表的实际路径
-    const tourListPath = findMenuPathByComponent(sidebarRoutes, TOUR_LIST_COMPONENT);
-    if (tourListPath) {
-      asyncRoutes.forEach(route =>
-        route.children?.forEach(child => {
-          if (child.meta?.activeMenu === '/boxhilltravel_manager/tour') {
-            child.meta = { ...child.meta, activeMenu: tourListPath };
-          }
-        })
-      );
-    }
+    // 隐藏页（线路编辑器、目的地编辑器等）高亮其列表菜单：使用后台菜单里列表页的实际路径
+    const activeMenuRewrites: Record<string, string | undefined> = {
+      '/boxhilltravel_manager/tour': findMenuPathByComponent(sidebarRoutes, TOUR_LIST_COMPONENT),
+      '/boxhilltravel_manager/destination': findMenuPathByComponent(sidebarRoutes, DESTINATION_LIST_COMPONENT)
+    };
+    asyncRoutes.forEach(route =>
+      route.children?.forEach(child => {
+        const actualPath = activeMenuRewrites[String(child.meta?.activeMenu ?? '')];
+        if (actualPath) {
+          child.meta = { ...child.meta, activeMenu: actualPath };
+        }
+      })
+    );
     asyncRoutes.forEach(route => {
       router.addRoute(route);
     });
@@ -171,6 +173,10 @@ export const filterDynamicRoutes = (routes: RouteRecordRaw[]) => {
 
 /** Component of the Tours list page, as the backend menu may write it */
 export const TOUR_LIST_COMPONENT = 'boxhilltravel_manager/tour';
+/** Components of the destination pages, as the backend menu may write them */
+export const DESTINATION_LIST_COMPONENT = 'boxhilltravel_manager/destination';
+export const DESTINATION_PAGE_CONTENT_COMPONENT = 'boxhilltravel_manager/destination_page_content';
+export const DESTINATION_TAG_COMPONENT = 'boxhilltravel_manager/destination_tag';
 
 const normalizeComponentPath = (value: unknown) =>
   String(value ?? '')
