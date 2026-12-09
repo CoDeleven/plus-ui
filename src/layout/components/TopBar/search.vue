@@ -159,7 +159,8 @@ const generateRoutes = (routeList: RouteRecordRaw[], basePath = '', prefixTitle:
 
     const currentPath = route.path?.startsWith('/') ? route.path : `/${route.path ?? ''}`;
     const data: SearchMenuItem = {
-      path: !isHttp(route.path || '') ? getNormalPath(basePath + currentPath) : String(route.path || ''),
+      // An absolute child path (regrouped menus) is used as it is
+      path: isHttp(route.path || '') ? String(route.path || '') : route.path?.startsWith('/') && basePath ? route.path : getNormalPath(basePath + currentPath),
       icon: String(route.meta?.icon || ''),
       title: [...prefixTitle],
       fullTitle: ''

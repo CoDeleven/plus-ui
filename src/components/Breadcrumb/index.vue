@@ -14,6 +14,7 @@
 <script setup lang="ts">
 import { RouteLocationMatched } from 'vue-router';
 import { usePermissionStore } from '@/store/modules/permission';
+import { findGroupTrail } from '@/router/menuLayout';
 import { translateRouteTitle } from '@/utils/i18n';
 
 const route = useRoute();
@@ -25,8 +26,12 @@ const getBreadcrumb = () => {
   // only show routes with meta.title
   let matched = [];
   const pathNum = findPathNum(route.path);
-  // multi-level menu
-  if (pathNum > 2) {
+  // Pages regrouped on the frontend (src/router/menuLayout.ts) show their side-menu group
+  const groupTrail = findGroupTrail(permissionStore.getDefaultRoutes(), route.path);
+  if (groupTrail) {
+    matched = groupTrail as any[];
+  } else if (pathNum > 2) {
+    // multi-level menu
     const reg = /\/\w+/gi;
     const pathList = route.path.match(reg).map((item, index) => {
       if (index !== 0) item = item.slice(1);

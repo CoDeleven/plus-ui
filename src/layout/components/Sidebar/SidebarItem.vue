@@ -104,14 +104,16 @@ const resolvePath = (routePath: string, routeQuery?: string): any => {
   if (isExternal(props.basePath as string)) {
     return props.basePath;
   }
+  // An absolute child path (regrouped menus, see src/router/menuLayout.ts) is used as it is
+  const path = routePath.startsWith('/') ? routePath : getNormalPath(props.basePath + '/' + routePath);
   if (routeQuery) {
     const query = JSON.parse(routeQuery);
     return {
-      path: getNormalPath(props.basePath + '/' + routePath),
+      path,
       query: query
     };
   }
-  return getNormalPath(props.basePath + '/' + routePath);
+  return path;
 };
 
 const hasTitle = (title: string | undefined): string => {

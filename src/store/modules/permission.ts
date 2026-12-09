@@ -10,6 +10,7 @@ import router, { constantRoutes, dynamicRoutes } from '@/router';
 import store from '@/store';
 import { createCustomNameComponent } from '@/utils/createCustomNameComponent';
 import { registerMenuTitle } from '@/utils/i18n';
+import { regroupMenus, retitleRegroupedPages } from '@/router/menuLayout';
 
 // 匹配views里面所有的.vue文件，预建查找表避免每次 O(n) 扫描
 const modules = import.meta.glob('./../../views/**/*.vue');
@@ -56,9 +57,12 @@ export const usePermissionStore = defineStore('permission', () => {
   const generateRoutes = async (): Promise<RouteRecordRaw[]> => {
     const res = await getRouters();
     const data = Array.isArray(res.data) ? res.data : [];
-    const sdata = structuredClone(data);
+    // 侧边栏/顶部栏/搜索/面包屑：旅游业务菜单按前端分组展示（src/router/menuLayout.ts），页面地址不变
+    const sdata = regroupMenus(structuredClone(data));
     const rdata = structuredClone(data);
-    const defaultData = structuredClone(data);
+    const defaultData = regroupMenus(structuredClone(data));
+    // 实际注册的路由只改名称（标签页、浏览器标题与菜单一致），结构和地址不变
+    retitleRegroupedPages(rdata);
     const sidebarRoutes = filterAsyncRouter(sdata);
     const rewriteRoutes = filterAsyncRouter(rdata, undefined, true);
     const defaultRoutes = filterAsyncRouter(defaultData);
