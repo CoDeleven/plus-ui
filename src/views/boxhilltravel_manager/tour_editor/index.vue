@@ -252,7 +252,9 @@ import { snapshotOf } from './editorUtils';
 import { useDict } from '@/utils/dict';
 import modal from '@/plugins/modal';
 import tab from '@/plugins/tab';
-import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router';
+import { isNavigationFailure, onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router';
+import { findMenuPathByComponent, TOUR_LIST_COMPONENT, usePermissionStore } from '@/store/modules/permission';
+import { useTagsViewStore } from '@/store/modules/tagsView';
 
 type SectionKey = 'basic' | 'price' | 'photos' | 'seo' | 'itinerary' | 'departures' | 'services';
 
@@ -512,8 +514,25 @@ const beforeUnload = (event: BeforeUnloadEvent) => {
 };
 
 /* ---------- misc ---------- */
-const goBack = () => {
-  router.push('/boxhilltravel_manager/tour');
+/**
+ * Back to the Tours list. The list's path comes from the backend menu (it differs between
+ * environments), so never hard-code it: use the page that opened the editor, else look the list
+ * up by its component. The editor tab is closed once we have actually left (the unsaved-changes
+ * prompt may keep us here).
+ */
+const goBack = async () => {
+  const editorView = router.currentRoute.value;
+  const back = (window.history.state?.back as string | undefined) || '';
+  const backResolved = back ? router.resolve(back) : undefined;
+  const backUsable = !!backResolved && backResolved.path !== route.path && backResolved.matched.length > 0 &&
+    // the catch-all route is the 404 page
+    !backResolved.matched.some((m) => m.path.includes(':pathMatch')) &&
+    !backResolved.path.startsWith('/redirect');
+  const target = backUsable ? back : findMenuPathByComponent(usePermissionStore().getSidebarRoutes(), TOUR_LIST_COMPONENT) || '/index';
+  const failure = await router.push(target);
+  if (!isNavigationFailure(failure)) {
+    useTagsViewStore().delView(editorView);
+  }
 };
 
 const openOldPage = (command: string) => {

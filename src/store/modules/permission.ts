@@ -62,6 +62,17 @@ export const usePermissionStore = defineStore('permission', () => {
     const rewriteRoutes = filterAsyncRouter(rdata, undefined, true);
     const defaultRoutes = filterAsyncRouter(defaultData);
     const asyncRoutes = filterDynamicRoutes(dynamicRoutes);
+    // 线路相关的隐藏页（行程/团期/服务项/线路编辑器）高亮“线路管理”菜单：使用后台菜单里线路列表的实际路径
+    const tourListPath = findMenuPathByComponent(sidebarRoutes, TOUR_LIST_COMPONENT);
+    if (tourListPath) {
+      asyncRoutes.forEach(route =>
+        route.children?.forEach(child => {
+          if (child.meta?.activeMenu === '/boxhilltravel_manager/tour') {
+            child.meta = { ...child.meta, activeMenu: tourListPath };
+          }
+        })
+      );
+    }
     asyncRoutes.forEach(route => {
       router.addRoute(route);
     });
@@ -88,6 +99,10 @@ export const usePermissionStore = defineStore('permission', () => {
     return asyncRouterMap.filter(route => {
       if (type && route.children) {
         route.children = filterChildren(route.children, undefined);
+      }
+      // 记录菜单的组件路径（如 boxhilltravel_manager/tour/index），便于按组件查找菜单的实际路径
+      if (typeof route.component === 'string' || route.component instanceof String) {
+        route.meta = { ...route.meta, componentPath: route.component.toString() };
       }
       // Layout ParentView 组件特殊处理
       if (route.component?.toString() === 'Layout') {
@@ -152,6 +167,28 @@ export const filterDynamicRoutes = (routes: RouteRecordRaw[]) => {
     }
   });
   return res;
+};
+
+/** Component of the Tours list page, as the backend menu may write it */
+export const TOUR_LIST_COMPONENT = 'boxhilltravel_manager/tour';
+
+const normalizeComponentPath = (value: unknown) =>
+  String(value ?? '')
+    .replace(/^\/+/, '')
+    .replace(/\/index$/, '')
+    .replace('boxhilltravel-tours', 'boxhilltravel_manager');
+
+/** Full path of the menu whose component is `component` (e.g. 'boxhilltravel_manager/tour'), from the backend menu tree */
+export const findMenuPathByComponent = (routes: RouteRecordRaw[], component: string, parentPath = ''): string | undefined => {
+  for (const route of routes) {
+    const path = route.path.startsWith('/') ? route.path : `${parentPath.replace(/\/$/, '')}/${route.path}`;
+    if (normalizeComponentPath(route.meta?.componentPath) === component) return path;
+    if (route.children?.length) {
+      const found = findMenuPathByComponent(route.children, component, path);
+      if (found) return found;
+    }
+  }
+  return undefined;
 };
 
 export const loadView = (view: any, name: string) => {
