@@ -86,7 +86,8 @@
                 <el-input-number v-model="form.minAge" :min="0" controls-position="right" style="width: 100%" />
               </el-form-item>
               <el-form-item :label="bt('tag')" prop="collectionTag">
-                <el-select v-model="form.collectionTag" :placeholder="bt('selectCollectionTag')" clearable style="width: 100%">
+                <el-select v-model="form.collectionTag" :placeholder="bt('noTag')" clearable style="width: 100%">
+                  <el-option :label="bt('noTag')" value="" />
                   <el-option v-for="dict in holidays_tour_collection" :key="dict.value" :label="dict.label" :value="dict.value" />
                 </el-select>
               </el-form-item>

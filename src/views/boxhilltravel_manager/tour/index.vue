@@ -238,7 +238,8 @@
           </el-select>
         </el-form-item>
         <el-form-item :label="bt('tag')" prop="collectionTag">
-          <el-select v-model="form.collectionTag" :placeholder="bt('selectCollectionTag')" clearable>
+          <el-select v-model="form.collectionTag" :placeholder="bt('noTag')" clearable>
+            <el-option :label="bt('noTag')" value="" />
             <el-option
                 v-for="dict in holidays_tour_collection"
                 :key="dict.value"
