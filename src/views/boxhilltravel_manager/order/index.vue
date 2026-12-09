@@ -561,6 +561,7 @@ import modal from '@/plugins/modal';
 import { useDict } from '@/utils/dict';
 import { parseTime } from '@/utils/ruoyi';
 import { useBoxhillI18n } from '../useBoxhillI18n';
+import { queryInt, queryText, useRouteFilter } from '../useRouteFilter';
 import {
   buildCsv,
   extraTypeKey,
@@ -676,6 +677,13 @@ const handleQuery = () => {
   queryParams.value.pageNum = 1;
   getList();
 };
+
+// Opened from a link (e.g. the home page): /order?status=1 or /order?orderNo=…
+useRouteFilter(query => {
+  queryParams.value.status = queryInt(query, 'status');
+  queryParams.value.orderNo = queryText(query, 'orderNo');
+  queryParams.value.pageNum = 1;
+}, getList);
 
 const handleStatusTab = (value: string | number | boolean | undefined) => {
   queryParams.value.status = value === 'all' ? undefined : Number(value);

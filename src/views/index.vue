@@ -1,56 +1,449 @@
 <template>
   <div class="home">
-    <section class="hero-panel">
-      <div class="hero-copy">
-        <h1>Hello BoxHillTravel</h1>
+    <header class="home-header">
+      <div>
+        <h1>{{ bt('homeTitle') }}</h1>
+        <p class="muted">{{ todayLabel }}</p>
+      </div>
+      <el-button :icon="Refresh" :loading="loading" @click="loadAll">{{ bt('homeRefresh') }}</el-button>
+    </header>
+
+    <!-- Today's to-dos -->
+    <section v-if="visibleTodos.length" class="home-section" aria-labelledby="home-todos">
+      <h2 id="home-todos">{{ bt('homeTodos') }}</h2>
+      <div class="todo-grid">
+        <button
+          v-for="todo in visibleTodos"
+          :key="todo.key"
+          type="button"
+          class="todo-card"
+          :class="{ 'is-clear': todo.result.state === 'ok' && todo.result.count === 0, 'is-error': todo.result.state === 'error' }"
+          :data-testid="`todo-${todo.key}`"
+          @click="todo.open()"
+        >
+          <span class="todo-icon" :class="`tone-${todo.tone}`"><el-icon><component :is="todo.icon" /></el-icon></span>
+          <span class="todo-body">
+            <span class="todo-label">{{ bt(todo.label) }}</span>
+            <span class="todo-count">
+              <el-skeleton v-if="todo.result.state === 'loading'" animated :rows="0" class="todo-skeleton" />
+              <template v-else>{{ countText(todo.result) }}</template>
+            </span>
+            <span class="todo-hint">
+              {{ todo.result.state === 'error' ? bt('homeLoadFailed') : todo.result.state === 'ok' && todo.result.count === 0 ? bt('homeAllClear') : bt(todo.hint) }}
+            </span>
+          </span>
+          <el-icon class="todo-arrow"><ArrowRight /></el-icon>
+        </button>
+      </div>
+      <p v-if="departing.result.state === 'ok' && departing.result.partial" class="muted small">{{ bt('homeDepartingPartial', { n: DEPARTING_SCAN_LIMIT }) }}</p>
+    </section>
+
+    <!-- Departing within 30 days (the click-through of that card) -->
+    <section v-if="canOrders && departing.result.state === 'ok' && departingRows.length" ref="departingRef" class="home-section panel" aria-labelledby="home-departing">
+      <div class="panel-head">
+        <h2 id="home-departing">{{ bt('homeDepartingTitle', { days: DEPARTING_SOON_DAYS }) }}</h2>
+      </div>
+      <ul class="row-list">
+        <li v-for="order in departingRows" :key="order.id">
+          <button type="button" class="row-item" @click="openOrder(order)">
+            <span class="date-chip" :class="{ urgent: (daysUntil(order.departureDate, today) ?? 99) <= 7 }">
+              <strong>{{ shortDate(order.departureDate) }}</strong>
+              <small>{{ daysLeftText(order.departureDate) }}</small>
+            </span>
+            <span class="row-main">
+              <span class="row-title">{{ order.tourName }}</span>
+              <span class="row-sub">{{ order.orderNo }} · {{ customerName(order) }} · {{ bt('homeTravellers', { n: order.travelerCount }) }}</span>
+            </span>
+            <el-tag :type="statusTagType(order.status)" size="small">{{ orderStatusLabel(order.status) }}</el-tag>
+          </button>
+        </li>
+      </ul>
+    </section>
+
+    <!-- Latest activity -->
+    <section v-if="canOrders || canEnquiries" class="home-section" aria-labelledby="home-activity">
+      <h2 id="home-activity">{{ bt('homeLatest') }}</h2>
+      <div class="activity-grid">
+        <div v-if="canOrders && !ordersHidden" class="panel">
+          <div class="panel-head">
+            <h3>{{ bt('homeLatestOrders') }}</h3>
+            <el-link type="primary" :underline="false" @click="go('order')">{{ bt('homeViewAll') }}</el-link>
+          </div>
+          <el-skeleton v-if="latestOrdersLoading" animated :rows="4" />
+          <el-empty v-else-if="!latestOrders.length" :image-size="60" :description="bt('homeNoOrders')" />
+          <ul v-else class="row-list">
+            <li v-for="order in latestOrders" :key="order.id">
+              <button type="button" class="row-item" @click="openOrder(order)">
+                <span class="row-main">
+                  <span class="row-title">{{ order.tourName }}</span>
+                  <span class="row-sub">
+                    {{ order.orderNo }} · {{ customerName(order) }}
+                    <template v-if="order.departureDate"> · {{ bt('homeDeparts') }} {{ shortDate(order.departureDate) }}</template>
+                  </span>
+                </span>
+                <span class="row-side">
+                  <el-tag :type="statusTagType(order.status)" size="small">{{ orderStatusLabel(order.status) }}</el-tag>
+                  <span class="row-meta">{{ formatMoney(order.totalAmount, order.currency) }}</span>
+                  <span class="row-meta">{{ relativeTime(order.createTime) }}</span>
+                </span>
+              </button>
+            </li>
+          </ul>
+          <p class="muted small">{{ bt('homeLatestOrdersNote') }}</p>
+        </div>
+
+        <div v-if="canEnquiries && !enquiriesHidden" class="panel">
+          <div class="panel-head">
+            <h3>{{ bt('homeLatestEnquiries') }}</h3>
+            <el-link type="primary" :underline="false" @click="go('contact_us')">{{ bt('homeViewAll') }}</el-link>
+          </div>
+          <el-skeleton v-if="latestEnquiriesLoading" animated :rows="4" />
+          <el-empty v-else-if="!latestEnquiries.length" :image-size="60" :description="bt('homeNoEnquiries')" />
+          <ul v-else class="row-list">
+            <li v-for="item in latestEnquiries" :key="item.id">
+              <button type="button" class="row-item" @click="go('contact_us', { readStatus: String(item.readStatus) })">
+                <span class="unread-dot" :class="{ on: item.readStatus === ENQUIRY_UNREAD }" :title="item.readStatus === ENQUIRY_UNREAD ? bt('homeUnread') : ''" />
+                <span class="row-main">
+                  <span class="row-title">
+                    {{ item.fullName }}<template v-if="item.enquiryType"> · {{ item.enquiryType }}</template>
+                  </span>
+                  <span class="row-sub clamp">{{ item.message }}</span>
+                </span>
+                <span class="row-side">
+                  <span class="row-meta">{{ relativeTime(item.createTime) }}</span>
+                </span>
+              </button>
+            </li>
+          </ul>
+        </div>
       </div>
     </section>
-    
+
+    <!-- Quick links -->
+    <section v-if="quickLinks.length" class="home-section" aria-labelledby="home-links">
+      <h2 id="home-links">{{ bt('homeQuickLinks') }}</h2>
+      <div class="link-grid">
+        <button v-for="link in quickLinks" :key="link.key" type="button" class="link-card" @click="router.push(link.path)">
+          <el-icon><component :is="link.icon" /></el-icon>
+          <span>{{ menuTitle(link.key) }}</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Business overview: filled when the statistics API exists. No numbers until then. -->
+    <section class="home-section overview-placeholder" aria-labelledby="home-overview" data-testid="business-overview">
+      <div class="panel-head">
+        <h2 id="home-overview">{{ bt('homeOverview') }}</h2>
+        <el-tag type="info" effect="plain" size="small">{{ bt('homeOverviewSoon') }}</el-tag>
+      </div>
+      <p class="muted">{{ bt('homeOverviewText') }}</p>
+      <ul class="overview-list">
+        <li>{{ bt('homeOverviewOrders') }}</li>
+        <li>{{ bt('homeOverviewRevenue') }}</li>
+        <li>{{ bt('homeOverviewTrend') }}</li>
+        <li>{{ bt('homeOverviewTopTours') }}</li>
+        <li>{{ bt('homeOverviewDepartures') }}</li>
+        <li>{{ bt('homeOverviewPassports') }}</li>
+      </ul>
+    </section>
   </div>
 </template>
 
 <script setup name="Index" lang="ts">
-const products = [
-  {
-    name: 'RuoYi-Vue-Plus',
-    version: 'v6.0.0',
-    summary: '面向分布式集群场景的后台管理系统，保持现有业务接口与权限逻辑，适合先完成前端壳升级。',
-    tags: ['Vue 3', 'Element Plus', 'Spring Boot', 'Sa-Token'],
-    primaryLabel: '访问 GitHub',
-    primaryUrl: 'https://github.com/dromara/RuoYi-Vue-Plus',
-    secondaryLabel: '查看更新日志',
-    secondaryUrl: 'https://plus-doc.dromara.org/#/ruoyi-vue-plus/changlog'
-  },
-  {
-    name: 'RuoYi-Cloud-Plus',
-    version: 'v6.0.0',
-    summary: '微服务通用权限管理系统，适合更复杂的服务治理场景，也可以沿用同样的前端升级思路。',
-    tags: ['Spring Cloud', 'Gateway', 'Nacos', 'Dubbo'],
-    primaryLabel: '访问 GitHub',
-    primaryUrl: 'https://github.com/dromara/RuoYi-Cloud-Plus',
-    secondaryLabel: '查看更新日志',
-    secondaryUrl: 'https://plus-doc.dromara.org/#/ruoyi-cloud-plus/changlog'
-  }
-];
+import type { Component } from 'vue';
+import type { TagProps } from 'element-plus';
+import { ArrowRight, ChatLineRound, Location, Promotion, Refresh, ShoppingCart, Star, Tickets, Van } from '@element-plus/icons-vue';
+import { computed, nextTick, onMounted, ref, toRefs } from 'vue';
+import { useRouter } from 'vue-router';
+import { listCustomerContactUs } from '@/api/boxhilltravel_manager/contact_us';
+import type { CustomerContactUsVO } from '@/api/boxhilltravel_manager/contact_us/types';
+import { listOrder } from '@/api/boxhilltravel_manager/order';
+import type { OrderAmount, OrderVO } from '@/api/boxhilltravel_manager/order/types';
+import { listReview } from '@/api/boxhilltravel_manager/review';
+import { menuTitles } from '@/lang/menuTitles';
+import { useAppStore } from '@/store/modules/app';
+import { useDict } from '@/utils/dict';
+import { checkPermi } from '@/utils/permission';
+import { useBoxhillI18n } from '@/views/boxhilltravel_manager/useBoxhillI18n';
+import {
+  countText,
+  DEPARTING_SCAN_LIMIT,
+  DEPARTING_SOON_DAYS,
+  daysUntil,
+  departingSoon,
+  ENQUIRY_UNREAD,
+  isForbidden,
+  latestRealOrders,
+  ORDER_STATUS_CONFIRMED,
+  ORDER_STATUS_PAID,
+  REVIEW_STATUS_PENDING,
+  settleCount
+} from './dashboard/homeData';
+import type { CountResult } from './dashboard/homeData';
 
-const capabilityGroups = [
-  {
-    title: '后端基建',
-    items: ['Spring Boot / Spring Cloud', 'Sa-Token 认证与权限', 'MySQL / Redis', '代码生成器']
-  },
-  {
-    title: '平台能力',
-    items: ['动态菜单与按钮权限', '监控、日志、在线用户', '任务调度与工作流', '文件存储与多云适配']
-  },
-  {
-    title: '前端方向',
-    items: ['UI 卡片化', '主题与布局统一', '通用页面容器规范化', '企业化布局']
-  }
-];
+type TodoResult = CountResult | { state: 'loading' };
 
-const goTarget = (url: string) => {
-  window.open(url, '__blank');
+const { bt } = useBoxhillI18n();
+const router = useRouter();
+const appStore = useAppStore();
+const { holidays_currency_unit } = toRefs<any>(useDict('holidays_currency_unit'));
+
+const today = new Date();
+const isZh = computed(() => String(appStore.language || '').startsWith('zh'));
+const todayLabel = computed(() =>
+  new Intl.DateTimeFormat(isZh.value ? 'zh-CN' : 'en-AU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(today)
+);
+
+// ---- Pages and permissions ----
+const PAGES = {
+  order: { key: 'boxhilltravel_manager/order', perm: 'boxhilltravel_manager:order:list', icon: ShoppingCart },
+  tour: { key: 'boxhilltravel_manager/tour', perm: 'boxhilltravel_manager:tour:list', icon: Promotion },
+  destination: { key: 'boxhilltravel_manager/destination', perm: 'boxhilltravel_manager:destination:list', icon: Location },
+  review: { key: 'boxhilltravel_manager/review', perm: 'boxhilltravel_manager:review:list', icon: Star },
+  contact_us: { key: 'boxhilltravel_manager/contact_us', perm: 'boxhilltravel_manager:contact_us:list', icon: ChatLineRound }
+} as const;
+type PageName = keyof typeof PAGES;
+
+const can = (page: PageName) => checkPermi([PAGES[page].perm]);
+const canOrders = can('order');
+const canReviews = can('review');
+const canEnquiries = can('contact_us');
+
+/** Registered URL of a page (routes are named after their `menuTitles` key), or the default URL. */
+const pagePath = (page: PageName): string | undefined => {
+  const key = PAGES[page].key;
+  const found = router.getRoutes().find(route => route.meta?.title === key && !route.path.includes(':'));
+  if (found) return found.path;
+  return can(page) ? `/${key}` : undefined;
 };
+
+const go = (page: PageName, query?: Record<string, string>) => {
+  const path = pagePath(page);
+  if (path) router.push({ path, query });
+};
+
+const menuTitle = (key: string) => {
+  const entry = menuTitles[key];
+  return entry ? (isZh.value ? entry.zh : entry.en) : key;
+};
+
+// ---- To-dos ----
+const paidUnconfirmed = ref<TodoResult>({ state: 'loading' });
+const pendingReviews = ref<TodoResult>({ state: 'loading' });
+const unreadEnquiries = ref<TodoResult>({ state: 'loading' });
+const departing = ref<{ result: TodoResult; rows: OrderVO[] }>({ result: { state: 'loading' }, rows: [] });
+const departingRows = computed(() => departing.value.rows);
+const departingRef = ref<HTMLElement>();
+
+const scrollToDeparting = async () => {
+  await nextTick();
+  departingRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+
+interface Todo {
+  key: string;
+  label: string;
+  hint: string;
+  icon: Component;
+  tone: 'blue' | 'green' | 'amber' | 'violet';
+  show: boolean;
+  result: TodoResult;
+  open: () => void;
+}
+
+const todos = computed<Todo[]>(() => [
+  {
+    key: 'paid',
+    label: 'homeTodoPaid',
+    hint: 'homeTodoPaidHint',
+    icon: Tickets,
+    tone: 'blue',
+    show: canOrders,
+    result: paidUnconfirmed.value,
+    open: () => go('order', { status: String(ORDER_STATUS_PAID) })
+  },
+  {
+    key: 'departing',
+    label: 'homeTodoDeparting',
+    hint: 'homeTodoDepartingHint',
+    icon: Van,
+    tone: 'green',
+    show: canOrders,
+    result: departing.value.result,
+    open: () => (departingRows.value.length ? scrollToDeparting() : go('order'))
+  },
+  {
+    key: 'enquiries',
+    label: 'homeTodoEnquiries',
+    hint: 'homeTodoEnquiriesHint',
+    icon: ChatLineRound,
+    tone: 'amber',
+    show: canEnquiries,
+    result: unreadEnquiries.value,
+    open: () => go('contact_us', { readStatus: String(ENQUIRY_UNREAD) })
+  },
+  {
+    key: 'reviews',
+    label: 'homeTodoReviews',
+    hint: 'homeTodoReviewsHint',
+    icon: Star,
+    tone: 'violet',
+    show: canReviews,
+    result: pendingReviews.value,
+    open: () => go('review', { status: String(REVIEW_STATUS_PENDING) })
+  }
+]);
+
+/** A card disappears when the user lacks the permission or the API answers 403. */
+const visibleTodos = computed(() => todos.value.filter(todo => todo.show && todo.result.state !== 'hidden'));
+
+const loadDeparting = async () => {
+  departing.value = { result: { state: 'loading' }, rows: [] };
+  try {
+    // Only paid and confirmed orders can depart; read the most recent ones of each (no departure filter exists yet).
+    const pages = await Promise.all(
+      [ORDER_STATUS_PAID, ORDER_STATUS_CONFIRMED].map(status => listOrder({ pageNum: 1, pageSize: DEPARTING_SCAN_LIMIT, status }))
+    );
+    const rows = pages.flatMap(page => page.data?.rows ?? []);
+    const partial = pages.some(page => Number(page.data?.total ?? 0) > (page.data?.rows?.length ?? 0));
+    const soon = departingSoon(rows, today);
+    departing.value = { result: { state: 'ok', count: soon.length, partial }, rows: soon };
+  } catch (error) {
+    departing.value = { result: isForbidden(error) ? { state: 'hidden' } : { state: 'error' }, rows: [] };
+  }
+};
+
+// ---- Latest activity ----
+const latestOrders = ref<OrderVO[]>([]);
+const latestOrdersLoading = ref(false);
+const ordersHidden = ref(false);
+const latestEnquiries = ref<CustomerContactUsVO[]>([]);
+const latestEnquiriesLoading = ref(false);
+const enquiriesHidden = ref(false);
+
+const loadLatestOrders = async () => {
+  latestOrdersLoading.value = true;
+  try {
+    // Read a few more than 10 so unpaid auto-cancelled checkouts can be left out
+    const res = await listOrder({ pageNum: 1, pageSize: 30 });
+    latestOrders.value = latestRealOrders(res.data?.rows ?? [], 10);
+  } catch (error) {
+    if (isForbidden(error)) ordersHidden.value = true;
+    latestOrders.value = [];
+  } finally {
+    latestOrdersLoading.value = false;
+  }
+};
+
+const loadLatestEnquiries = async () => {
+  latestEnquiriesLoading.value = true;
+  try {
+    const res = await listCustomerContactUs({ pageNum: 1, pageSize: 10 });
+    latestEnquiries.value = res.data?.rows ?? [];
+  } catch (error) {
+    if (isForbidden(error)) enquiriesHidden.value = true;
+    latestEnquiries.value = [];
+  } finally {
+    latestEnquiriesLoading.value = false;
+  }
+};
+
+const loading = ref(false);
+const loadAll = async () => {
+  loading.value = true;
+  const jobs: Promise<unknown>[] = [];
+  if (canOrders) {
+    paidUnconfirmed.value = { state: 'loading' };
+    jobs.push(
+      settleCount(async () => (await listOrder({ pageNum: 1, pageSize: 1, status: ORDER_STATUS_PAID })).data).then(r => (paidUnconfirmed.value = r)),
+      loadDeparting(),
+      loadLatestOrders()
+    );
+  }
+  if (canEnquiries) {
+    unreadEnquiries.value = { state: 'loading' };
+    jobs.push(
+      settleCount(async () => (await listCustomerContactUs({ pageNum: 1, pageSize: 1, readStatus: ENQUIRY_UNREAD })).data).then(
+        r => (unreadEnquiries.value = r)
+      ),
+      loadLatestEnquiries()
+    );
+  }
+  if (canReviews) {
+    pendingReviews.value = { state: 'loading' };
+    jobs.push(
+      settleCount(async () => (await listReview({ pageNum: 1, pageSize: 1, status: REVIEW_STATUS_PENDING })).data).then(r => (pendingReviews.value = r))
+    );
+  }
+  await Promise.allSettled(jobs);
+  loading.value = false;
+};
+
+// ---- Quick links ----
+const quickLinks = computed(() =>
+  (['order', 'tour', 'destination', 'review', 'contact_us'] as PageName[])
+    .filter(page => can(page))
+    .map(page => ({ key: PAGES[page].key as string, icon: PAGES[page].icon as Component, path: pagePath(page) }))
+    .filter((link): link is { key: string; icon: Component; path: string } => Boolean(link.path))
+);
+
+// ---- Formatting ----
+const orderStatusKeys: Record<number, string> = { 0: 'pendingPayment', 1: 'paid', 2: 'confirmed', 3: 'completed', 4: 'cancelled', 5: 'refunded' };
+const orderStatusLabel = (status?: number) => (status != null && orderStatusKeys[status] ? bt(orderStatusKeys[status]) : '-');
+const statusTagType = (status?: number): TagProps['type'] => {
+  if (status === 0) return 'warning';
+  if (status === ORDER_STATUS_CONFIRMED) return 'primary';
+  if (status === ORDER_STATUS_PAID || status === 3) return 'success';
+  return 'info';
+};
+
+const customerName = (order: OrderVO) => order.contactName || order.customerUsername || order.customerEmail || '-';
+
+const openOrder = (order: OrderVO) => go('order', { orderNo: order.orderNo });
+
+const shortDate = (value?: string) => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value ?? '');
+  if (!match) return value || '-';
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return new Intl.DateTimeFormat(isZh.value ? 'zh-CN' : 'en-AU', { day: 'numeric', month: 'short' }).format(date);
+};
+
+const daysLeftText = (value?: string) => {
+  const days = daysUntil(value, today);
+  if (days === undefined) return '';
+  if (days === 0) return bt('homeToday');
+  return bt('homeInDays', { n: days });
+};
+
+const relativeTime = (value?: string) => {
+  if (!value) return '';
+  const time = new Date(value.replace(' ', 'T')).getTime();
+  if (Number.isNaN(time)) return value;
+  const minutes = Math.round((Date.now() - time) / 60_000);
+  if (minutes < 1) return bt('homeJustNow');
+  if (minutes < 60) return bt('homeMinutesAgo', { n: minutes });
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return bt('homeHoursAgo', { n: hours });
+  const days = Math.round(hours / 24);
+  if (days < 7) return bt('homeDaysAgo', { n: days });
+  return value.slice(0, 10);
+};
+
+const resolveCurrencyCode = (currency?: string) => {
+  const dictLabel = holidays_currency_unit.value?.find((item: DictDataOption) => String(item.value) === String(currency))?.label;
+  const code = String(dictLabel || currency || '')
+    .trim()
+    .toUpperCase();
+  return /^[A-Z]{3}$/.test(code) ? code : '';
+};
+
+const formatMoney = (amount?: OrderAmount, currency?: string) => {
+  const code = resolveCurrencyCode(currency);
+  if (!code) return `${amount ?? '-'} ${currency || ''}`.trim();
+  return new Intl.NumberFormat('en-AU', { style: 'currency', currency: code }).format(Number(amount || 0));
+};
+
+onMounted(loadAll);
 </script>
 
 <style lang="scss" scoped>
@@ -58,258 +451,337 @@ const goTarget = (url: string) => {
   display: flex;
   flex-direction: column;
   gap: 20px;
+  max-width: 1280px;
 }
 
-.hero-panel,
-.section-card {
-  border-radius: 28px;
-  border: 1px solid var(--app-surface-border);
-  background: var(--app-surface-bg);
-  box-shadow: var(--app-shadow-sm);
-  backdrop-filter: blur(18px);
+.muted {
+  color: var(--app-text-muted);
+  margin: 0;
 }
 
-.hero-panel {
-  display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(280px, 0.7fr);
-  gap: 18px;
-  padding: 30px;
-  background: radial-gradient(circle at top left, rgba(53, 109, 255, 0.16), transparent 30%), var(--app-surface-bg);
-}
-
-.hero-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-
-  h1 {
-    margin: 0;
-    font-size: clamp(30px, 4vw, 46px);
-    line-height: 1.06;
-    letter-spacing: -0.04em;
-    color: var(--app-text-title);
-  }
-
-  p {
-    margin: 0;
-    max-width: 760px;
-    color: var(--app-text-muted);
-    font-size: 15px;
-    line-height: 1.8;
-  }
-}
-
-.hero-badge {
-  display: inline-flex;
-  width: fit-content;
-  padding: 8px 14px;
-  border-radius: 999px;
-  background: rgba(53, 109, 255, 0.12);
-  color: var(--app-accent-strong);
+.small {
   font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
   margin-top: 8px;
 }
 
-.hero-stats {
+.home-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+
+  h1 {
+    margin: 0 0 4px;
+    font-size: 24px;
+    color: var(--app-text-title);
+  }
+}
+
+.home-section h2,
+.panel-head h2,
+.panel-head h3 {
+  margin: 0 0 12px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--app-text-title);
+}
+
+.panel {
+  padding: 16px;
+  border-radius: var(--app-radius-lg);
+  border: 1px solid var(--app-surface-border);
+  background: var(--app-surface-bg);
+  box-shadow: var(--app-shadow-sm);
+  min-width: 0;
+}
+
+.panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* To-do cards */
+.todo-grid {
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 12px;
 }
 
-.stat-card {
-  padding: 18px 20px;
-  border-radius: 22px;
-  background: var(--app-elevated-soft-bg);
-  border: 1px solid var(--app-surface-border);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-
-  strong {
-    color: var(--app-text-title);
-    font-size: 24px;
-    letter-spacing: -0.03em;
-  }
-
-  span {
-    color: var(--app-text-muted);
-    font-size: 13px;
-  }
-}
-
-.content-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.85fr);
-  gap: 20px;
-}
-
-.section-card {
-  padding: 24px;
-}
-
-.section-head {
+.todo-card {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 18px;
-
-  h2 {
-    margin: 6px 0 0;
-    color: var(--app-text-title);
-    font-size: 26px;
-    letter-spacing: -0.03em;
-  }
-}
-
-.section-kicker {
-  color: var(--app-text-muted);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.product-list,
-.capability-groups {
-  display: grid;
-  gap: 16px;
-}
-
-.product-card {
-  padding: 22px;
-  border-radius: 24px;
-  background: var(--app-elevated-soft-bg);
+  gap: 14px;
+  padding: 16px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border-radius: var(--app-radius-lg);
   border: 1px solid var(--app-surface-border);
+  background: var(--app-surface-bg);
+  box-shadow: var(--app-shadow-sm);
   transition:
-    transform 0.25s ease,
-    box-shadow 0.25s ease,
-    border-color 0.25s ease;
+    border-color 0.15s,
+    box-shadow 0.15s;
 
-  &:hover {
-    transform: translateY(-2px);
-    box-shadow: var(--app-shadow-sm);
-    border-color: rgba(53, 109, 255, 0.2);
+  &:hover,
+  &:focus-visible {
+    border-color: var(--el-color-primary);
+    box-shadow: var(--app-shadow-md);
+    outline: none;
+  }
+
+  &.is-clear .todo-count {
+    color: var(--app-text-muted);
+  }
+
+  &.is-error .todo-hint {
+    color: var(--el-color-danger);
   }
 }
 
-.product-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
+.todo-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  font-size: 20px;
 
-  h3 {
-    margin: 0 0 8px;
-    color: var(--app-text-title);
-    font-size: 22px;
-    letter-spacing: -0.03em;
+  &.tone-blue {
+    color: var(--el-color-primary);
+    background: var(--el-color-primary-light-9);
+  }
+  &.tone-green {
+    color: var(--el-color-success);
+    background: var(--el-color-success-light-9);
+  }
+  &.tone-amber {
+    color: var(--el-color-warning);
+    background: var(--el-color-warning-light-9);
+  }
+  &.tone-violet {
+    color: #8b5cf6;
+    background: rgba(139, 92, 246, 0.12);
+  }
+}
+
+.todo-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.todo-label {
+  font-size: 13px;
+  color: var(--app-text-muted);
+}
+
+.todo-count {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--app-text-title);
+  font-variant-numeric: tabular-nums;
+}
+
+.todo-skeleton {
+  width: 48px;
+  padding: 6px 0;
+}
+
+.todo-hint {
+  font-size: 12px;
+  color: var(--app-text-muted);
+}
+
+.todo-arrow {
+  flex: none;
+  color: var(--app-text-muted);
+}
+
+/* Lists */
+.activity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 12px;
+}
+
+.row-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li + li {
+    border-top: 1px solid var(--app-surface-border);
+  }
+}
+
+.row-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 4px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  border-radius: 8px;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--app-elevated-soft-bg);
+    outline: none;
+  }
+}
+
+.row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.row-title {
+  color: var(--app-text-title);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row-sub {
+  font-size: 12px;
+  color: var(--app-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  &.clamp {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+}
+
+.row-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  flex: none;
+}
+
+.row-meta {
+  font-size: 12px;
+  color: var(--app-text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.date-chip {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 64px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: var(--el-color-success-light-9);
+  color: var(--el-color-success);
+
+  strong {
+    font-size: 14px;
+  }
+  small {
+    font-size: 11px;
   }
 
-  p {
-    margin: 0;
+  &.urgent {
+    background: var(--el-color-warning-light-9);
+    color: var(--el-color-warning);
+  }
+}
+
+.unread-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: transparent;
+
+  &.on {
+    background: var(--el-color-primary);
+  }
+}
+
+/* Quick links */
+.link-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.link-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  font: inherit;
+  color: var(--app-text-title);
+  cursor: pointer;
+  border-radius: var(--app-radius-md);
+  border: 1px solid var(--app-surface-border);
+  background: var(--app-surface-bg);
+
+  .el-icon {
+    color: var(--el-color-primary);
+    font-size: 18px;
+  }
+
+  &:hover,
+  &:focus-visible {
+    border-color: var(--el-color-primary);
+    outline: none;
+  }
+}
+
+/* Business overview placeholder */
+.overview-placeholder {
+  padding: 16px;
+  border-radius: var(--app-radius-lg);
+  border: 1px dashed var(--app-surface-border);
+  background: var(--app-elevated-soft-bg);
+
+  .overview-list {
+    margin: 10px 0 0;
+    padding-left: 18px;
     color: var(--app-text-muted);
+    font-size: 13px;
+    columns: 2 240px;
     line-height: 1.8;
   }
 }
 
-.product-version {
-  flex-shrink: 0;
-  padding: 8px 12px;
-  border-radius: 999px;
-  background: rgba(53, 109, 255, 0.12);
-  color: var(--app-accent-strong);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.product-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 18px;
-}
-
-.product-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 18px;
-}
-
-.capability-card {
-  background: radial-gradient(circle at top right, rgba(14, 165, 233, 0.12), transparent 28%), var(--app-surface-bg);
-}
-
-.capability-group {
-  padding: 18px 18px 18px 20px;
-  border-radius: 22px;
-  background: var(--app-elevated-soft-bg);
-  border: 1px solid var(--app-surface-border);
-
-  h3 {
-    margin: 0 0 12px;
-    color: var(--app-text-title);
-    font-size: 18px;
+@media (max-width: 600px) {
+  .todo-count {
+    font-size: 24px;
   }
-
-  ul {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    display: grid;
-    gap: 10px;
-  }
-
-  li {
-    position: relative;
-    padding-left: 16px;
-    color: var(--app-text-muted);
-    line-height: 1.7;
-
-    &::before {
-      content: '';
-      position: absolute;
-      left: 0;
-      top: 10px;
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--app-accent-strong);
-      box-shadow: 0 0 0 5px rgba(53, 109, 255, 0.12);
-    }
-  }
-}
-
-@media (max-width: 960px) {
-  .hero-panel,
-  .content-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 640px) {
-  .hero-panel,
-  .section-card {
-    padding: 20px;
-    border-radius: 22px;
-  }
-
-  .product-top {
-    flex-direction: column;
-  }
-}
-
-html.dark {
-  .hero-panel {
-    background: radial-gradient(circle at top left, rgba(53, 109, 255, 0.18), transparent 30%), var(--app-surface-bg);
+  .row-side .row-meta:last-child {
+    display: none;
   }
 }
 </style>

@@ -222,6 +222,7 @@ import { useTableSelection } from '@/hooks/table/useTableSelection';
 import modal from '@/plugins/modal';
 import { parseTime } from '@/utils/ruoyi';
 import { useBoxhillI18n } from '../useBoxhillI18n';
+import { queryInt, useRouteFilter } from '../useRouteFilter';
 
 const { bt } = useBoxhillI18n();
 const statusOptions = computed(() => [
@@ -284,6 +285,12 @@ const data = reactive<PageData<ReviewForm, ReviewQuery>>({
 });
 
 const { queryParams, form, rules } = toRefs(data);
+
+// Opened from a link (e.g. the home page): /review?status=0
+useRouteFilter(query => {
+  queryParams.value.status = queryInt(query, 'status');
+  queryParams.value.pageNum = 1;
+}, () => getList());
 const { ids, single, multiple, handleSelectionChange } = useTableSelection<ReviewVO>(item => item.id);
 const { dialog, resetForm: reset, openDialog, showDialog, closeDialog } = useFormDialog({
   form,
