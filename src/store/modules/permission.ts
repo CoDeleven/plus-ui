@@ -9,6 +9,7 @@ import auth from '@/plugins/auth';
 import router, { constantRoutes, dynamicRoutes } from '@/router';
 import store from '@/store';
 import { createCustomNameComponent } from '@/utils/createCustomNameComponent';
+import { registerMenuTitle } from '@/utils/i18n';
 
 // 匹配views里面所有的.vue文件，预建查找表避免每次 O(n) 扫描
 const modules = import.meta.glob('./../../views/**/*.vue');
@@ -106,6 +107,8 @@ export const usePermissionStore = defineStore('permission', () => {
       if (typeof route.component === 'string' || route.component instanceof String) {
         route.meta = { ...route.meta, componentPath: route.component.toString() };
       }
+      // 菜单名称来自后台（通常是中文），按组件/路径登记其中英文名，供侧边栏/面包屑/标签页翻译
+      registerMenuTitle(route.meta?.title, route.component?.toString(), route.path);
       // Layout ParentView 组件特殊处理
       if (route.component?.toString() === 'Layout') {
         route.component = Layout;

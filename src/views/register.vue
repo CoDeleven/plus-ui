@@ -203,7 +203,7 @@ const handleRegister = () => {
       const [err] = await to(register(registerForm.value));
       if (!err) {
         const username = registerForm.value.username;
-        await ElMessageBox.alert(t('register.registerSuccess', { username }), '系统提示', {
+        await ElMessageBox.alert(t('register.registerSuccess', { username }), t('common.systemPrompt'), {
           type: 'success'
         });
         await router.push('/login');

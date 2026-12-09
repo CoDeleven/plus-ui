@@ -15,25 +15,23 @@
       </span>
       <span class="activity-icon-trigger__text">
         <template v-if="current">
-          <span class="activity-icon-trigger__label">{{ current.zh }}</span>
-          <span class="activity-icon-trigger__sub">{{ current.en }}</span>
+          <span class="activity-icon-trigger__label">{{ activityIconText(current) }}</span>
         </template>
         <template v-else-if="isUnknown">
           <span class="activity-icon-trigger__label">{{ modelValue }}</span>
         </template>
-        <span v-else class="activity-icon-trigger__placeholder">点击选择图标 / Choose an icon</span>
+        <span v-else class="activity-icon-trigger__placeholder">{{ bt('iconChoosePlaceholder') }}</span>
       </span>
-      <el-icon v-if="modelValue" class="activity-icon-trigger__clear" title="清除 / Clear" @click.stop="clearIcon"><CircleClose /></el-icon>
-      <span class="activity-icon-trigger__choose">选择图标 / Choose</span>
+      <el-icon v-if="modelValue" class="activity-icon-trigger__clear" :title="bt('iconClear')" @click.stop="clearIcon"><CircleClose /></el-icon>
+      <span class="activity-icon-trigger__choose">{{ bt('iconChoose') }}</span>
     </div>
     <div v-if="isUnknown" class="activity-icon-warning">
-      当前图标「{{ modelValue }}」在网站上无法正常显示，请重新选择。<br />
-      The current icon does not show on the website, please choose another one.
+      {{ bt('iconInvalidWarning', { icon: modelValue }) }}
     </div>
 
     <el-dialog
       v-model="visible"
-      title="选择图标 / Choose an icon"
+      :title="bt('iconChooseTitle')"
       width="min(720px, calc(100vw - 32px))"
       align-center
       append-to-body
@@ -49,12 +47,12 @@
             v-model="keyword"
             clearable
             :prefix-icon="Search"
-            placeholder="搜索图标，例如：床、酒店、bus、meal / Search, e.g. bed"
+            :placeholder="bt('iconSearchPlaceholder')"
           />
         </div>
         <el-scrollbar ref="scrollbarRef" class="activity-icon-panel__scroll">
           <template v-for="group in filteredGroups" :key="group.key">
-            <div class="activity-icon-group__title">{{ group.zh }} · {{ group.en }}</div>
+            <div class="activity-icon-group__title">{{ activityIconText(group) }}</div>
             <div class="activity-icon-grid">
               <button
                 v-for="icon in group.icons"
@@ -63,16 +61,15 @@
                 class="activity-icon-tile"
                 :class="{ 'is-active': current?.value === icon.value }"
                 :data-value="icon.value"
-                :title="`${icon.zh} / ${icon.en} (${icon.value})`"
+                :title="`${activityIconText(icon)} (${icon.value})`"
                 @click="selectIcon(icon.value)"
               >
                 <activity-icon-glyph class="activity-icon-tile__glyph" :value="icon.value" />
-                <span class="activity-icon-tile__zh">{{ icon.zh }}</span>
-                <span class="activity-icon-tile__en">{{ icon.en }}</span>
+                <span class="activity-icon-tile__zh">{{ activityIconText(icon) }}</span>
               </button>
             </div>
           </template>
-          <el-empty v-if="!filteredGroups.length" :image-size="60" description="没有找到图标 / No matching icon" />
+          <el-empty v-if="!filteredGroups.length" :image-size="60" :description="bt('iconNoMatch')" />
         </el-scrollbar>
       </div>
     </el-dialog>
@@ -82,7 +79,11 @@
 <script setup lang="ts">
 import { CircleClose, Picture, Search } from '@element-plus/icons-vue';
 import ActivityIconGlyph from './ActivityIconGlyph.vue';
+import { useBoxhillI18n } from '../../useBoxhillI18n';
+import { activityIconText } from './activityIconText';
 import { ACTIVITY_ICON_GROUPS, findActivityIcon } from './activityIcons';
+
+const { bt } = useBoxhillI18n();
 
 const props = defineProps<{
   modelValue?: string | null;

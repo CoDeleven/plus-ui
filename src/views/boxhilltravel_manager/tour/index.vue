@@ -412,7 +412,7 @@
       :close-on-click-modal="false"
       :show-close="!upload.isUploading"
     >
-      <div v-loading="upload.isUploading" element-loading-text="正在导入，请稍候…">
+      <div v-loading="upload.isUploading" :element-loading-text="bt('importing')">
         <el-upload
           ref="uploadRef"
           :limit="1"
@@ -430,12 +430,12 @@
             <UploadFilled />
           </el-icon>
           <div class="el-upload__text">
-            将文件拖到此处，或
-            <em>点击上传</em>
+            {{ bt('importDragText') }}
+            <em>{{ bt('importClickUpload') }}</em>
           </div>
           <template #tip>
             <div class="text-center el-upload__tip">
-              <span>请使用批量导入模板，一次可导入多个线路（含目的地、行程、服务项与团期）</span>
+              <span>{{ bt('tourImportTip') }}</span>
               <br />
               <el-link
                 type="primary"
@@ -443,7 +443,7 @@
                 style="font-size: 12px; vertical-align: baseline"
                 @click="importTemplate"
               >
-                下载模板
+                {{ bt('downloadTemplate') }}
               </el-link>
             </div>
           </template>
@@ -451,8 +451,8 @@
       </div>
       <template #footer>
         <div class="dialog-footer">
-          <el-button type="primary" :loading="upload.isUploading" @click="submitFileForm">确 定</el-button>
-          <el-button :disabled="upload.isUploading" @click="upload.open = false">取 消</el-button>
+          <el-button type="primary" :loading="upload.isUploading" @click="submitFileForm">{{ bt('confirm') }}</el-button>
+          <el-button :disabled="upload.isUploading" @click="upload.open = false">{{ bt('cancel') }}</el-button>
         </div>
       </template>
     </el-dialog>
@@ -848,7 +848,7 @@ const handleDeparture = (row: Partial<TourVO>) => {
 
 /** 批量导入按钮操作 */
 const handleImport = () => {
-  upload.title = '线路批量导入';
+  upload.title = bt('tourBulkImport');
   upload.open = true;
 };
 
@@ -874,7 +874,7 @@ const handleFileSuccess = (response: any, file: UploadFile) => {
   upload.open = false;
   upload.isUploading = false;
   uploadRef.value?.handleRemove(file);
-  ElMessageBox.alert(formatImportResultMessage(response.msg), '导入结果', {
+  ElMessageBox.alert(formatImportResultMessage(response.msg), bt('importResult'), {
     customClass: 'import-result-box'
   });
   getList();
@@ -883,7 +883,7 @@ const handleFileSuccess = (response: any, file: UploadFile) => {
 /** 文件上传失败处理 */
 const handleFileError = (error: any) => {
   upload.isUploading = false;
-  const message = error?.message ? formatImportResultMessage(error.message) : '导入失败，请稍后重试';
+  const message = error?.message ? formatImportResultMessage(error.message) : bt('importFailedRetry');
   modal.msgError(message);
 };
 

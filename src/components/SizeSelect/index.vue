@@ -22,14 +22,16 @@
 
 <script setup lang="ts">
 import { useAppStore } from '@/store/modules/app';
+import { useI18n } from 'vue-i18n';
 
 const appStore = useAppStore();
 const size = computed(() => appStore.size);
 
-const sizeOptions = ref([
-  { label: '较大', value: 'large' },
-  { label: '默认', value: 'default' },
-  { label: '稍小', value: 'small' }
+const { t } = useI18n();
+const sizeOptions = computed(() => [
+  { label: t('layout.sizeLarge'), value: 'large' },
+  { label: t('layout.sizeDefault'), value: 'default' },
+  { label: t('layout.sizeSmall'), value: 'small' }
 ]);
 
 const handleSetSize = (size: 'large' | 'default' | 'small') => {

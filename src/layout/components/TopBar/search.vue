@@ -14,7 +14,7 @@
         v-model="state.menuQuery"
         size="large"
         clearable
-        placeholder="菜单搜索，支持标题、URL模糊查询"
+        :placeholder="$t('layout.menuSearchPlaceholder')"
         @input="querySearch"
         @keydown="handleSearchKeydown"
       >
@@ -24,9 +24,7 @@
       </el-input>
 
       <div v-if="state.menuQuery && state.options.length > 0" class="result-count">
-        找到
-        <strong>{{ state.options.length }}</strong>
-        个结果
+        {{ $t('layout.resultsFound', { count: state.options.length }) }}
       </div>
 
       <el-scrollbar wrap-class="layout-search-scrollbar">
@@ -57,11 +55,9 @@
           <div v-else-if="state.menuQuery" class="empty-state">
             <el-icon class="empty-icon"><Search /></el-icon>
             <p class="empty-text">
-              未找到 "
-              <strong>{{ state.menuQuery }}</strong>
-              " 相关菜单
+              {{ $t('layout.noMenuFound', { query: state.menuQuery }) }}
             </p>
-            <p class="empty-tip">试试其他关键词或路径</p>
+            <p class="empty-tip">{{ $t('layout.tryOtherKeywords') }}</p>
           </div>
         </div>
       </el-scrollbar>
@@ -70,15 +66,15 @@
         <span class="shortcut-item">
           <kbd>↑</kbd>
           <kbd>↓</kbd>
-          切换
+          {{ $t('layout.switch') }}
         </span>
         <span class="shortcut-item">
           <kbd>↵</kbd>
-          选择
+          {{ $t('layout.select') }}
         </span>
         <span class="shortcut-item">
           <kbd>Esc</kbd>
-          关闭
+          {{ $t('layout.close') }}
         </span>
       </div>
     </el-dialog>
@@ -90,6 +86,7 @@ import type { RouteRecordRaw } from 'vue-router';
 import { Search } from '@element-plus/icons-vue';
 import { usePermissionStore } from '@/store/modules/permission';
 import { useSettingsStore } from '@/store/modules/settings';
+import { translateRouteTitle } from '@/utils/i18n';
 import { getNormalPath } from '@/utils/ruoyi';
 import { isHttp } from '@/utils/validate';
 
@@ -169,7 +166,7 @@ const generateRoutes = (routeList: RouteRecordRaw[], basePath = '', prefixTitle:
     };
 
     if (route.meta?.title) {
-      data.title = [...data.title, String(route.meta.title)];
+      data.title = [...data.title, translateRouteTitle(String(route.meta.title))];
       data.fullTitle = data.title.join(' / ');
       if (route.redirect !== 'noRedirect') {
         result.push(data);

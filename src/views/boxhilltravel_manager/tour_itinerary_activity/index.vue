@@ -43,7 +43,7 @@
             <el-tooltip v-if="findActivityIcon(scope.row.activityIcon)" :content="activityIconLabel(scope.row.activityIcon)" placement="top">
               <activity-icon-glyph class="activity-icon-cell" :value="scope.row.activityIcon" />
             </el-tooltip>
-            <el-tooltip v-else-if="scope.row.activityIcon" content="网站上无法显示，请重新选择 / Not shown on the website, please choose again" placement="top">
+            <el-tooltip v-else-if="scope.row.activityIcon" :content="bt('iconNotShownOnWebsite')" placement="top">
               <span class="activity-icon-cell--invalid">{{ scope.row.activityIcon }}</span>
             </el-tooltip>
             <span v-else>-</span>
@@ -142,6 +142,7 @@ import { useBoxhillI18n } from '../useBoxhillI18n';
 import ActivityIconGlyph from './components/ActivityIconGlyph.vue';
 import ActivityIconSelect from './components/ActivityIconSelect.vue';
 import { findActivityIcon } from './components/activityIcons';
+import { activityIconText } from './components/activityIconText';
 import {  addTour_itinerary_activity,
   delTour_itinerary_activity,
   getTour_itinerary_activity,
@@ -268,7 +269,7 @@ const parseSubtitleValues = (subtitle?: string | Array<string | number> | null):
 
 const activityIconLabel = (value?: string) => {
   const icon = findActivityIcon(value);
-  return icon ? `${icon.zh} / ${icon.en}` : value || '';
+  return icon ? activityIconText(icon) : value || '';
 };
 
 const stringifySubtitleValues = (subtitles: string[]) => JSON.stringify(subtitles.map(item => item.trim()).filter(Boolean));
