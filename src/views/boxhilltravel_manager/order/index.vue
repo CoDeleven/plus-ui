@@ -76,47 +76,31 @@
       <p v-if="queryParams.status === ORDER_STATUS_CONFIRMED" class="muted list-note">{{ bt('orderStatusNotice') }}</p>
 
       <el-table v-loading="loading" border class="data-table" :data="visibleOrderList">
-        <el-table-column :label="bt('orderNo')" align="center" prop="orderNo" min-width="165" show-overflow-tooltip />
+        <el-table-column :label="bt('orderNo')" align="center" prop="orderNo" min-width="150">
+          <template #default="scope">
+            <div class="cell-line">{{ scope.row.orderNo }}</div>
+            <div class="muted cell-line" :title="bt('created')">{{ parseTime(scope.row.createTime) }}</div>
+          </template>
+        </el-table-column>
         <el-table-column :label="bt('status')" align="center" prop="status" width="130">
           <template #default="scope">
             <el-tag :type="statusTagType(scope.row.status)">{{ orderStatusLabel(scope.row.status) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('tour')" align="center" prop="tourName" min-width="160" show-overflow-tooltip />
-        <el-table-column :label="bt('departure')" align="center" prop="departureDate" width="115">
+        <el-table-column :label="bt('customer')" align="left" header-align="center" min-width="205">
           <template #default="scope">
-            <span>{{ parseTime(scope.row.departureDate, '{y}-{m}-{d}') }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column :label="bt('travellers')" align="center" prop="travelerCount" width="90" />
-        <el-table-column :label="bt('totalAmount')" align="right" header-align="center" width="115">
-          <template #default="scope">
-            <span>{{ formatMoney(scope.row.totalAmount, scope.row.currency) }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column :label="bt('paid')" align="right" header-align="center" width="115">
-          <template #default="scope">
-            <span>{{ formatMoney(scope.row.paidAmount, scope.row.currency) }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column :label="bt('refundedShort')" align="right" header-align="center" width="115">
-          <template #default="scope">
-            <span :class="{ 'zero-amount': !(Number(scope.row.refundedAmount) > 0) }">
-              {{ formatMoney(scope.row.refundedAmount || 0, scope.row.currency) }}
-            </span>
-          </template>
-        </el-table-column>
-        <el-table-column :label="bt('customer')" align="center" min-width="190" show-overflow-tooltip>
-          <template #default="scope">
-            <div>{{ scope.row.customerEmail || scope.row.customerUsername }}</div>
-            <div class="muted">{{ scope.row.customerUsername }}</div>
-          </template>
-        </el-table-column>
-        <el-table-column :label="bt('contactPhone')" align="center" min-width="150" show-overflow-tooltip>
-          <template #default="scope">
+            <el-tooltip placement="top" :show-after="300">
+              <template #content>
+                <div v-for="line in customerLines(scope.row as OrderVO)" :key="line">{{ line }}</div>
+              </template>
+              <div class="customer-cell">
+                <div class="cell-line customer-name">{{ customerName(scope.row as OrderVO) }}</div>
+                <div class="cell-line customer-email">{{ scope.row.contactEmail || scope.row.customerEmail || '-' }}</div>
+              </div>
+            </el-tooltip>
             <a
               v-if="whatsappLink(scope.row.contactPhone)"
-              class="phone-link"
+              class="phone-link cell-line"
               :href="whatsappLink(scope.row.contactPhone)"
               target="_blank"
               rel="noopener noreferrer"
@@ -124,15 +108,34 @@
             >
               {{ scope.row.contactPhone }}
             </a>
-            <span v-else>{{ scope.row.contactPhone || '-' }}</span>
+            <div v-else-if="scope.row.contactPhone" class="cell-line muted">{{ scope.row.contactPhone }}</div>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('created')" align="center" prop="createTime" width="170">
+        <el-table-column :label="bt('tour')" align="center" prop="tourName" min-width="110" show-overflow-tooltip />
+        <el-table-column :label="bt('departure')" align="center" prop="departureDate" width="105">
           <template #default="scope">
-            <span>{{ parseTime(scope.row.createTime) }}</span>
+            <span>{{ parseTime(scope.row.departureDate, '{y}-{m}-{d}') }}</span>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('action')" align="center" width="150" fixed="right">
+        <el-table-column :label="bt('travellers')" align="center" prop="travelerCount" width="95" />
+        <el-table-column :label="bt('totalAmount')" align="right" header-align="center" width="100">
+          <template #default="scope">
+            <span>{{ formatMoney(scope.row.totalAmount, scope.row.currency) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column :label="bt('paid')" align="right" header-align="center" width="100">
+          <template #default="scope">
+            <span>{{ formatMoney(scope.row.paidAmount, scope.row.currency) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column :label="bt('refundedShort')" align="right" header-align="center" width="100">
+          <template #default="scope">
+            <span :class="{ 'zero-amount': !(Number(scope.row.refundedAmount) > 0) }">
+              {{ formatMoney(scope.row.refundedAmount || 0, scope.row.currency) }}
+            </span>
+          </template>
+        </el-table-column>
+        <el-table-column :label="bt('action')" align="center" width="120" fixed="right">
           <template #default="scope">
             <el-tooltip :content="bt('view')" placement="top">
               <el-button
@@ -698,6 +701,17 @@ const handleView = async (row: OrderVO | any) => {
   detailVisible.value = true;
 };
 
+const customerName = (order: OrderVO) => order.contactName || order.customerUsername || '-';
+
+const customerLines = (order: OrderVO) =>
+  [
+    order.contactName,
+    order.contactEmail,
+    order.customerEmail && order.customerEmail !== order.contactEmail ? order.customerEmail : undefined,
+    order.customerUsername ? `${bt('username')}: ${order.customerUsername}` : undefined,
+    order.contactPhone
+  ].filter((line): line is string => Boolean(line));
+
 const togglePassport = (id: string | number) => {
   const next = new Set(revealedPassports.value);
   if (next.has(id)) next.delete(id);
@@ -1083,6 +1097,31 @@ onMounted(() => {
 
 .status-tabs {
   flex-wrap: wrap;
+}
+
+.cell-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.customer-cell {
+  min-width: 0;
+}
+
+.customer-name {
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.customer-email {
+  color: var(--el-text-color-regular);
+  font-size: 13px;
+}
+
+.phone-link.cell-line {
+  display: block;
+  font-size: 13px;
 }
 
 .zero-amount {
