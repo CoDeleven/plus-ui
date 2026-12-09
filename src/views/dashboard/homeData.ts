@@ -71,3 +71,54 @@ export const countText = (result: CountResult): string => {
   if (result.state !== 'ok') return '–';
   return result.partial ? `${result.count}+` : String(result.count);
 };
+
+/**
+ * UTC offset of the backend clock. The API sends times as 'YYYY-MM-DD HH:mm:ss' without a zone
+ * (Java LocalDateTime); the live server runs on UTC+8 (its Spring error responses carry
+ * "+08:00"). Reading those strings as browser-local time puts them hours off for staff in
+ * other zones (e.g. UTC+7 shows a new message as "just now" for an hour, UTC+11 makes it 3 h old).
+ */
+export const SERVER_UTC_OFFSET = '+08:00';
+
+/** Epoch ms of a server time string, or NaN. A string that already has a zone keeps it. */
+export const parseServerTime = (value?: string): number => {
+  const text = String(value ?? '').trim();
+  const match = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(Z|[+-]\d{2}:?\d{2})?$/.exec(text);
+  if (!match) return Number.NaN;
+  return new Date(`${match[1]}T${match[2]}${match[3] ?? SERVER_UTC_OFFSET}`).getTime();
+};
+
+export type RelativeTime = { unit: 'now' | 'minutes' | 'hours' | 'days'; n: number } | { unit: 'date'; text: string } | undefined;
+
+/** How long ago a server time was: minutes / hours / days (under 7), else the date. */
+export const relativeServerTime = (value: string | undefined, now: number): RelativeTime => {
+  if (!value) return undefined;
+  const time = parseServerTime(value);
+  if (Number.isNaN(time)) return { unit: 'date', text: value };
+  const minutes = Math.floor((now - time) / 60_000);
+  if (minutes < 1) return { unit: 'now', n: 0 };
+  if (minutes < 60) return { unit: 'minutes', n: minutes };
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return { unit: 'hours', n: hours };
+  const days = Math.floor(hours / 24);
+  if (days < 7) return { unit: 'days', n: days };
+  return { unit: 'date', text: value.slice(0, 10) };
+};
+
+/**
+ * One-line preview of a customer message. Website forms send several lines (the quote form
+ * starts with a fixed "Free tailor-made quote request" heading); join the useful lines with " · ".
+ */
+export const messagePreview = (message?: string, maxLength = 160): string => {
+  const lines = String(message ?? '')
+    .split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(Boolean)
+    .filter(line => !/^free tailor-made quote request$/i.test(line));
+  const text = lines.join(' · ');
+  return text.length > maxLength ? `${text.slice(0, maxLength - 1).trimEnd()}…` : text;
+};
+
+/** Who sent a message: name, else email, else phone. */
+export const enquirySender = (item: { fullName?: string; emailAddress?: string; phoneNumber?: string }): string =>
+  item.fullName?.trim() || item.emailAddress?.trim() || item.phoneNumber?.trim() || '-';

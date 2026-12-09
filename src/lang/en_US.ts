@@ -911,7 +911,7 @@ export default {
       homeTodoDeparting: "Departing within 30 days",
       homeTodoDepartingHint: "Paid or confirmed orders",
       homeTodoEnquiries: "Unread customer messages",
-      homeTodoEnquiriesHint: "Contact-us enquiries not opened yet",
+      homeTodoEnquiriesHint: "Messages not marked as read yet",
       homeTodoReviews: "Reviews waiting for approval",
       homeTodoReviewsHint: "Approve or reject before they show on the website",
       homeAllClear: "Nothing to do",

@@ -67,7 +67,7 @@
         <div v-if="canOrders && !ordersHidden" class="panel">
           <div class="panel-head">
             <h3>{{ bt('homeLatestOrders') }}</h3>
-            <el-link type="primary" :underline="false" @click="go('order')">{{ bt('homeViewAll') }}</el-link>
+            <el-link type="primary" underline="never" @click="go('order')">{{ bt('homeViewAll') }}</el-link>
           </div>
           <el-skeleton v-if="latestOrdersLoading" animated :rows="4" />
           <el-empty v-else-if="!latestOrders.length" :image-size="60" :description="bt('homeNoOrders')" />
@@ -84,7 +84,7 @@
                 <span class="row-side">
                   <el-tag :type="statusTagType(order.status)" size="small">{{ orderStatusLabel(order.status) }}</el-tag>
                   <span class="row-meta">{{ formatMoney(order.totalAmount, order.currency) }}</span>
-                  <span class="row-meta">{{ relativeTime(order.createTime) }}</span>
+                  <span class="row-meta" :title="order.createTime">{{ relativeTime(order.createTime) }}</span>
                 </span>
               </button>
             </li>
@@ -95,22 +95,22 @@
         <div v-if="canEnquiries && !enquiriesHidden" class="panel">
           <div class="panel-head">
             <h3>{{ bt('homeLatestEnquiries') }}</h3>
-            <el-link type="primary" :underline="false" @click="go('contact_us')">{{ bt('homeViewAll') }}</el-link>
+            <el-link type="primary" underline="never" @click="go('contact_us')">{{ bt('homeViewAll') }}</el-link>
           </div>
           <el-skeleton v-if="latestEnquiriesLoading" animated :rows="4" />
           <el-empty v-else-if="!latestEnquiries.length" :image-size="60" :description="bt('homeNoEnquiries')" />
           <ul v-else class="row-list">
             <li v-for="item in latestEnquiries" :key="item.id">
-              <button type="button" class="row-item" @click="go('contact_us', { readStatus: String(item.readStatus) })">
+              <button type="button" class="row-item" @click="openEnquiry(item)">
                 <span class="unread-dot" :class="{ on: item.readStatus === ENQUIRY_UNREAD }" :title="item.readStatus === ENQUIRY_UNREAD ? bt('homeUnread') : ''" />
                 <span class="row-main">
                   <span class="row-title">
-                    {{ item.fullName }}<template v-if="item.enquiryType"> · {{ item.enquiryType }}</template>
+                    {{ enquirySender(item) }}<template v-if="item.enquiryType"> · {{ item.enquiryType }}</template>
                   </span>
-                  <span class="row-sub clamp">{{ item.message }}</span>
+                  <span class="row-sub clamp">{{ messagePreview(item.message) || '-' }}</span>
                 </span>
                 <span class="row-side">
-                  <span class="row-meta">{{ relativeTime(item.createTime) }}</span>
+                  <span class="row-meta" :title="item.createTime">{{ relativeTime(item.createTime) }}</span>
                 </span>
               </button>
             </li>
@@ -172,10 +172,13 @@ import {
   daysUntil,
   departingSoon,
   ENQUIRY_UNREAD,
+  enquirySender,
   isForbidden,
   latestRealOrders,
+  messagePreview,
   ORDER_STATUS_CONFIRMED,
   ORDER_STATUS_PAID,
+  relativeServerTime,
   REVIEW_STATUS_PENDING,
   settleCount
 } from './dashboard/homeData';
@@ -415,18 +418,21 @@ const daysLeftText = (value?: string) => {
   return bt('homeInDays', { n: days });
 };
 
+/** "5 min ago" etc. Server times are UTC+8 without a zone (see SERVER_UTC_OFFSET). */
 const relativeTime = (value?: string) => {
-  if (!value) return '';
-  const time = new Date(value.replace(' ', 'T')).getTime();
-  if (Number.isNaN(time)) return value;
-  const minutes = Math.round((Date.now() - time) / 60_000);
-  if (minutes < 1) return bt('homeJustNow');
-  if (minutes < 60) return bt('homeMinutesAgo', { n: minutes });
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return bt('homeHoursAgo', { n: hours });
-  const days = Math.round(hours / 24);
-  if (days < 7) return bt('homeDaysAgo', { n: days });
-  return value.slice(0, 10);
+  const ago = relativeServerTime(value, Date.now());
+  if (!ago) return '';
+  if (ago.unit === 'date') return ago.text;
+  if (ago.unit === 'now') return bt('homeJustNow');
+  if (ago.unit === 'minutes') return bt('homeMinutesAgo', { n: ago.n });
+  if (ago.unit === 'hours') return bt('homeHoursAgo', { n: ago.n });
+  return bt('homeDaysAgo', { n: ago.n });
+};
+
+/** Open that message on the Messages page (its detail needs the query permission). */
+const openEnquiry = (item: CustomerContactUsVO) => {
+  if (checkPermi(['boxhilltravel_manager:contact_us:query'])) go('contact_us', { id: String(item.id) });
+  else go('contact_us', { readStatus: String(item.readStatus) });
 };
 
 const resolveCurrencyCode = (currency?: string) => {
@@ -670,6 +676,7 @@ onMounted(loadAll);
 
   &.clamp {
     white-space: normal;
+    overflow-wrap: anywhere;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     line-clamp: 2;
