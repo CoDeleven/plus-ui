@@ -288,5 +288,5 @@ export const countryFlagsOf = (names: unknown): CountryFlag[] => {
     });
 };
 
-/** Up to 4 countries are all shown; more than 4 shows the first 3 plus a "+N" badge */
-export const MAX_FLAGS = 4;
+/** The Tour List shows at most 3 flags; more countries add a "+N" badge */
+export const MAX_FLAGS = 3;
