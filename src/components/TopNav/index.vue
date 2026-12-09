@@ -35,6 +35,7 @@
 </template>
 
 <script setup lang="ts">
+import { findGroupTrail } from '@/router/menuLayout';
 import { RouteRecordRaw } from 'vue-router';
 import { constantRoutes } from '@/router';
 import { useAppStore } from '@/store/modules/app';
@@ -87,7 +88,7 @@ const childrenMenus = computed(() => {
         if (router.path === '/') {
           item.path = '/' + item.path;
         } else {
-          if (!isHttp(item.path)) {
+          if (!isHttp(item.path) && !item.path.startsWith('/')) {
             item.path = router.path + '/' + item.path;
           }
         }
@@ -111,6 +112,9 @@ const activeMenu = computed(() => {
     const tmpPath = path.substring(1, path.length);
     if (!route.meta.link) {
       activePath = '/' + tmpPath.substring(0, tmpPath.indexOf('/'));
+      // Regrouped travel pages (src/router/menuLayout.ts) belong to their group, not to their URL prefix
+      const trail = findGroupTrail(routers.value, path);
+      if (trail) activePath = trail[0].path;
       appStore.toggleSideBarHide(false);
     }
   } else if (!route.children) {

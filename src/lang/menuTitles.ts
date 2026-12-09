@@ -22,8 +22,9 @@ export const menuTitles: Record<string, MenuTitle> = {
   'dir:task': { en: 'My Tasks', zh: '我的任务' },
   'dir:log': { en: 'Logs', zh: '日志管理' },
   'dir:processMonitor': { en: 'Process Monitoring', zh: '流程监控' },
-  'dir:boxhilltravel_manager': { en: 'BoxHillTravel', zh: 'BoxHillTravel管理' },
-  'dir:boxhilltravel-tours': { en: 'BoxHillTravel', zh: 'BoxHillTravel管理' },
+  // Only shown if the backend adds a travel page this layout does not know yet
+  'dir:boxhilltravel_manager': { en: 'More', zh: '更多' },
+  'dir:boxhilltravel-tours': { en: 'More', zh: '更多' },
   'link:plus': { en: 'PLUS Website', zh: 'PLUS官网' },
 
   // System
@@ -79,27 +80,31 @@ export const menuTitles: Record<string, MenuTitle> = {
   // AI
   'ai/chat': { en: 'AI Chat', zh: 'AI会话' },
 
-  // BoxHillTravel
-  'boxhilltravel_manager/home_banner': { en: 'Home Banners', zh: '首页横幅' },
-  'boxhilltravel_manager/tour': { en: 'Tours', zh: '线路管理' },
-  'boxhilltravel_manager/tour_editor': { en: 'Tour Editor', zh: '线路编辑器' },
-  'boxhilltravel_manager/destination': { en: 'Destinations', zh: '目的地' },
-  'boxhilltravel_manager/destination_editor': { en: 'Destination Editor', zh: '目的地编辑器' },
-  'boxhilltravel_manager/destination_page_content': { en: 'Destination Page Content', zh: '目的地页面内容' },
-  'boxhilltravel_manager/destination_tag': { en: 'Destination Tags', zh: '目的地标签' },
-  'boxhilltravel_manager/featured_destination': { en: 'Featured Destinations', zh: '精选目的地' },
-  'boxhilltravel_manager/featured_tour': { en: 'Featured Tours', zh: '精选线路' },
-  'boxhilltravel_manager/hot_deal_tour': { en: 'Hot Deal Tours', zh: '热卖线路' },
-  'boxhilltravel_manager/faq_group': { en: 'FAQ Groups', zh: 'FAQ分组' },
-  'boxhilltravel_manager/faq_item': { en: 'FAQ Items', zh: 'FAQ条目' },
-  'boxhilltravel_manager/review': { en: 'Reviews', zh: '评价管理' },
-  'boxhilltravel_manager/order': { en: 'Orders', zh: '订单管理' },
-  'boxhilltravel_manager/customer_user': { en: 'Customer Users', zh: '客户用户' },
-  'boxhilltravel_manager/contact_us': { en: 'Contact Requests', zh: '联系我们' },
-  'boxhilltravel_manager/tour_itinerary': { en: 'Itineraries', zh: '行程管理' },
+  // BoxHillTravel — groups and pages of the side menu (layout: src/router/menuLayout.ts)
+  'group:tours': { en: 'Tours', zh: '线路' },
+  'group:destinations': { en: 'Destinations', zh: '目的地' },
+  'group:orders': { en: 'Bookings', zh: '订单与客户' },
+  'group:website': { en: 'Website', zh: '网站内容' },
+  'boxhilltravel_manager/tour': { en: 'Tour List', zh: '线路列表' },
+  'boxhilltravel_manager/hot_deal_tour': { en: 'Hot Deals', zh: '特价线路' },
+  'boxhilltravel_manager/featured_tour': { en: 'Featured', zh: '精选线路' },
+  'boxhilltravel_manager/departure': { en: 'Departures', zh: '团期' },
+  'boxhilltravel_manager/tour_itinerary': { en: 'Itineraries', zh: '行程' },
   'boxhilltravel_manager/tour_itinerary_activity': { en: 'Itinerary Activities', zh: '行程活动' },
   'boxhilltravel_manager/tour_service_item': { en: 'Tour Service Items', zh: '线路服务项' },
-  'boxhilltravel_manager/departure': { en: 'Departures', zh: '团期管理' }
+  'boxhilltravel_manager/tour_editor': { en: 'Tour Editor', zh: '线路编辑器' },
+  'boxhilltravel_manager/destination': { en: 'Countries', zh: '国家' },
+  'boxhilltravel_manager/destination_editor': { en: 'Destination Editor', zh: '目的地编辑器' },
+  'boxhilltravel_manager/featured_destination': { en: 'Featured', zh: '精选目的地' },
+  'boxhilltravel_manager/destination_page_content': { en: 'Page Content', zh: '页面内容' },
+  'boxhilltravel_manager/destination_tag': { en: 'Tags', zh: '标签' },
+  'boxhilltravel_manager/order': { en: 'Orders', zh: '订单' },
+  'boxhilltravel_manager/customer_user': { en: 'Customers', zh: '客户' },
+  'boxhilltravel_manager/review': { en: 'Reviews', zh: '评价' },
+  'boxhilltravel_manager/contact_us': { en: 'Messages', zh: '客户留言' },
+  'boxhilltravel_manager/home_banner': { en: 'Home Banners', zh: '首页横幅' },
+  'boxhilltravel_manager/faq_group': { en: 'FAQ Topics', zh: '常见问题分类' },
+  'boxhilltravel_manager/faq_item': { en: 'FAQs', zh: '常见问题' }
 };
 
 /**

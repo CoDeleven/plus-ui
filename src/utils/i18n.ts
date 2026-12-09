@@ -37,9 +37,12 @@ export const registerMenuTitle = (title: unknown, component: string | undefined,
 const hasChinese = (value: string) => /[一-鿿]/.test(value);
 
 export const translateRouteTitle = (title: string): string => {
+  const locale = String((i18n.global.locale as any).value ?? i18n.global.locale);
+  // Titles set on the frontend (regrouped travel menus) are keys of `menuTitles`: both languages come from there
+  const own = menuTitles[title];
+  if (own) return locale === 'zh_CN' ? own.zh : own.en;
   const key = registeredTitleKeys.get(title) || menuTitleAliases[title];
   const entry = key ? menuTitles[key] : undefined;
-  const locale = String((i18n.global.locale as any).value ?? i18n.global.locale);
   if (entry) {
     if (locale === 'zh_CN') {
       // Chinese mode keeps the Chinese name stored in the backend
