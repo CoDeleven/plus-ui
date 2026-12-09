@@ -1,6 +1,6 @@
 <template>
   <div class="p-2 page-shell boxhilltravel_manager-destination-page">
-    <div class="search-wrap">
+    <div v-show="view === 'tree'" class="search-wrap">
       <el-card shadow="hover" class="search-panel" :class="{ 'is-collapsed': !showSearch }">
         <template #header>
           <div class="panel-heading search-panel-toggle" @click.stop="showSearch = !showSearch">
@@ -40,6 +40,10 @@
             <h3>{{ bt('destinationList') }}</h3>
           </div>
           <div class="toolbar-actions">
+            <el-radio-group v-model="view" class="de-list-views">
+              <el-radio-button value="countries">{{ bt('deViewCountries') }}</el-radio-button>
+              <el-radio-button value="tree">{{ bt('deViewTree') }}</el-radio-button>
+            </el-radio-group>
             <el-button
               v-hasPermi="['boxhilltravel_manager:destination:add']"
               type="primary"
@@ -48,12 +52,124 @@
               @click="handleAdd()"
             >
               {{ bt('add') }}</el-button>
-            <right-toolbar v-model:show-search="showSearch" :search="false" @query-table="getList"></right-toolbar>
+            <right-toolbar v-model:show-search="showSearch" :search="false" @query-table="refreshCurrentView"></right-toolbar>
           </div>
         </div>
       </template>
 
+      <!-- Countries view: every country in one list (continents and cities stay in the tree view) -->
+      <template v-if="view === 'countries'">
+        <div class="de-continents">
+          <button type="button" class="de-chip" :class="{ 'is-active': !continentFilter }" @click="continentFilter = undefined">
+            {{ bt('deAllContinents') }} <span class="de-chip-count">{{ countries.length }}</span>
+          </button>
+          <button
+            v-for="c in continentChips"
+            :key="c.id"
+            type="button"
+            class="de-chip"
+            :class="{ 'is-active': String(continentFilter) === String(c.id) }"
+            @click="continentFilter = c.id"
+          >
+            {{ c.label }} <span class="de-chip-count">{{ c.count }}</span>
+          </button>
+        </div>
+        <div class="de-filters">
+          <el-input v-model="countrySearch" :placeholder="bt('deSearchCountry')" clearable prefix-icon="Search" style="width: 240px" />
+          <el-select v-model="statusFilter" :placeholder="bt('deWebsiteFilter')" clearable style="width: 170px">
+            <el-option :label="bt('deShownOnWebsite')" :value="1" />
+            <el-option :label="bt('deHiddenOnWebsite')" :value="0" />
+          </el-select>
+          <el-select v-model="pageContentFilter" :placeholder="bt('dePageContent')" clearable style="width: 210px">
+            <el-option :label="bt('dePageContentPublished')" value="published" />
+            <el-option :label="bt('dePageContentDraft')" value="draft" />
+            <el-option :label="bt('deNoPageContent')" value="none" />
+          </el-select>
+          <span class="te-muted te-small">{{ bt('deShowingN', { n: filteredCountries.length }) }}</span>
+        </div>
+
+        <el-table v-loading="countriesLoading" border class="data-table" :data="pagedCountries" row-key="id">
+          <el-table-column :label="bt('country')" min-width="180">
+            <template #default="{ row }">
+              <div class="de-country-cell">
+                <img v-if="flagOf(row)?.image" class="de-flag" :src="flagOf(row)!.image" :alt="row.nameEn" />
+                <span v-else-if="flagOf(row)?.code" class="de-flag de-flag--code">{{ flagOf(row)!.code }}</span>
+                <span v-else class="de-flag de-flag--code">?</span>
+                <div class="de-country-text">
+                  <a class="de-link" @click.prevent="openEditor(row)">{{ row.nameEn || row.name }}</a>
+                  <span v-if="row.name && row.name !== row.nameEn" class="te-muted te-small">{{ row.name }}</span>
+                </div>
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column :label="bt('continent')" width="110" show-overflow-tooltip>
+            <template #default="{ row }">{{ continentLabel(row.parentId) }}</template>
+          </el-table-column>
+          <el-table-column :label="bt('coverImage')" width="76" align="center">
+            <template #default="{ row }">
+              <image-preview v-if="row.imageUrl" :src="row.imageUrl" :width="56" :height="38" />
+              <div v-else class="de-thumb de-thumb--empty"><el-icon><PictureFilled /></el-icon></div>
+            </template>
+          </el-table-column>
+          <el-table-column :label="bt('deTagline')" min-width="160">
+            <template #default="{ row }"><span class="de-tagline" :title="row.description">{{ row.description || '-' }}</span></template>
+          </el-table-column>
+          <el-table-column :label="bt('dePageContent')" width="160" align="center">
+            <template #default="{ row }">
+              <el-tag :type="pageContentOf(row).type" effect="plain" size="small" disable-transitions>{{ pageContentOf(row).label }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column :label="bt('deTags')" width="130">
+            <template #default="{ row }">
+              <div class="de-tags-cell">
+                <el-tag v-for="t in tagsOf(row)" :key="t.id" size="small" :type="t.dictValue === '1' ? 'primary' : 'success'" disable-transitions>
+                  {{ t.dictLabel || t.dictValue }}
+                </el-tag>
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column :label="bt('deTours')" width="80" align="center">
+            <template #default="{ row }">
+              <a v-if="tourCountOf(row)" class="de-link" @click.prevent="openEditor(row, 'tours')">{{ tourCountOf(row) }}</a>
+              <span v-else class="te-muted">{{ tourCounts ? 0 : '-' }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column :label="bt('deOnWebsite')" width="100" align="center">
+            <template #default="{ row }">
+              <el-tag :type="Number(row.status) === 1 ? 'success' : 'info'" size="small" disable-transitions>
+                {{ Number(row.status) === 1 ? bt('deShown') : bt('deHidden') }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column :label="bt('actions')" width="150" align="center" fixed="right">
+            <template #default="{ row }">
+              <div class="de-row-actions">
+                <el-button v-hasPermi="['boxhilltravel_manager:destination:edit']" link type="primary" @click="openEditor(row)">{{ bt('edit') }}</el-button>
+                <el-dropdown trigger="click" @command="(cmd: string) => handleCountryMore(cmd, row)">
+                  <el-button link type="primary">{{ bt('more') }}<el-icon class="el-icon--right"><ArrowDown /></el-icon></el-button>
+                  <template #dropdown>
+                    <el-dropdown-menu>
+                      <el-dropdown-item v-if="canEdit" command="quickEdit" icon="EditPen">{{ bt('teQuickEdit') }}</el-dropdown-item>
+                      <el-dropdown-item v-if="canAdd" command="addCity" icon="Plus">{{ bt('deAddCity') }}</el-dropdown-item>
+                      <el-dropdown-item v-if="canRemove" command="delete" icon="Delete" divided>{{ bt('delete') }}</el-dropdown-item>
+                    </el-dropdown-menu>
+                  </template>
+                </el-dropdown>
+              </div>
+            </template>
+          </el-table-column>
+        </el-table>
+        <pagination
+          v-show="filteredCountries.length > countryPageSize"
+          v-model:page="countryPage"
+          v-model:limit="countryPageSize"
+          :total="filteredCountries.length"
+          :page-sizes="[25, 50, 100, 300]"
+        />
+      </template>
+
       <el-table
+        v-else
         v-loading="loading"
         border
         class="data-table"
@@ -86,6 +202,9 @@
         </el-table-column>
         <el-table-column :label="bt('actions')" align="center" class-name="small-padding fixed-width" width="150">
           <template #default="scope">
+            <el-tooltip v-if="Number(scope.row.level) === 2" :content="bt('deOpenEditor')" placement="top">
+              <el-button v-hasPermi="['boxhilltravel_manager:destination:edit']" link type="primary" icon="Notebook" @click="openEditor(scope.row)" />
+            </el-tooltip>
             <el-tooltip :content="bt('edit')" placement="top">
               <el-button
                 v-hasPermi="['boxhilltravel_manager:destination:edit']"
@@ -208,6 +327,14 @@ import { useFormDialog } from '@/hooks/dialog/useFormDialog';
 import { useSearchReset } from '@/hooks/form/useSearchReset';
 import { useSearchToggle } from '@/hooks/form/useSearchToggle';
 import modal from '@/plugins/modal';
+import tab from '@/plugins/tab';
+import { checkPermi } from '@/utils/permission';
+import { listDestinationPageContent } from '@/api/boxhilltravel_manager/destination_page_content';
+import type { DestinationPageContentVO } from '@/api/boxhilltravel_manager/destination_page_content/types';
+import { listDestinationTag } from '@/api/boxhilltravel_manager/destination_tag';
+import type { DestinationTagVO } from '@/api/boxhilltravel_manager/destination_tag/types';
+import { listTour } from '@/api/boxhilltravel_manager/tour';
+import { countryFlagsOf, type CountryFlag } from '../tour/countryFlag';
 
 const { bt } = useBoxhillI18n();
 
@@ -469,7 +596,7 @@ const submitForm = () => {
       }
       modal.msgSuccess(bt('operationSuccess'));
       closeDialog();
-      await getList();
+      await refreshCurrentView();
     }
   });
 };
@@ -483,14 +610,137 @@ const handleDelete = async (row: Partial<DestinationTableRow>) => {
   setLoading(true);
   await delDestination(row.id).finally(() => setLoading(false));
   modal.msgSuccess(bt('deleteSuccess'));
-  await getList();
+  await refreshCurrentView();
+};
+
+
+/* ---------- Countries view ---------- */
+const view = ref<'countries' | 'tree'>('countries');
+const countries = ref<DestinationVO[]>([]);
+const continentRows = ref<DestinationVO[]>([]);
+const countriesLoading = ref(false);
+const pageContentByCountry = ref<Record<string, DestinationPageContentVO>>({});
+const tagsByCountry = ref<Record<string, DestinationTagVO[]>>({});
+/** country name -> number of tours whose itinerary visits it; undefined when tours could not be loaded */
+const tourCounts = ref<Record<string, number>>();
+const continentFilter = ref<string | number>();
+const countrySearch = ref('');
+const statusFilter = ref<number>();
+const pageContentFilter = ref<'published' | 'draft' | 'none'>();
+const countryPage = ref(1);
+const countryPageSize = ref(50);
+const canAdd = checkPermi(['boxhilltravel_manager:destination:add']);
+const canEdit = checkPermi(['boxhilltravel_manager:destination:edit']);
+const canRemove = checkPermi(['boxhilltravel_manager:destination:remove']);
+
+const flagCache = new Map<string, CountryFlag | undefined>();
+const flagOf = (row: Partial<DestinationVO>) => {
+  const key = row.nameEn || row.name || '';
+  if (!flagCache.has(key)) flagCache.set(key, countryFlagsOf([key])[0]);
+  return flagCache.get(key);
+};
+const continentLabel = (id?: string | number) => {
+  const c = continentRows.value.find((x) => String(x.id) === String(id));
+  return c ? c.nameEn || c.name : '-';
+};
+const pageContentStateOf = (row: Partial<DestinationVO>): 'published' | 'draft' | 'none' => {
+  const pc = pageContentByCountry.value[String(row.id)];
+  if (!pc) return 'none';
+  return Number(pc.status) === 1 ? 'published' : 'draft';
+};
+const pageContentOf = (row: Partial<DestinationVO>) => {
+  const state = pageContentStateOf(row);
+  if (state === 'published') return { label: bt('dePageContentPublished'), type: 'success' as const };
+  if (state === 'draft') return { label: bt('dePageContentDraftShort'), type: 'danger' as const };
+  return { label: bt('deNoPageContent'), type: 'info' as const };
+};
+const tagsOf = (row: Partial<DestinationVO>) => tagsByCountry.value[String(row.id)] || [];
+const tourCountOf = (row: Partial<DestinationVO>) => (row.name && tourCounts.value?.[row.name]) || 0;
+
+const continentChips = computed(() =>
+  continentRows.value
+    .map((c) => ({ id: c.id, label: c.nameEn || c.name, count: countries.value.filter((x) => String(x.parentId) === String(c.id)).length }))
+    .filter((c) => c.count > 0)
+);
+const filteredCountries = computed(() => {
+  const q = countrySearch.value.trim().toLowerCase();
+  return countries.value.filter(
+    (row) =>
+      (continentFilter.value === undefined || String(row.parentId) === String(continentFilter.value)) &&
+      (statusFilter.value === undefined || statusFilter.value === null || Number(row.status) === statusFilter.value) &&
+      (!pageContentFilter.value || pageContentStateOf(row) === pageContentFilter.value) &&
+      (!q || `${row.nameEn} ${row.name}`.toLowerCase().includes(q))
+  );
+});
+const pagedCountries = computed(() => filteredCountries.value.slice((countryPage.value - 1) * countryPageSize.value, countryPage.value * countryPageSize.value));
+watch([continentFilter, countrySearch, statusFilter, pageContentFilter], () => (countryPage.value = 1));
+
+/** One request each: countries, continents, page content, tags, tours (counts are worked out here) */
+const getCountries = async () => {
+  countriesLoading.value = true;
+  try {
+    const [countryRes, continentRes] = await Promise.all([
+      listDestination({ level: 2, pageNum: 1, pageSize: 10000 }),
+      listDestination({ parentId: 0, pageNum: 1, pageSize: 1000 })
+    ]);
+    countries.value = (countryRes.data?.rows || [])
+      .filter((r) => Number(r.level) === 2)
+      .sort((a, b) => (a.nameEn || a.name || '').localeCompare(b.nameEn || b.name || ''));
+    continentRows.value = continentRes.data?.rows || [];
+  } finally {
+    countriesLoading.value = false;
+  }
+  // extra columns: each loads on its own so one failing (e.g. no permission) doesn't hide the list
+  listDestinationPageContent({ pageNum: 1, pageSize: 1000 })
+    .then((res) => {
+      const map: Record<string, DestinationPageContentVO> = {};
+      (res.data?.rows || []).forEach((r) => (map[String(r.destinationId)] = r));
+      pageContentByCountry.value = map;
+    })
+    .catch(() => undefined);
+  listDestinationTag({ pageNum: 1, pageSize: 1000 })
+    .then((res) => {
+      const map: Record<string, DestinationTagVO[]> = {};
+      (res.data?.rows || []).forEach((r) => (map[String(r.destinationId)] ||= []).push(r));
+      tagsByCountry.value = map;
+    })
+    .catch(() => undefined);
+  listTour({ pageNum: 1, pageSize: 2000 })
+    .then((res) => {
+      const map: Record<string, number> = {};
+      (res.data?.rows || []).forEach((t) => (t.countryNames || []).forEach((n) => (map[n] = (map[n] || 0) + 1)));
+      tourCounts.value = map;
+    })
+    .catch(() => (tourCounts.value = undefined));
+};
+
+const refreshCurrentView = () => (view.value === 'countries' ? getCountries() : getList());
+watch(view, (v) => {
+  if (v === 'tree' && !destinationList.value.length) getList();
+  if (v === 'countries') getCountries();
+});
+
+/** One page for everything about a country */
+const openEditor = (row: Partial<DestinationVO>, section?: string) => {
+  tab.openPage('/boxhilltravel_manager/destination_editor', bt('teEditTourTab') + (row.nameEn || row.name), {
+    destinationId: row.id,
+    ...(section ? { section } : {})
+  });
+};
+
+const handleCountryMore = (command: string, row: Partial<DestinationVO>) => {
+  if (command === 'quickEdit') handleUpdate(row);
+  else if (command === 'addCity') handleAdd(row);
+  else if (command === 'delete') handleDelete(row);
 };
 
 onMounted(() => {
-  getList();
+  getCountries();
 });
 </script>
 
+<style lang="scss" src="../tour_editor/tourEditor.scss"></style>
+<style lang="scss" src="../destination_editor/destinationEditor.scss"></style>
 <style scoped>
 .level-segmented {
   display: inline-flex;

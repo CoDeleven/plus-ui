@@ -137,6 +137,20 @@ export const dynamicRoutes: RouteRecordRaw[] = [
         meta: { title: 'Tour Editor', activeMenu: '/boxhilltravel_manager/tour', noCache: true }
       }
     ]
+  },
+  {
+    path: '/boxhilltravel_manager/destination_editor',
+    component: Layout,
+    hidden: true,
+    permissions: ['boxhilltravel_manager:destination:edit'],
+    children: [
+      {
+        path: '',
+        component: () => import('@/views/boxhilltravel_manager/destination_editor/index.vue'),
+        name: 'DestinationEditor',
+        meta: { title: 'Destination Editor', activeMenu: '/boxhilltravel_manager/destination', noCache: true }
+      }
+    ]
   }
 ];
 
