@@ -36,7 +36,7 @@
         <div class="toolbar-shell">
           <div class="table-heading">
             <h3>{{ bt('customerUsers') }}</h3>
-            <p>{{ bt('totalPrefix') }}{{ total }} {{ bt('customerUserSummarySuffix') }}</p>
+            <p>{{ bt('customerUserSummary', { n: total }) }}</p>
           </div>
           <div class="toolbar-actions">
             <right-toolbar v-model:show-search="showSearch" :search="false" @query-table="getList" />

@@ -36,7 +36,7 @@
         <div class="toolbar-shell">
           <div class="table-heading">
             <h3>{{ bt('contactUsRecords') }}</h3>
-            <p>{{ bt('totalPrefix') }}{{ total }} {{ bt('contactUsSummarySuffix') }}</p>
+            <p>{{ bt('contactUsSummary', { n: total }) }}</p>
           </div>
           <div class="toolbar-actions">
             <el-button v-if="!multiple" v-hasPermi="['boxhilltravel_manager:contact_us:remove']" type="danger" plain icon="Delete" @click="handleDelete()">{{ bt('delete') }} ({{ ids.length }})</el-button>
