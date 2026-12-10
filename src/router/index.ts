@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
 import Layout from '@/layout/index.vue';
+import { CUSTOMER_MESSAGES_PATH, CUSTOMER_MESSAGES_ROUTE } from '@/router/fixedPages';
 
 export const constantRoutes: RouteRecordRaw[] = [
   {
@@ -146,6 +147,24 @@ export const dynamicRoutes: RouteRecordRaw[] = [
         component: () => import('@/views/boxhilltravel_manager/departure/index.vue'),
         name: 'Departure',
         meta: { title: 'boxhilltravel.departure', activeMenu: '/boxhilltravel_manager/tour', noCache: true }
+      }
+    ]
+  },
+  {
+    // Messages page at a fixed address built into the admin (like the mobile workbench), for the
+    // home page's "View all" and "Customer messages" links: works whatever the backend menu holds.
+    // The side menu keeps its own entry (backend menu row, or the menuFallback row).
+    path: CUSTOMER_MESSAGES_PATH,
+    component: Layout,
+    hidden: true,
+    permissions: ['boxhilltravel_manager:contact_us:list'],
+    children: [
+      {
+        path: '',
+        component: () => import('@/views/boxhilltravel_manager/contact_us/index.vue'),
+        // Same name as the page component, so the open tab is kept like other pages
+        name: CUSTOMER_MESSAGES_ROUTE,
+        meta: { title: 'boxhilltravel_manager/contact_us', activeMenu: '/boxhilltravel_manager/contact_us' }
       }
     ]
   },

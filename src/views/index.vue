@@ -123,9 +123,17 @@
     <section v-if="quickLinks.length" class="home-section" aria-labelledby="home-links">
       <h2 id="home-links">{{ bt('homeQuickLinks') }}</h2>
       <div class="link-grid">
-        <button v-for="link in quickLinks" :key="link.key" type="button" class="link-card" @click="router.push(link.path)">
+        <button
+          v-for="link in quickLinks"
+          :key="link.key"
+          type="button"
+          class="link-card"
+          :data-testid="`quick-${link.page}`"
+          @click="router.push(link.path)"
+        >
           <el-icon><component :is="link.icon" /></el-icon>
-          <span>{{ menuTitle(link.key) }}</span>
+          <span>{{ link.label }}</span>
+          <span v-if="link.badge" class="link-badge" :title="bt('homeUnread')">{{ link.badge }}</span>
         </button>
       </div>
     </section>
@@ -146,6 +154,14 @@
         <li>{{ bt('homeOverviewPassports') }}</li>
       </ul>
     </section>
+
+    <!-- One customer message, opened from the card above (no page change, no menu needed) -->
+    <MessageDetailDialog
+      v-model="messageDialogOpen"
+      :message-id="messageDialogId"
+      @changed="onMessageChanged"
+      @open-page="openMessageOnPage"
+    />
   </div>
 </template>
 
@@ -162,6 +178,7 @@ import type { OrderAmount, OrderVO } from '@/api/boxhilltravel_manager/order/typ
 import { listReview } from '@/api/boxhilltravel_manager/review';
 import { menuTitles } from '@/lang/menuTitles';
 import { resolveMenuPath } from '@/router/menuPath';
+import { CUSTOMER_MESSAGES_PATH } from '@/router/fixedPages';
 import { useAppStore } from '@/store/modules/app';
 import { usePermissionStore } from '@/store/modules/permission';
 import { useDict } from '@/utils/dict';
@@ -188,6 +205,7 @@ import {
   settleCount
 } from './dashboard/homeData';
 import type { CountResult } from './dashboard/homeData';
+import MessageDetailDialog from './dashboard/MessageDetailDialog.vue';
 
 type TodoResult = CountResult | { state: 'loading' };
 
@@ -222,12 +240,16 @@ const canEnquiries = can('contact_us');
 /**
  * Real URL of a page, looked up by its component in the menu the backend sent (sys_menu paths can
  * differ from the file paths), or undefined when this user has no such menu. Never a guessed URL.
+ * Customer messages has a fixed address built into the admin (like the mobile workbench), so it
+ * opens for everyone allowed to read messages, whatever the backend menu holds.
  */
-const pagePath = (page: PageName): string | undefined =>
-  resolveMenuPath(PAGES[page].key, {
+const pagePath = (page: PageName): string | undefined => {
+  if (page === 'contact_us') return can('contact_us') ? CUSTOMER_MESSAGES_PATH : undefined;
+  return resolveMenuPath(PAGES[page].key, {
     menuTree: permissionStore.getSidebarRoutes() as any,
     registered: router.getRoutes() as any
   });
+};
 
 const go = (page: PageName, query?: Record<string, string>) => {
   const path = pagePath(page);
@@ -411,10 +433,34 @@ const loadAll = async () => {
 /** Resolved URL of each page (menus are loaded before this page renders). */
 const links = computed(() => Object.fromEntries((Object.keys(PAGES) as PageName[]).map(page => [page, can(page) ? pagePath(page) : undefined])) as Record<PageName, string | undefined>);
 
+interface QuickLink {
+  page: PageName;
+  key: string;
+  label: string;
+  icon: Component;
+  path: string;
+  /** Unread count shown on the button ('' for none) */
+  badge: string;
+}
+
+/** Unread messages on the "Customer messages" button: '' while loading, on error or at 0 */
+const unreadBadge = computed(() => {
+  const result = unreadEnquiries.value;
+  if (result.state !== 'ok' || !result.count) return '';
+  return result.count > 99 ? '99+' : String(result.count);
+});
+
 const quickLinks = computed(() =>
   (['order', 'tour', 'destination', 'review', 'contact_us'] as PageName[])
-    .map(page => ({ key: PAGES[page].key as string, icon: PAGES[page].icon as Component, path: links.value[page] }))
-    .filter((link): link is { key: string; icon: Component; path: string } => Boolean(link.path))
+    .map(page => ({
+      page,
+      key: PAGES[page].key as string,
+      label: page === 'contact_us' ? bt('homeCustomerMessages') : menuTitle(PAGES[page].key),
+      icon: PAGES[page].icon as Component,
+      path: links.value[page],
+      badge: page === 'contact_us' ? unreadBadge.value : ''
+    }))
+    .filter((link): link is QuickLink => Boolean(link.path))
 );
 
 // ---- Formatting ----
@@ -461,10 +507,34 @@ const enquiryTypeLabel = (type?: string) => {
   return key ? bt(key) : type;
 };
 
-/** Open that message on the Messages page (its detail needs the query permission). */
+// ---- One message, in a dialog on this page ----
+const messageDialogOpen = ref(false);
+const messageDialogId = ref<string | number>();
+
+/** Open that message here (its detail needs the query permission; without it: the Messages list). */
 const openEnquiry = (item: CustomerContactUsVO) => {
-  if (checkPermi(['boxhilltravel_manager:contact_us:query'])) go('contact_us', { id: String(item.id) });
-  else go('contact_us', { readStatus: String(item.readStatus) });
+  if (checkPermi(['boxhilltravel_manager:contact_us:query'])) {
+    messageDialogId.value = item.id;
+    messageDialogOpen.value = true;
+  } else {
+    go('contact_us', { readStatus: String(item.readStatus) });
+  }
+};
+
+/** Marked read / unread in the dialog: update the card and the unread count */
+const onMessageChanged = (changed: CustomerContactUsVO) => {
+  const row = latestEnquiries.value.find(item => String(item.id) === String(changed.id));
+  if (row) row.readStatus = changed.readStatus;
+  settleCount(async () => (await listCustomerContactUs({ pageNum: 1, pageSize: 1, readStatus: ENQUIRY_UNREAD })).data).then(
+    r => (unreadEnquiries.value = r)
+  );
+};
+
+/** "Open Messages page" in the dialog: the same message, on the full page */
+const openMessageOnPage = () => {
+  const id = messageDialogId.value;
+  messageDialogOpen.value = false;
+  go('contact_us', id != null ? { id: String(id) } : undefined);
 };
 
 const resolveCurrencyCode = (currency?: string) => {
@@ -800,6 +870,19 @@ onMounted(loadAll);
   .el-icon {
     color: var(--el-color-primary);
     font-size: 18px;
+  }
+
+  .link-badge {
+    margin-left: auto;
+    min-width: 20px;
+    padding: 0 6px;
+    line-height: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: center;
+    border-radius: 10px;
+    color: #fff;
+    background: var(--el-color-danger);
   }
 
   &:hover,

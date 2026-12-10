@@ -74,7 +74,9 @@ export const usePermissionStore = defineStore('permission', () => {
     // 隐藏页（线路编辑器、目的地编辑器等）高亮其列表菜单：使用后台菜单里列表页的实际路径
     const activeMenuRewrites: Record<string, string | undefined> = {
       '/boxhilltravel_manager/tour': findMenuPathByComponent(sidebarRoutes, TOUR_LIST_COMPONENT),
-      '/boxhilltravel_manager/destination': findMenuPathByComponent(sidebarRoutes, DESTINATION_LIST_COMPONENT)
+      '/boxhilltravel_manager/destination': findMenuPathByComponent(sidebarRoutes, DESTINATION_LIST_COMPONENT),
+      // Messages at its fixed address (/customer-messages) highlights the side menu's Messages entry
+      '/boxhilltravel_manager/contact_us': findMenuPathByComponent(sidebarRoutes, CONTACT_US_COMPONENT)
     };
     asyncRoutes.forEach(route =>
       route.children?.forEach(child => {
@@ -186,6 +188,8 @@ export const filterDynamicRoutes = (routes: RouteRecordRaw[]) => {
 export const TOUR_LIST_COMPONENT = 'boxhilltravel_manager/tour';
 /** Components of the destination pages, as the backend menu may write them */
 export const DESTINATION_LIST_COMPONENT = 'boxhilltravel_manager/destination';
+/** Component of the customer messages page */
+export const CONTACT_US_COMPONENT = 'boxhilltravel_manager/contact_us';
 export const DESTINATION_PAGE_CONTENT_COMPONENT = 'boxhilltravel_manager/destination_page_content';
 export const DESTINATION_TAG_COMPONENT = 'boxhilltravel_manager/destination_tag';
 
