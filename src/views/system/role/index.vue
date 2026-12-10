@@ -241,7 +241,7 @@
                 show-checkbox
                 node-key="id"
                 :check-strictly="!form.menuCheckStrictly"
-                empty-text="加载中，请稍候"
+                :empty-text="$t('common.loadingWait')"
                 :props="{ label: 'label', children: 'children', disabled: 'disabled' }"
                 @check="handleMenuTreeCheck"
               >
@@ -311,7 +311,7 @@
                 default-expand-all
                 node-key="id"
                 :check-strictly="!form.deptCheckStrictly"
-                empty-text="加载中，请稍候"
+                :empty-text="$t('common.loadingWait')"
                 :props="{ label: 'label', children: 'children' }"
               ></el-tree>
             </el-form-item>

@@ -1,0 +1,116 @@
+// BoxHillTravel loading styles: calm, brand-coloured, no spinners over tables.
+
+// Page-change progress bar (nprogress): brand blue, slightly thicker so it is noticeable but quiet.
+html #nprogress {
+  .bar {
+    height: 3px;
+    background: var(--el-color-primary);
+  }
+
+  .peg {
+    box-shadow:
+      0 0 10px var(--el-color-primary),
+      0 0 5px var(--el-color-primary);
+  }
+}
+
+// Tables: while a list is loading, show grey placeholder rows (a "skeleton") instead of a spinner,
+// keep the column headings readable, and hide the "No Data" text so it does not flash before the rows arrive.
+@keyframes bht-skeleton-shimmer {
+  0% {
+    background-position: -150% 0;
+  }
+  100% {
+    background-position: 250% 0;
+  }
+}
+
+.el-table > .el-loading-mask {
+  --bht-skeleton-row: 48px;
+  --bht-skeleton-bar: color-mix(
+    in srgb,
+    var(--app-text-muted) 16%,
+    transparent
+  );
+  top: var(--bht-skeleton-header, 40px);
+  background: var(--app-surface-bg);
+  backdrop-filter: none;
+  transition: opacity 0.2s ease;
+
+  .el-loading-spinner {
+    display: none;
+  }
+
+  // the placeholder rows
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0 12px;
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent 18px,
+      var(--bht-skeleton-bar) 18px,
+      var(--bht-skeleton-bar) 30px,
+      transparent 30px,
+      transparent var(--bht-skeleton-row)
+    );
+    // break each row into "cells" so it reads as a table
+    mask-image: repeating-linear-gradient(
+      to right,
+      #000 0,
+      #000 15%,
+      transparent 15%,
+      transparent 18%
+    );
+    -webkit-mask-image: repeating-linear-gradient(
+      to right,
+      #000 0,
+      #000 15%,
+      transparent 15%,
+      transparent 18%
+    );
+  }
+
+  // soft shimmer moving across
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      transparent 30%,
+      color-mix(in srgb, var(--app-surface-bg) 70%, transparent) 50%,
+      transparent 70%
+    );
+    background-size: 200% 100%;
+    animation: bht-skeleton-shimmer 1.6s ease-in-out infinite;
+  }
+}
+
+.el-table:has(> .el-loading-mask) {
+  .el-table__empty-block {
+    min-height: calc(var(--bht-skeleton-row, 48px) * 5);
+  }
+
+  .el-table__empty-text {
+    visibility: hidden;
+  }
+}
+
+.el-table--small > .el-loading-mask {
+  --bht-skeleton-row: 40px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .el-table > .el-loading-mask::after {
+    animation: none;
+    display: none;
+  }
+}
+
+// Other areas (cards, dialogs) keep a small spinner, but softer and in brand colour.
+.el-loading-spinner .el-loading-text {
+  color: var(--app-text-muted);
+  font-size: 13px;
+}

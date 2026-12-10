@@ -29,7 +29,7 @@ export default {
     username: "Username",
     password: "Password",
     login: "Login",
-    logging: "Logging...",
+    logging: "Signing in…",
     code: "Verification Code",
     rememberPassword: "Remember me",
     switchRegisterPage: "Sign up now",
@@ -109,7 +109,8 @@ export default {
     relogin: "Log In Again",
     cancel: "Cancel",
     invalidSession: "Invalid session or session expired. Please log in again.",
-    downloadLoading: "Downloading data, please wait"
+    downloadLoading: "Downloading data, please wait",
+    loadingWait: "Loading…"
   },
   layout: {
     search: "Search",

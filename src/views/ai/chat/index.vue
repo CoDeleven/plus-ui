@@ -45,7 +45,7 @@ onMounted(() => {
 <template>
   <div v-loading="loading" class="ai-chat-page">
     <iframe v-if="chatUrl" class="chat-frame" :src="chatUrl" title="Snail AI" allow="clipboard-read; clipboard-write" />
-    <el-empty v-else class="chat-empty" :description="loadError || '正在加载 Snail AI'">
+    <el-empty v-else class="chat-empty" :description="loadError || $t('common.loadingWait')">
       <el-button v-if="loadError" type="primary" @click="loadChat">重新加载</el-button>
     </el-empty>
   </div>
