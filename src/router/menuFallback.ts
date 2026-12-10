@@ -1,0 +1,115 @@
+/**
+ * Booking pages the backend menu (sys_menu) may not have a row for.
+ *
+ * On production some travel pages exist in the admin and in the API but have no menu row, so they
+ * had no URL: the home page said "missing from the admin menu" (Messages, 2026-12-10). For each page
+ * below that the backend menu does not contain, and that the signed-in user may open (its list
+ * permission, or super admin), a menu row like the backend would send is added before the menu is
+ * regrouped. It then appears in its group of the side menu (Bookings for these) and opens from the
+ * home page like any other page. When the backend has its own row, nothing is added: no duplicates.
+ * Menu data is not changed; the API still checks the permission on every request.
+ */
+import type { RouteRecordRaw } from 'vue-router';
+import { normalizeMenuComponent } from '@/router/menuLayout';
+
+export interface FallbackPage {
+  /** Component without `/index`, as in MENU_GROUPS */
+  component: string;
+  /** URL of the page (the same as its file path; nothing else is served there) */
+  path: string;
+  /** Route name, unique */
+  name: string;
+  /** Name as the backend would store it (translated by menuTitles) */
+  title: string;
+  icon: string;
+  permission: string;
+}
+
+export const FALLBACK_PAGES: FallbackPage[] = [
+  {
+    component: 'boxhilltravel_manager/order',
+    path: '/boxhilltravel_manager/order',
+    name: 'BhtFallbackOrder',
+    title: '订单管理',
+    icon: 'shopping',
+    permission: 'boxhilltravel_manager:order:list'
+  },
+  {
+    component: 'boxhilltravel_manager/customer_user',
+    path: '/boxhilltravel_manager/customer_user',
+    name: 'BhtFallbackCustomerUser',
+    title: '客户用户',
+    icon: 'peoples',
+    permission: 'boxhilltravel_manager:customer_user:list'
+  },
+  {
+    component: 'boxhilltravel_manager/review',
+    path: '/boxhilltravel_manager/review',
+    name: 'BhtFallbackReview',
+    title: '评价管理',
+    icon: 'rate',
+    permission: 'boxhilltravel_manager:review:list'
+  },
+  {
+    component: 'boxhilltravel_manager/contact_us',
+    path: '/boxhilltravel_manager/contact_us',
+    name: 'BhtFallbackContactUs',
+    title: '联系我们',
+    icon: 'email',
+    permission: 'boxhilltravel_manager:contact_us:list'
+  }
+];
+
+/** Wrapper directory of the added rows; regroupMenus moves the pages out and drops it */
+const FALLBACK_DIR_PATH = '/bht-fallback';
+
+/** Normalised components of every menu in the backend tree */
+const componentsIn = (routes: RouteRecordRaw[] | undefined, found = new Set<string>()): Set<string> => {
+  routes?.forEach(route => {
+    const component = route.component;
+    if (typeof component === 'string' || component instanceof String) {
+      found.add(
+        normalizeMenuComponent(
+          String(component)
+            .replace(/\.vue$/, '')
+            .replace(/boxhilltravel-tours/g, 'boxhilltravel_manager')
+        )
+      );
+    }
+    componentsIn(route.children, found);
+  });
+  return found;
+};
+
+/** The pages of FALLBACK_PAGES the backend menu lacks and the user may open */
+export const missingMenuPages = (routes: RouteRecordRaw[], hasPermission: (permission: string) => boolean): FallbackPage[] => {
+  const present = componentsIn(routes);
+  return FALLBACK_PAGES.filter(page => !present.has(page.component) && hasPermission(page.permission));
+};
+
+/**
+ * Raw backend menu data (from getRouters, components still strings) with a row added for each
+ * missing page. Returns the same array when nothing is missing.
+ */
+export const addMissingMenuPages = (routes: RouteRecordRaw[], hasPermission: (permission: string) => boolean): RouteRecordRaw[] => {
+  const missing = missingMenuPages(routes, hasPermission);
+  if (!missing.length) return routes;
+  const dir = {
+    path: FALLBACK_DIR_PATH,
+    name: 'BhtFallback',
+    component: 'Layout',
+    hidden: false,
+    alwaysShow: true,
+    redirect: 'noRedirect',
+    meta: { title: 'BoxHillTravel', icon: 'shopping', noCache: false, link: null },
+    children: missing.map(page => ({
+      // Absolute: the page keeps this URL wherever the menu shows it
+      path: page.path,
+      name: page.name,
+      component: `${page.component}/index`,
+      hidden: false,
+      meta: { title: page.title, icon: page.icon, noCache: false, link: null }
+    }))
+  } as unknown as RouteRecordRaw;
+  return [...routes, dir];
+};

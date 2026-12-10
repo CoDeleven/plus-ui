@@ -12,6 +12,7 @@ import { createCustomNameComponent } from '@/utils/createCustomNameComponent';
 import { registerMenuTitle } from '@/utils/i18n';
 import { regroupMenus, retitleRegroupedPages } from '@/router/menuLayout';
 import { fillMenuIcons } from '@/router/menuIcons';
+import { addMissingMenuPages } from '@/router/menuFallback';
 
 // 匹配views里面所有的.vue文件，预建查找表避免每次 O(n) 扫描
 const modules = import.meta.glob('./../../views/**/*.vue');
@@ -57,7 +58,8 @@ export const usePermissionStore = defineStore('permission', () => {
   };
   const generateRoutes = async (): Promise<RouteRecordRaw[]> => {
     const res = await getRouters();
-    const data = Array.isArray(res.data) ? res.data : [];
+    // 后台菜单缺少的订单与客户页面（如线上没有“联系我们”菜单）：有权限时由前端补上（src/router/menuFallback.ts），已有菜单则不补
+    const data = addMissingMenuPages(Array.isArray(res.data) ? res.data : [], permission => auth.hasPermi(permission));
     // 侧边栏/顶部栏/搜索/面包屑：旅游业务菜单按前端分组展示（src/router/menuLayout.ts），页面地址不变
     // 菜单图标：后台没有设置或设置了前端没有的图标时，按页面/目录补一个（src/router/menuIcons.ts）
     const sdata = fillMenuIcons(regroupMenus(structuredClone(data)));

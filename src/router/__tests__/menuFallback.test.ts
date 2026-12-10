@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest';
+import { addMissingMenuPages, missingMenuPages } from '../menuFallback';
+import { regroupMenus } from '../menuLayout';
+import { resolveMenuPath } from '../menuPath';
+
+const backend = () =>
+  [
+    {
+      path: '/travel',
+      component: 'Layout',
+      meta: { title: 'BoxHillTravel管理' },
+      children: [
+        { path: 'tour', component: 'boxhilltravel_manager/tour/index', meta: { title: '线路' } },
+        { path: 'bookings', component: 'boxhilltravel-tours/order/index', meta: { title: '订单管理' } },
+        { path: 'reviews', component: 'boxhilltravel_manager/review/index', meta: { title: '评价管理' } }
+      ]
+    }
+  ] as any[];
+
+const all = () => true;
+
+describe('addMissingMenuPages', () => {
+  it('adds only the booking pages the backend menu lacks', () => {
+    expect(missingMenuPages(backend(), all).map(p => p.component)).toEqual([
+      'boxhilltravel_manager/customer_user',
+      'boxhilltravel_manager/contact_us'
+    ]);
+  });
+  it('adds nothing the user may not open', () => {
+    const only = (perm: string) => perm === 'boxhilltravel_manager:contact_us:list';
+    expect(missingMenuPages(backend(), only).map(p => p.component)).toEqual(['boxhilltravel_manager/contact_us']);
+    expect(addMissingMenuPages(backend(), () => false)).toHaveLength(1);
+  });
+  it('never duplicates a page the backend has', () => {
+    const data = backend();
+    data[0].children.push({ path: 'inbox', component: 'boxhilltravel_manager/contact_us/index', meta: { title: '联系我们' } });
+    data[0].children.push({ path: 'customers', component: 'boxhilltravel_manager/customer_user/index', meta: { title: '客户用户' } });
+    expect(addMissingMenuPages(data, all)).toBe(data);
+  });
+  it('puts an added page in the Bookings group, where the home page finds it', () => {
+    const tree = regroupMenus(addMissingMenuPages(backend(), all) as any);
+    expect(tree.some(r => r.path === '/bht-fallback')).toBe(false);
+    const bookings = tree.find(r => r.path === '/bht-orders')!;
+    expect(bookings.children!.map(c => c.path)).toEqual([
+      '/travel/bookings',
+      '/boxhilltravel_manager/customer_user',
+      '/travel/reviews',
+      '/boxhilltravel_manager/contact_us'
+    ]);
+    const withMeta = (nodes: any[]): any[] =>
+      nodes.map(n => ({ ...n, meta: { ...n.meta, componentPath: n.component }, children: n.children && withMeta(n.children) }));
+    expect(resolveMenuPath('boxhilltravel_manager/contact_us', { menuTree: withMeta(tree) })).toBe('/boxhilltravel_manager/contact_us');
+  });
+});
