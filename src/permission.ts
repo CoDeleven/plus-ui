@@ -9,6 +9,7 @@ import { getToken } from '@/utils/auth';
 import { isHandledRequestError, isRelogin } from '@/utils/request';
 import { isHttp, isPathMatch } from '@/utils/validate';
 import router from './router';
+import { browserStorage, currentDeviceIsPhone, readWorkbenchMode, redirectHomeToWorkbench, WORKBENCH_PATH } from '@/views/mobile/workbenchMode';
 
 const NProgress = ('default' in NProgressModule ? NProgressModule.default : NProgressModule) as typeof NProgressModule;
 
@@ -60,6 +61,10 @@ router.beforeEach(async (to, from) => {
           };
         }
       } else {
+        // Phones land on the workbench after login / app start, unless "Desktop version" was chosen on this device
+        if (redirectHomeToWorkbench(to.path, from.matched.length ? from.path : undefined, readWorkbenchMode(browserStorage()), currentDeviceIsPhone())) {
+          return { path: WORKBENCH_PATH, replace: true };
+        }
         return true;
       }
     }
