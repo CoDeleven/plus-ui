@@ -227,3 +227,13 @@ html.dark {
 
   --brder-color: #37373a;
 }
+
+/* 暗色下链接按钮（表格里的 修改/删除/查看 等）保持各自的链接颜色：
+   上面的类型按钮变量把文字设为近白色，只适合实心按钮 */
+@each $type in primary, success, warning, danger, info {
+  html.dark .el-button--#{$type}.is-link,
+  html.dark .el-button--#{$type}.is-text {
+    --el-button-text-color: var(--el-color-#{$type});
+    --el-button-hover-link-text-color: var(--el-color-#{$type}-light-3);
+  }
+}
