@@ -69,6 +69,23 @@
         </el-table-column>
         <el-table-column :label="bt('nickname')" align="center" prop="nickname" min-width="130" show-overflow-tooltip />
         <el-table-column :label="bt('tour')" align="center" prop="tourName" min-width="220" show-overflow-tooltip />
+        <el-table-column :label="bt('orderNo')" align="center" min-width="170">
+          <template #default="scope">
+            <template v-if="scope.row.orderId">
+              <el-link
+                v-if="orderNos[String(scope.row.orderId)]"
+                type="primary"
+                underline="never"
+                :title="bt('openOrder')"
+                @click="openOrder(scope.row.orderId)"
+              >
+                {{ orderNos[String(scope.row.orderId)] }}
+              </el-link>
+              <span v-else class="muted">{{ bt('orderIdShort', { id: scope.row.orderId }) }}</span>
+            </template>
+            <span v-else class="muted">{{ scope.row.source === 1 ? bt('addedByStaff') : '-' }}</span>
+          </template>
+        </el-table-column>
         <el-table-column :label="bt('title')" align="center" prop="title" min-width="180" show-overflow-tooltip />
         <el-table-column :label="bt('content')" align="center" prop="content" min-width="260" show-overflow-tooltip />
         <el-table-column :label="bt('rating')" align="center" width="150">
@@ -211,7 +228,10 @@ import {
   updateReview
 } from '@/api/boxhilltravel_manager/review';
 import type { ReviewForm, ReviewQuery, ReviewVO } from '@/api/boxhilltravel_manager/review/types';
+import { getOrder } from '@/api/boxhilltravel_manager/order';
 import { listTour } from '@/api/boxhilltravel_manager/tour';
+import { checkPermi } from '@/utils/permission';
+import { useMenuNav } from '../useMenuNav';
 import type { TourVO } from '@/api/boxhilltravel_manager/tour/types';
 import { useLoading } from '@/hooks/async/useLoading';
 import { useFormDialog } from '@/hooks/dialog/useFormDialog';
@@ -275,16 +295,18 @@ const data = reactive<PageData<ReviewForm, ReviewQuery>>({
     source: undefined,
     params: {}
   },
-  rules: {
-    tourId: [{ required: true, message: bt('tourRequired'), trigger: 'change' }],
-    nickname: [{ required: true, message: bt('nicknameRequired'), trigger: 'blur' }],
-    title: [{ required: true, message: bt('titleRequired'), trigger: 'blur' }],
-    content: [{ required: true, message: bt('contentRequired'), trigger: 'blur' }],
-    rating: [{ required: true, message: bt('ratingRequired'), trigger: 'change' }]
-  }
+  rules: {}
 });
 
-const { queryParams, form, rules } = toRefs(data);
+const { queryParams, form } = toRefs(data);
+// computed so the messages follow a language switch
+const rules = computed(() => ({
+  tourId: [{ required: true, message: bt('tourRequired'), trigger: 'change' }],
+  nickname: [{ required: true, message: bt('nicknameRequired'), trigger: 'blur' }],
+  title: [{ required: true, message: bt('titleRequired'), trigger: 'blur' }],
+  content: [{ required: true, message: bt('contentRequired'), trigger: 'blur' }],
+  rating: [{ required: true, message: bt('ratingRequired'), trigger: 'change' }]
+}));
 
 // Opened from a link (e.g. the home page): /review?status=0
 useRouteFilter(query => {
@@ -298,12 +320,43 @@ const { dialog, resetForm: reset, openDialog, showDialog, closeDialog } = useFor
   initialFormData: initFormData
 });
 
+/**
+ * Order number of each review's order. The review list only returns the order id, so the numbers
+ * are read one by one (at most one page of reviews); needs the order query permission.
+ */
+const orderNos = ref<Record<string, string>>({});
+const { openPage } = useMenuNav();
+const canQueryOrders = checkPermi(['boxhilltravel_manager:order:query']);
+
+const loadOrderNos = async (reviews: ReviewVO[]) => {
+  if (!canQueryOrders) return;
+  const missing = [...new Set(reviews.map(review => review.orderId).filter(id => id != null && id !== '').map(String))].filter(
+    id => !orderNos.value[id]
+  );
+  const found = await Promise.all(
+    missing.map(id =>
+      getOrder(id)
+        .then(res => [id, res.data?.orderNo] as const)
+        .catch(() => [id, undefined] as const)
+    )
+  );
+  const next = { ...orderNos.value };
+  for (const [id, orderNo] of found) if (orderNo) next[id] = orderNo;
+  orderNos.value = next;
+};
+
+const openOrder = (orderId: string | number) => {
+  const orderNo = orderNos.value[String(orderId)];
+  if (orderNo) openPage('boxhilltravel_manager/order', { orderNo });
+};
+
 const getList = async () => {
   await withLoading(async () => {
     const res = await listReview(applyDateRange(queryParams.value));
     reviewList.value = res.data?.rows || [];
     total.value = res.data?.total || 0;
   });
+  loadOrderNos(reviewList.value);
 };
 
 const getTourOptions = async () => {
@@ -413,6 +466,11 @@ onMounted(() => {
 <style scoped>
 .boxhilltravel_manager-review-page :deep(.el-rate) {
   justify-content: center;
+}
+
+.muted {
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
 }
 
 .avatar-url-editor {

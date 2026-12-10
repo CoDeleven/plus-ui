@@ -49,7 +49,7 @@
             <strong>{{ money(row.salePrice) }}</strong>
             <span v-if="Number(row.basePrice) !== Number(row.salePrice)" class="te-strike te-small te-block">{{ money(row.basePrice) }}</span>
             <span v-if="discountRateOf(row.basePrice, row.salePrice) !== undefined && discountRateOf(row.basePrice, row.salePrice)! < 1" class="te-muted te-small te-block">
-              {{ bt('teDiscountRate', { rate: discountRateOf(row.basePrice, row.salePrice)!.toFixed(2) }) }}
+              {{ discountLabel(row.basePrice, row.salePrice) }}
             </span>
           </span>
           <span><el-tag :type="statusTag(row.status)" size="small" disable-transitions>{{ statusLabel(row.status) }}</el-tag></span>
@@ -62,7 +62,7 @@
 
         <div v-else class="te-inline-form te-inline-form--row">
           <div class="te-inline-title">{{ row.id ? bt('editDeparture') : bt('addDeparture') }}</div>
-          <el-form :ref="(el: any) => (formRefs[rowKey(row)] = el)" :model="drafts[rowKey(row)]" :rules="rules" label-position="top">
+          <el-form :ref="(el: any) => (formRefs[rowKey(row)] = el)" :model="drafts[rowKey(row)]" :rules="rulesFor(rowKey(row))" label-position="top">
             <div class="te-grid te-grid--4">
               <el-form-item :label="bt('departureDate')" prop="departureDate">
                 <el-date-picker
@@ -78,7 +78,14 @@
                 <el-input-number v-model="drafts[rowKey(row)].durationDays" :min="1" controls-position="right" style="width: 100%" @change="syncReturnDate(rowKey(row))" />
               </el-form-item>
               <el-form-item :label="bt('returnDate')" prop="returnDate">
-                <el-date-picker v-model="drafts[rowKey(row)].returnDate" type="date" value-format="YYYY-MM-DD" :placeholder="bt('selectReturnDate')" style="width: 100%" />
+                <el-date-picker
+                  v-model="drafts[rowKey(row)].returnDate"
+                  type="date"
+                  value-format="YYYY-MM-DD"
+                  :placeholder="bt('selectReturnDate')"
+                  style="width: 100%"
+                  @change="syncDays(rowKey(row))"
+                />
               </el-form-item>
               <el-form-item :label="bt('departureType')" prop="departureType">
                 <el-select v-model="drafts[rowKey(row)].departureType" style="width: 100%">
@@ -86,10 +93,10 @@
                 </el-select>
               </el-form-item>
               <el-form-item :label="bt('capacity')" prop="maxCapacity">
-                <el-input-number v-model="drafts[rowKey(row)].maxCapacity" :min="0" controls-position="right" style="width: 100%" />
+                <el-input-number v-model="drafts[rowKey(row)].maxCapacity" :min="1" :precision="0" controls-position="right" style="width: 100%" />
               </el-form-item>
               <el-form-item :label="bt('minimumGroupSize')" prop="minCapacity">
-                <el-input-number v-model="drafts[rowKey(row)].minCapacity" :min="0" controls-position="right" style="width: 100%" />
+                <el-input-number v-model="drafts[rowKey(row)].minCapacity" :min="0" :precision="0" controls-position="right" style="width: 100%" />
               </el-form-item>
               <el-form-item :label="bt('bookedSeats')">
                 <div class="te-readonly">{{ row.id ? bt('teBookedReadonly', { booked: row.bookedCount ?? 0, left: row.availableCount ?? '-' }) : bt('teBookedNew') }}</div>
@@ -104,9 +111,10 @@
               </el-form-item>
               <el-form-item :label="bt('price')" prop="salePrice">
                 <el-input-number v-model="drafts[rowKey(row)].salePrice" :min="0" controls-position="right" style="width: 100%" />
+                <div v-if="salePriceAboveBase(drafts[rowKey(row)])" class="te-small te-warn">{{ bt('salePriceAboveBase') }}</div>
               </el-form-item>
-              <el-form-item :label="bt('discountRate')">
-                <div class="te-readonly">{{ discountRateOf(drafts[rowKey(row)].basePrice, drafts[rowKey(row)].salePrice)?.toFixed(2) ?? '-' }} <span class="te-muted te-small">{{ bt('teAutoCalculated') }}</span></div>
+              <el-form-item :label="bt('discount')">
+                <div class="te-readonly">{{ discountLabel(drafts[rowKey(row)].basePrice, drafts[rowKey(row)].salePrice) }} <span class="te-muted te-small">{{ bt('teAutoCalculated') }}</span></div>
               </el-form-item>
               <el-form-item :label="bt('remark')">
                 <el-input v-model="drafts[rowKey(row)].remark" :placeholder="bt('enterRemark')" />
@@ -129,6 +137,8 @@ import { addDeparture, delDeparture, listDeparture, updateDeparture } from '@/ap
 import type { DepartureForm, DepartureVO } from '@/api/boxhilltravel_manager/departure/types';
 import { addDays, discountRateOf, formatDay, normalizeDateValue, snapshotOf } from '../editorUtils';
 import modal from '@/plugins/modal';
+import { DEPARTURE_STATUS_CANCELLED, departureErrors, salePriceAboveBase, tripDays } from '../../departure/departureView';
+import { useDepartureGuard } from '../../departure/useDepartureGuard';
 
 type Row = Partial<DepartureVO> & { tmpKey?: string };
 type Draft = DepartureForm;
@@ -143,30 +153,62 @@ const props = defineProps<{
 const emit = defineEmits<{ (e: 'dirty', value: boolean): void }>();
 const { bt } = useBoxhillI18n();
 
-const typeOptions = [
+const { discountLabel, confirmWithBookings } = useDepartureGuard();
+
+// computed so the labels follow a language switch (the page is not reloaded)
+const typeOptions = computed(() => [
   { label: bt('fixed'), value: 1 },
   { label: bt('flexible'), value: 2 }
-];
-const statusOptions = [
+]);
+const statusOptions = computed(() => [
   { label: bt('available'), value: 1, tag: 'success' },
   { label: bt('full'), value: 2, tag: 'warning' },
   { label: bt('ended'), value: 3, tag: 'info' },
-  { label: bt('cancelled'), value: 4, tag: 'danger' }
-] as const;
-const typeLabel = (value?: number) => typeOptions.find((o) => o.value === value)?.label || '-';
-const statusLabel = (value?: number) => statusOptions.find((o) => o.value === value)?.label || '-';
-const statusTag = (value?: number) => (statusOptions.find((o) => o.value === value)?.tag || 'info') as any;
+  { label: bt('cancelled'), value: DEPARTURE_STATUS_CANCELLED, tag: 'danger' }
+]);
+const typeLabel = (value?: number) => typeOptions.value.find((o) => o.value === value)?.label || '-';
+const statusLabel = (value?: number) => statusOptions.value.find((o) => o.value === value)?.label || '-';
+const statusTag = (value?: number) => (statusOptions.value.find((o) => o.value === value)?.tag || 'info') as any;
 
-const rules = {
-  departureDate: [{ required: true, message: bt('departureDateRequired'), trigger: 'change' }],
-  returnDate: [{ required: true, message: bt('returnDateRequired'), trigger: 'change' }],
-  durationDays: [{ required: true, message: bt('durationDaysRequired'), trigger: 'change' }],
-  departureType: [{ required: true, message: bt('departureTypeRequired'), trigger: 'change' }],
-  maxCapacity: [{ required: true, message: bt('capacityRequired'), trigger: 'change' }],
-  basePrice: [{ required: true, message: bt('originalPriceRequired'), trigger: 'change' }],
-  salePrice: [{ required: true, message: bt('priceRequired'), trigger: 'change' }],
-  status: [{ required: true, message: bt('text004'), trigger: 'change' }]
+type CheckedField = 'returnDate' | 'maxCapacity' | 'minCapacity' | 'basePrice' | 'salePrice';
+
+/**
+ * Rules of one row's form: required checks plus the departure form checks (departureView.departureErrors).
+ * Cached per row and language: el-form re-validates whenever its rules object changes.
+ */
+const rulesCache = new Map<string, ReturnType<typeof buildRules>>();
+const rulesFor = (key: string) => {
+  const cacheKey = `${key}|${bt('departureDateRequired')}`;
+  if (!rulesCache.has(cacheKey)) rulesCache.set(cacheKey, buildRules(key));
+  return rulesCache.get(cacheKey)!;
 };
+function buildRules(key: string) {
+  const checked = (requiredKey: string | undefined, field?: CheckedField) => [
+    ...(requiredKey ? [{ required: true, message: bt(requiredKey), trigger: 'change' }] : []),
+    ...(field
+      ? [
+          {
+            validator: (_rule: unknown, _value: unknown, callback: (error?: Error) => void) => {
+              const error = drafts[key] ? departureErrors(drafts[key] as any)[field] : undefined;
+              callback(error ? new Error(bt(error)) : undefined);
+            },
+            trigger: 'change'
+          }
+        ]
+      : [])
+  ];
+  return {
+    departureDate: checked('departureDateRequired'),
+    returnDate: checked('returnDateRequired', 'returnDate'),
+    durationDays: checked('durationDaysRequired'),
+    departureType: checked('departureTypeRequired'),
+    maxCapacity: checked('capacityRequired', 'maxCapacity'),
+    minCapacity: checked(undefined, 'minCapacity'),
+    basePrice: checked('originalPriceRequired', 'basePrice'),
+    salePrice: checked('priceRequired', 'salePrice'),
+    status: checked('text004')
+  };
+}
 
 const loading = ref(false);
 const savingKey = ref<string>();
@@ -266,6 +308,14 @@ const syncReturnDate = (key: string) => {
   if (draft?.departureDate && draft.durationDays) draft.returnDate = addDays(draft.departureDate, Number(draft.durationDays) - 1);
 };
 
+/** Days follow a return date changed by hand (departure and return day both count). */
+const syncDays = (key: string) => {
+  const draft = drafts[key];
+  const days = tripDays(draft?.departureDate, draft?.returnDate);
+  if (draft && days !== undefined) draft.durationDays = days;
+  formRefs[key]?.validateField?.('returnDate').catch(() => {});
+};
+
 const dropDraft = (key: string) => {
   delete drafts[key];
   delete originals[key];
@@ -280,6 +330,10 @@ const saveRow = async (row: Row) => {
   const valid = await formRefs[key]?.validate().catch(() => false);
   if (!valid) return;
   const draft = drafts[key];
+  if (salePriceAboveBase(draft)) await modal.confirm(bt('confirmSalePriceAboveBase'));
+  if (row.id && draft.status === DEPARTURE_STATUS_CANCELLED && Number(row.status) !== DEPARTURE_STATUS_CANCELLED) {
+    await confirmWithBookings('cancel', [{ ...row, departureDate: normalizeDateValue(row.departureDate) }]);
+  }
   savingKey.value = key;
   try {
     // booked / remaining seats are managed by the backend (same as the Departures page)
@@ -296,7 +350,7 @@ const saveRow = async (row: Row) => {
 };
 
 const removeRow = async (row: Row) => {
-  await modal.confirm(bt('teConfirmDeleteDeparture', { date: formatDay(normalizeDateValue(row.departureDate)), booked: row.bookedCount ?? 0 }));
+  await confirmWithBookings('delete', [{ ...row, departureDate: normalizeDateValue(row.departureDate) }]);
   await delDeparture(row.id!);
   dropDraft(rowKey(row));
   modal.msgSuccess(bt('deleteSuccess'));
