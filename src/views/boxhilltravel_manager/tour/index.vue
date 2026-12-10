@@ -1,62 +1,44 @@
 <template>
   <div class="p-2 page-shell boxhilltravel_manager-tour-page">
-    <div class="search-wrap">
-      <el-card shadow="hover" class="search-panel" :class="{ 'is-collapsed': !showSearch }">
-        <template #header>
-          <div class="panel-heading search-panel-toggle" @click.stop="showSearch = !showSearch">
-            <div><h3>{{ bt('filters') }}</h3></div>
-          </div>
-        </template>
-        <el-form ref="queryFormRef" :model="queryParams" label-position="top" class="tour-filter-form" @submit.prevent>
-          <div class="tour-filter-grid">
-            <el-form-item :label="bt('tourCode')" prop="code">
-              <el-input v-model="queryParams.code" :placeholder="bt('searchCodePlaceholder')" clearable @keyup.enter="handleQuery" />
-            </el-form-item>
-            <el-form-item :label="bt('tourName')" prop="name">
-              <el-input v-model="queryParams.name" :placeholder="bt('searchNamePlaceholder')" clearable @keyup.enter="handleQuery" />
-            </el-form-item>
-            <el-form-item :label="bt('publishStatus')" prop="status">
-              <el-select v-model="queryParams.status" :placeholder="bt('anyStatus')" clearable>
-                <el-option :label="bt('published')" :value="statusActiveValue" />
-                <el-option :label="bt('unpublished')" :value="statusInactiveValue" />
-              </el-select>
-            </el-form-item>
-            <el-form-item :label="bt('countriesVisited')" prop="countryName">
-              <el-input v-model="queryParams.countryName" :placeholder="bt('countryPlaceholder')" clearable @keyup.enter="handleQuery" />
-            </el-form-item>
-            <div v-show="showMoreFilters" class="tour-filter-spacer" aria-hidden="true"></div>
-            <el-form-item v-show="showMoreFilters" :label="bt('travelStyle')" prop="travelStyle">
-              <el-select v-model="queryParams.travelStyle" :placeholder="bt('anyStatus')" clearable>
-                <el-option v-for="dict in holidays_tour_travel_style" :key="dict.value" :label="dict.label" :value="dict.value" />
-              </el-select>
-            </el-form-item>
-            <el-form-item v-show="showMoreFilters" :label="bt('serviceLevel')" prop="serviceLevel">
-              <el-select v-model="queryParams.serviceLevel" :placeholder="bt('anyStatus')" clearable>
-                <el-option v-for="dict in holidays_tour_service_level" :key="dict.value" :label="dict.label" :value="dict.value" />
-              </el-select>
-            </el-form-item>
-            <el-form-item v-show="showMoreFilters" :label="bt('physicalRating')" prop="physicalRating">
-              <el-select v-model="queryParams.physicalRating" :placeholder="bt('anyStatus')" clearable>
-                <el-option v-for="dict in holidays_tour_physical_rating" :key="dict.value" :label="dict.label" :value="dict.value" />
-              </el-select>
-            </el-form-item>
-            <el-form-item v-show="showMoreFilters" :label="bt('tourType')" prop="tripType">
-              <el-select v-model="queryParams.tripType" :placeholder="bt('anyStatus')" clearable>
-                <el-option v-for="dict in holidays_tour_trip_type" :key="dict.value" :label="dict.label" :value="dict.value" />
-              </el-select>
-            </el-form-item>
-            <div class="tour-filter-actions">
-              <el-button link type="primary" class="tour-filter-more" @click="showMoreFilters = !showMoreFilters">
-                {{ showMoreFilters ? bt('fewerFilters') : bt('moreFilters') }}
-                <el-icon class="el-icon--right"><component :is="showMoreFilters ? 'ArrowUp' : 'ArrowDown'" /></el-icon>
-              </el-button>
-              <el-button type="primary" icon="Search" @click="handleQuery">{{ bt('search') }}</el-button>
-              <el-button icon="Refresh" @click="resetQuery">{{ bt('reset') }}</el-button>
-            </div>
-          </div>
-        </el-form>
-      </el-card>
-    </div>
+    <bht-filter-panel ref="queryFormRef" v-model:show="showSearch" v-model:show-more="showMoreFilters" :model="queryParams" @search="handleQuery" @reset="resetQuery">
+      <el-form-item :label="bt('tourCode')" prop="code">
+        <el-input v-model="queryParams.code" :placeholder="bt('searchCodePlaceholder')" clearable @keyup.enter="handleQuery" />
+      </el-form-item>
+      <el-form-item :label="bt('tourName')" prop="name">
+        <el-input v-model="queryParams.name" :placeholder="bt('searchNamePlaceholder')" clearable @keyup.enter="handleQuery" />
+      </el-form-item>
+      <el-form-item :label="bt('publishStatus')" prop="status">
+        <el-select v-model="queryParams.status" :placeholder="bt('anyStatus')" clearable>
+          <el-option :label="bt('published')" :value="statusActiveValue" />
+          <el-option :label="bt('unpublished')" :value="statusInactiveValue" />
+        </el-select>
+      </el-form-item>
+      <el-form-item :label="bt('countriesVisited')" prop="countryName">
+        <el-input v-model="queryParams.countryName" :placeholder="bt('countryPlaceholder')" clearable @keyup.enter="handleQuery" />
+      </el-form-item>
+      <template #more>
+        <el-form-item :label="bt('travelStyle')" prop="travelStyle">
+          <el-select v-model="queryParams.travelStyle" :placeholder="bt('anyStatus')" clearable>
+            <el-option v-for="dict in holidays_tour_travel_style" :key="dict.value" :label="dict.label" :value="dict.value" />
+          </el-select>
+        </el-form-item>
+        <el-form-item :label="bt('serviceLevel')" prop="serviceLevel">
+          <el-select v-model="queryParams.serviceLevel" :placeholder="bt('anyStatus')" clearable>
+            <el-option v-for="dict in holidays_tour_service_level" :key="dict.value" :label="dict.label" :value="dict.value" />
+          </el-select>
+        </el-form-item>
+        <el-form-item :label="bt('physicalRating')" prop="physicalRating">
+          <el-select v-model="queryParams.physicalRating" :placeholder="bt('anyStatus')" clearable>
+            <el-option v-for="dict in holidays_tour_physical_rating" :key="dict.value" :label="dict.label" :value="dict.value" />
+          </el-select>
+        </el-form-item>
+        <el-form-item :label="bt('tourType')" prop="tripType">
+          <el-select v-model="queryParams.tripType" :placeholder="bt('anyStatus')" clearable>
+            <el-option v-for="dict in holidays_tour_trip_type" :key="dict.value" :label="dict.label" :value="dict.value" />
+          </el-select>
+        </el-form-item>
+      </template>
+    </bht-filter-panel>
 
     <el-card shadow="hover" class="table-panel">
       <template #header>
@@ -160,11 +142,11 @@
         </el-table-column>
         <el-table-column :label="bt('actions')" align="center" fixed="right" width="170" class-name="tour-actions-col">
           <template #default="scope">
-            <div class="tour-row-actions">
+            <div class="bht-row-actions">
               <el-button link type="primary" @click="openEditor(scope.row)" v-hasPermi="['boxhilltravel_manager:tour:edit']">{{ bt('edit') }}</el-button>
               <el-button link type="danger" @click="handleDelete(scope.row)" v-hasPermi="['boxhilltravel_manager:tour:remove']">{{ bt('delete') }}</el-button>
               <el-dropdown trigger="click" @command="(cmd: string) => handleRowMore(cmd, scope.row)">
-                <el-button link type="primary">{{ bt('more') }}<el-icon class="tour-more-caret"><ArrowDown /></el-icon></el-button>
+                <el-button link type="primary">{{ bt('more') }}<el-icon class="bht-more-caret"><ArrowDown /></el-icon></el-button>
                 <template #dropdown>
                   <el-dropdown-menu>
                     <el-dropdown-item command="detail" icon="View">{{ bt('details') }}</el-dropdown-item>
@@ -899,69 +881,7 @@ onMounted(() => {
 </script>
 
 <style scoped>
-/* ---------- Filters ---------- */
-.tour-filter-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
-  gap: 4px 16px;
-  align-items: end;
-}
-
-.tour-filter-form :deep(.el-form-item) {
-  margin: 0 0 8px;
-  min-width: 0;
-}
-
-.tour-filter-form :deep(.el-form-item__label) {
-  font-weight: 400;
-  font-size: 13px;
-  line-height: 20px;
-  margin-bottom: 4px;
-  padding: 0;
-  color: var(--el-text-color-regular);
-}
-
-.tour-filter-form :deep(.el-input),
-.tour-filter-form :deep(.el-select) {
-  width: 100%;
-}
-
-.tour-filter-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-bottom: 8px;
-  white-space: nowrap;
-}
-
-.tour-filter-actions .el-button + .el-button {
-  margin-left: 0;
-}
-
-.tour-filter-more {
-  margin-right: 4px;
-}
-
-@media (max-width: 1100px) {
-  .tour-filter-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .tour-filter-spacer {
-    display: none !important;
-  }
-
-  .tour-filter-actions {
-    grid-column: 1 / -1;
-  }
-}
-
 /* ---------- Table ---------- */
-.tour-table :deep(.el-table__header .cell) {
-  white-space: nowrap;
-}
-
 .tour-cell {
   display: flex;
   align-items: center;
@@ -1057,28 +977,6 @@ onMounted(() => {
   white-space: nowrap;
   font-size: 11px;
   color: var(--el-text-color-secondary);
-}
-
-.tour-row-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  white-space: nowrap;
-}
-
-.tour-row-actions .el-button.is-link {
-  width: auto !important;
-  height: auto !important;
-  min-width: 0 !important;
-  padding: 2px 0 !important;
-  margin-left: 0 !important;
-  border-radius: 0 !important;
-  background: transparent !important;
-}
-
-.tour-more-caret {
-  margin-left: 2px;
-  font-size: 12px;
 }
 
 /* Narrow column: tighter cell padding so two flags fit side by side */

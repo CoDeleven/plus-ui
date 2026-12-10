@@ -1,35 +1,21 @@
 <template>
   <div class="p-2 page-shell boxhilltravel_manager-home_banner-page">
-    <div class="search-wrap">
-      <el-card shadow="hover" class="search-panel" :class="{ 'is-collapsed': !showSearch }">
-        <template #header>
-          <div class="panel-heading search-panel-toggle" @click.stop="showSearch = !showSearch">
-            <div><h3>{{ bt('filters') }}</h3></div>
-          </div>
-        </template>
-        <el-form ref="queryFormRef" :model="queryParams" :inline="true" class="query-form">
-          <el-form-item :label="bt('title')" prop="title">
-            <el-input
-              v-model="queryParams.title"
-              :placeholder="bt('enterTitle')"
-              clearable
-              style="width: 220px"
-              @keyup.enter="handleQuery"
-            />
-          </el-form-item>
-          <el-form-item :label="bt('status')" prop="status">
-            <el-select v-model="queryParams.status" :placeholder="bt('selectStatus')" clearable>
-              <el-option :label="bt('enabledStatus')" :value="1" />
-              <el-option :label="bt('disabledStatus')" :value="0" />
-            </el-select>
-          </el-form-item>
-          <el-form-item>
-            <el-button type="primary" icon="Search" @click="handleQuery">{{ bt('search') }}</el-button>
-            <el-button icon="Refresh" @click="resetQuery">{{ bt('reset') }}</el-button>
-          </el-form-item>
-        </el-form>
-      </el-card>
-    </div>
+    <bht-filter-panel ref="queryFormRef" v-model:show="showSearch" :model="queryParams" @search="handleQuery" @reset="resetQuery">
+      <el-form-item :label="bt('title')" prop="title">
+        <el-input
+          v-model="queryParams.title"
+          :placeholder="bt('enterTitle')"
+          clearable
+          @keyup.enter="handleQuery"
+        />
+      </el-form-item>
+      <el-form-item :label="bt('status')" prop="status">
+        <el-select v-model="queryParams.status" :placeholder="bt('anyStatus')" clearable>
+          <el-option :label="bt('enabledStatus')" :value="1" />
+          <el-option :label="bt('disabledStatus')" :value="0" />
+        </el-select>
+      </el-form-item>
+    </bht-filter-panel>
 
     <el-card shadow="hover" class="table-panel">
       <template #header>
@@ -38,59 +24,38 @@
             <h3>{{ bt('homeBannerList') }}</h3>
           </div>
           <div class="toolbar-actions">
-            <el-button
-              v-hasPermi="['boxhilltravel_manager:home_banner:add']"
-              type="primary"
-              plain
-              icon="Plus"
-              @click="handleAdd()"
-            >
-              {{ bt('add') }}</el-button>
+            <el-button v-hasPermi="['boxhilltravel_manager:home_banner:add']" type="primary" plain icon="Plus" @click="handleAdd()">{{ bt('add') }}</el-button>
             <right-toolbar v-model:show-search="showSearch" :search="false" @query-table="getList"></right-toolbar>
           </div>
         </div>
       </template>
 
       <el-table v-loading="loading" border class="data-table" :data="home_bannerList" @selection-change="handleSelectionChange">
-        <el-table-column type="selection" width="55" align="center" />
+        <el-table-column type="selection" width="44" align="center" />
         <el-table-column :label="bt('image')" align="center" prop="imageUrl" width="120">
           <template #default="scope">
             <image-preview v-if="scope.row.imageUrl" :src="scope.row.imageUrl" :width="80" :height="50" />
             <span v-else>-</span>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('title')" align="center" prop="title" min-width="160" show-overflow-tooltip />
-        <el-table-column :label="bt('altText')" align="center" prop="altText" min-width="140" show-overflow-tooltip />
-        <el-table-column :label="bt('subtitle')" align="center" prop="subtitle" min-width="160" show-overflow-tooltip />
-        <el-table-column :label="bt('linkUrl')" align="center" prop="linkUrl" min-width="160" show-overflow-tooltip />
+        <el-table-column :label="bt('title')" prop="title" min-width="160" show-overflow-tooltip />
+        <el-table-column :label="bt('altText')" prop="altText" min-width="140" show-overflow-tooltip />
+        <el-table-column :label="bt('subtitle')" prop="subtitle" min-width="160" show-overflow-tooltip />
+        <el-table-column :label="bt('linkUrl')" prop="linkUrl" min-width="160" show-overflow-tooltip />
         <el-table-column :label="bt('sortOrder')" align="center" prop="sortOrder" width="90" />
         <el-table-column :label="bt('status')" align="center" prop="status" width="100">
           <template #default="scope">
-            <el-tag v-if="Number(scope.row.status) === 1" type="success">{{ bt('enabledStatus') }}</el-tag>
-            <el-tag v-else-if="Number(scope.row.status) === 0" type="danger">{{ bt('disabledStatus') }}</el-tag>
+            <el-tag v-if="Number(scope.row.status) === 1" size="small" type="success">{{ bt('enabledStatus') }}</el-tag>
+            <el-tag v-else-if="Number(scope.row.status) === 0" size="small" type="danger">{{ bt('disabledStatus') }}</el-tag>
             <span v-else>-</span>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('actions')" align="center" class-name="small-padding fixed-width" width="120">
+        <el-table-column fixed="right" :label="bt('actions')" align="center" width="120">
           <template #default="scope">
-            <el-tooltip :content="bt('edit')" placement="top">
-              <el-button
-                v-hasPermi="['boxhilltravel_manager:home_banner:edit']"
-                link
-                type="primary"
-                icon="Edit"
-                @click="handleUpdate(scope.row)"
-              />
-            </el-tooltip>
-            <el-tooltip :content="bt('delete')" placement="top">
-              <el-button
-                v-hasPermi="['boxhilltravel_manager:home_banner:remove']"
-                link
-                type="primary"
-                icon="Delete"
-                @click="handleDelete(scope.row)"
-              />
-            </el-tooltip>
+            <div class="bht-row-actions">
+              <el-button v-hasPermi="['boxhilltravel_manager:home_banner:edit']" link type="primary" @click="handleUpdate(scope.row)">{{ bt('edit') }}</el-button>
+              <el-button v-hasPermi="['boxhilltravel_manager:home_banner:remove']" link type="danger" @click="handleDelete(scope.row)">{{ bt('delete') }}</el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>

@@ -1,52 +1,37 @@
 <template>
   <div class="p-2 page-shell boxhilltravel_manager-order-page">
-    <div class="search-wrap">
-      <el-card shadow="hover" class="search-panel" :class="{ 'is-collapsed': !showSearch }">
-        <template #header>
-          <div class="panel-heading search-panel-toggle" @click.stop="showSearch = !showSearch">
-            <div>
-              <h3>{{ bt('orderFilters') }}</h3>
-            </div>
-          </div>
-        </template>
-        <el-form ref="queryFormRef" :model="queryParams" :inline="true" class="query-form">
-          <el-form-item :label="bt('orderNo')" prop="orderNo">
-            <el-input v-model="queryParams.orderNo" :placeholder="bt('orderNo')" clearable @keyup.enter="handleQuery" />
-          </el-form-item>
-          <el-form-item :label="bt('customer')" prop="customerKeyword">
-            <el-input
-              v-model="queryParams.customerKeyword"
-              :placeholder="bt('emailUsername')"
-              clearable
-              @keyup.enter="handleQuery"
-            />
-          </el-form-item>
-          <el-form-item :label="bt('tour')" prop="tourName">
-            <el-input
-              v-model="queryParams.tourName"
-              :placeholder="bt('tourName')"
-              clearable
-              @keyup.enter="handleQuery"
-            />
-          </el-form-item>
-          <el-form-item :label="bt('created')">
-            <el-date-picker
-              v-model="dateRange"
-              value-format="YYYY-MM-DD HH:mm:ss"
-              type="daterange"
-              range-separator="-"
-              :start-placeholder="bt('start')"
-              :end-placeholder="bt('end')"
-              :default-time="[new Date(2000, 1, 1, 0, 0, 0), new Date(2000, 1, 1, 23, 59, 59)]"
-            />
-          </el-form-item>
-          <el-form-item>
-            <el-button type="primary" icon="Search" @click="handleQuery">{{ bt('search') }}</el-button>
-            <el-button icon="Refresh" @click="resetQuery">{{ bt('reset') }}</el-button>
-          </el-form-item>
-        </el-form>
-      </el-card>
-    </div>
+    <bht-filter-panel ref="queryFormRef" v-model:show="showSearch" :model="queryParams" @search="handleQuery" @reset="resetQuery">
+      <el-form-item :label="bt('orderNo')" prop="orderNo">
+        <el-input v-model="queryParams.orderNo" :placeholder="bt('orderNo')" clearable @keyup.enter="handleQuery" />
+      </el-form-item>
+      <el-form-item :label="bt('customer')" prop="customerKeyword">
+        <el-input
+          v-model="queryParams.customerKeyword"
+          :placeholder="bt('emailUsername')"
+          clearable
+          @keyup.enter="handleQuery"
+        />
+      </el-form-item>
+      <el-form-item :label="bt('tour')" prop="tourName">
+        <el-input
+          v-model="queryParams.tourName"
+          :placeholder="bt('tourName')"
+          clearable
+          @keyup.enter="handleQuery"
+        />
+      </el-form-item>
+      <el-form-item class="bht-filter-span-2" :label="bt('created')">
+        <el-date-picker
+          v-model="dateRange"
+          value-format="YYYY-MM-DD HH:mm:ss"
+          type="daterange"
+          range-separator="-"
+          :start-placeholder="bt('start')"
+          :end-placeholder="bt('end')"
+          :default-time="[new Date(2000, 1, 1, 0, 0, 0), new Date(2000, 1, 1, 23, 59, 59)]"
+        />
+      </el-form-item>
+    </bht-filter-panel>
 
     <el-card shadow="hover" class="table-panel">
       <template #header>
@@ -55,7 +40,7 @@
             <h3>{{ bt('orders') }}</h3>
           </div>
           <div class="toolbar-actions">
-            <el-button icon="Download" :disabled="loading" :loading="exporting" @click="handleExport">{{ bt('exportList') }}</el-button>
+            <el-button type="info" plain icon="Download" :disabled="loading" :loading="exporting" @click="handleExport">{{ bt('exportList') }}</el-button>
             <right-toolbar v-model:show-search="showSearch" :search="false" @query-table="getList"></right-toolbar>
           </div>
         </div>
@@ -91,31 +76,31 @@
       </el-alert>
 
       <el-table v-loading="loading" border class="data-table" :data="visibleOrderList">
-        <el-table-column :label="bt('orderNo')" align="center" prop="orderNo" min-width="150">
+        <el-table-column :label="bt('orderNo')" prop="orderNo" min-width="150">
           <template #default="scope">
-            <div class="cell-line">{{ scope.row.orderNo }}</div>
-            <div class="muted cell-line" :title="bt('created')">{{ parseTime(scope.row.createTime) }}</div>
+            <span class="bht-cell-main cell-line">{{ scope.row.orderNo }}</span>
+            <span class="bht-cell-sub cell-line" :title="bt('created')">{{ parseTime(scope.row.createTime) }}</span>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('status')" align="center" prop="status" width="130">
+        <el-table-column :label="bt('status')" align="center" prop="status" width="100">
           <template #default="scope">
-            <el-tag :type="statusTagType(scope.row.status)">{{ orderStatusLabel(scope.row.status) }}</el-tag>
+            <el-tag size="small" :type="statusTagType(scope.row.status)">{{ orderStatusLabel(scope.row.status) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('customer')" align="left" header-align="center" min-width="205">
+        <el-table-column :label="bt('customer')" min-width="205">
           <template #default="scope">
             <el-tooltip placement="top" :show-after="300">
               <template #content>
                 <div v-for="line in customerLines(scope.row as OrderVO)" :key="line">{{ line }}</div>
               </template>
               <div class="customer-cell">
-                <div class="cell-line customer-name">{{ customerName(scope.row as OrderVO) }}</div>
-                <div class="cell-line customer-email">{{ scope.row.contactEmail || scope.row.customerEmail || '-' }}</div>
+                <div class="bht-cell-main cell-line">{{ customerName(scope.row as OrderVO) }}</div>
+                <div class="bht-cell-sub cell-line">{{ scope.row.contactEmail || scope.row.customerEmail || '-' }}</div>
               </div>
             </el-tooltip>
             <a
               v-if="whatsappLink(scope.row.contactPhone)"
-              class="phone-link cell-line"
+              class="bht-cell-sub phone-link cell-line"
               :href="whatsappLink(scope.row.contactPhone)"
               target="_blank"
               rel="noopener noreferrer"
@@ -123,67 +108,50 @@
             >
               {{ scope.row.contactPhone }}
             </a>
-            <div v-else-if="scope.row.contactPhone" class="cell-line muted">{{ scope.row.contactPhone }}</div>
+            <div v-else-if="scope.row.contactPhone" class="bht-cell-sub cell-line">{{ scope.row.contactPhone }}</div>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('tour')" align="center" prop="tourName" min-width="110" show-overflow-tooltip />
-        <el-table-column :label="bt('departure')" align="center" prop="departureDate" width="125">
+        <el-table-column :label="bt('tour')" prop="tourName" min-width="140" show-overflow-tooltip />
+        <el-table-column :label="bt('departure')" align="center" prop="departureDate" width="115">
           <template #default="scope">
             <span>{{ parseTime(scope.row.departureDate, '{y}-{m}-{d}') }}</span>
-            <div v-if="toMarkMode && scope.row.returnDate" class="muted cell-line" :title="bt('return')">
+            <div v-if="toMarkMode && scope.row.returnDate" class="bht-cell-sub cell-line" :title="bt('return')">
               {{ bt('returnShort') }} {{ parseTime(scope.row.returnDate, '{y}-{m}-{d}') }}
             </div>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('travellers')" align="center" prop="travelerCount" width="95" />
-        <el-table-column :label="bt('totalAmount')" align="right" header-align="center" width="100">
+        <el-table-column :label="bt('travellers')" align="center" prop="travelerCount" width="80" />
+        <el-table-column :label="bt('totalAmount')" align="right" width="125" class-name="amount-col">
           <template #default="scope">
             <span>{{ formatMoney(scope.row.totalAmount, scope.row.currency) }}</span>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('paid')" align="right" header-align="center" width="100">
+        <el-table-column :label="bt('paid')" align="right" width="125" class-name="amount-col">
           <template #default="scope">
             <span>{{ formatMoney(scope.row.paidAmount, scope.row.currency) }}</span>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('refundedShort')" align="right" header-align="center" width="100">
+        <el-table-column :label="bt('refundedShort')" align="right" width="125" class-name="amount-col">
           <template #default="scope">
             <span :class="{ 'zero-amount': !(Number(scope.row.refundedAmount) > 0) }">
               {{ formatMoney(scope.row.refundedAmount || 0, scope.row.currency) }}
             </span>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('action')" align="center" width="120" fixed="right">
+        <el-table-column :label="bt('action')" align="center" width="130" fixed="right">
           <template #default="scope">
-            <el-tooltip :content="bt('view')" placement="top">
-              <el-button
-                v-hasPermi="['boxhilltravel_manager:order:query']"
-                link
-                type="primary"
-                icon="View"
-                @click="handleView(scope.row)"
-              />
-            </el-tooltip>
-            <el-tooltip v-if="canRefund(scope.row as OrderVO)" :content="bt('refundOrder')" placement="top">
-              <el-button
-                v-hasPermi="['boxhilltravel_manager:order:refund']"
-                link
-                type="warning"
-                icon="RefreshLeft"
-                :aria-label="bt('refundOrder')"
-                :disabled="refundOpening || refundSubmitting"
-                @click="handleRefund(scope.row as OrderVO)"
-              />
-            </el-tooltip>
-            <el-tooltip v-if="markTraveledState(scope.row as OrderVO, today) !== 'hidden'" :content="bt('markTraveled')" placement="top">
-              <el-button
-                v-hasPermi="['boxhilltravel_manager:order:edit']"
-                link
-                type="success"
-                icon="Finished"
-                @click="handleMarkCompleted(scope.row as OrderVO)"
-              />
-            </el-tooltip>
+            <div class="bht-row-actions">
+              <el-button v-hasPermi="['boxhilltravel_manager:order:query']" link type="primary" @click="handleView(scope.row)">{{ bt('view') }}</el-button>
+              <el-dropdown v-if="rowMoreActions(scope.row as OrderVO).length" trigger="click" @command="(cmd: string) => handleRowMore(cmd, scope.row as OrderVO)">
+                <el-button link type="primary">{{ bt('more') }}<el-icon class="bht-more-caret"><ArrowDown /></el-icon></el-button>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item v-if="rowMoreActions(scope.row as OrderVO).includes('refund')" command="refund" icon="RefreshLeft" :disabled="refundOpening || refundSubmitting">{{ bt('refundOrder') }}</el-dropdown-item>
+                    <el-dropdown-item v-if="rowMoreActions(scope.row as OrderVO).includes('markTraveled')" command="markTraveled" icon="CircleCheck">{{ bt('markTraveled') }}</el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -582,6 +550,7 @@ import modal from '@/plugins/modal';
 import { useDict } from '@/utils/dict';
 import { parseTime } from '@/utils/ruoyi';
 import { useBoxhillI18n } from '../useBoxhillI18n';
+import { checkPermi } from '@/utils/permission';
 import { queryInt, queryText, useRouteFilter } from '../useRouteFilter';
 import {
   backFromTrip,
@@ -737,6 +706,18 @@ const getList = async () => {
     orderList.value = res.data?.rows || [];
     total.value = res.data?.total || 0;
   });
+};
+
+/** Row actions under "More" (refund, mark as traveled) that this order and this user allow */
+const rowMoreActions = (order: OrderVO): string[] => {
+  const actions: string[] = [];
+  if (canRefund(order) && checkPermi(['boxhilltravel_manager:order:refund'])) actions.push('refund');
+  if (markTraveledState(order, today) !== 'hidden' && checkPermi(['boxhilltravel_manager:order:edit'])) actions.push('markTraveled');
+  return actions;
+};
+const handleRowMore = (command: string, order: OrderVO) => {
+  if (command === 'refund') handleRefund(order);
+  else if (command === 'markTraveled') handleMarkCompleted(order);
 };
 
 const handleQuery = () => {
@@ -1235,19 +1216,12 @@ onMounted(() => {
   min-width: 0;
 }
 
-.customer-name {
-  font-weight: 600;
-  color: var(--el-text-color-primary);
-}
-
-.customer-email {
-  color: var(--el-text-color-regular);
-  font-size: 13px;
-}
-
 .phone-link.cell-line {
   display: block;
-  font-size: 13px;
+}
+
+.data-table :deep(.amount-col .cell) {
+  white-space: nowrap;
 }
 
 .zero-amount {

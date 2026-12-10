@@ -11,6 +11,7 @@ import store from '@/store';
 import { createCustomNameComponent } from '@/utils/createCustomNameComponent';
 import { registerMenuTitle } from '@/utils/i18n';
 import { regroupMenus, retitleRegroupedPages } from '@/router/menuLayout';
+import { fillMenuIcons } from '@/router/menuIcons';
 
 // 匹配views里面所有的.vue文件，预建查找表避免每次 O(n) 扫描
 const modules = import.meta.glob('./../../views/**/*.vue');
@@ -58,9 +59,10 @@ export const usePermissionStore = defineStore('permission', () => {
     const res = await getRouters();
     const data = Array.isArray(res.data) ? res.data : [];
     // 侧边栏/顶部栏/搜索/面包屑：旅游业务菜单按前端分组展示（src/router/menuLayout.ts），页面地址不变
-    const sdata = regroupMenus(structuredClone(data));
-    const rdata = structuredClone(data);
-    const defaultData = regroupMenus(structuredClone(data));
+    // 菜单图标：后台没有设置或设置了前端没有的图标时，按页面/目录补一个（src/router/menuIcons.ts）
+    const sdata = fillMenuIcons(regroupMenus(structuredClone(data)));
+    const rdata = fillMenuIcons(structuredClone(data));
+    const defaultData = fillMenuIcons(regroupMenus(structuredClone(data)));
     // 实际注册的路由只改名称（标签页、浏览器标题与菜单一致），结构和地址不变
     retitleRegroupedPages(rdata);
     const sidebarRoutes = filterAsyncRouter(sdata);

@@ -524,6 +524,12 @@ onMounted(loadAll);
   color: var(--app-text-title);
 }
 
+/* Card titles match the card headers of the list pages (Tour List) */
+.panel-head h2,
+.panel-head h3 {
+  font-size: 15px;
+}
+
 .panel {
   padding: 16px;
   border-radius: var(--app-radius-lg);
@@ -696,7 +702,8 @@ onMounted(loadAll);
 
 .row-title {
   color: var(--app-text-title);
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 400;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

@@ -1,48 +1,35 @@
 <template>
   <div class="p-2 page-shell boxhilltravel_manager-contact_us-page">
-    <div class="search-wrap">
-      <el-card shadow="hover" class="search-panel" :class="{ 'is-collapsed': !showSearch }">
-        <template #header>
-          <div class="panel-heading search-panel-toggle" @click.stop="showSearch = !showSearch">
-            <div><h3>{{ bt('contactUsFilters') }}</h3></div>
-          </div>
-        </template>
-        <el-form ref="queryFormRef" :model="queryParams" :inline="true" class="query-form">
-          <el-form-item :label="bt('fullName')" prop="fullName">
-            <el-input v-model="queryParams.fullName" :placeholder="bt('fullName')" clearable @keyup.enter="handleQuery" />
-          </el-form-item>
-          <el-form-item :label="bt('emailAddress')" prop="emailAddress">
-            <el-input v-model="queryParams.emailAddress" :placeholder="bt('emailAddress')" clearable @keyup.enter="handleQuery" />
-          </el-form-item>
-          <el-form-item :label="bt('phoneNumber')" prop="phoneNumber">
-            <el-input v-model="queryParams.phoneNumber" :placeholder="bt('phoneNumber')" clearable @keyup.enter="handleQuery" />
-          </el-form-item>
-          <el-form-item :label="bt('enquiryType')" prop="enquiryType">
-            <el-input v-model="queryParams.enquiryType" :placeholder="bt('enquiryType')" clearable @keyup.enter="handleQuery" />
-          </el-form-item>
-          <el-form-item :label="bt('readStatus')" prop="readStatus">
-            <el-select v-model="queryParams.readStatus" :placeholder="bt('selectReadStatus')" clearable>
-              <el-option v-for="item in readStatusOptions" :key="item.value" :label="item.label" :value="item.value" />
-            </el-select>
-          </el-form-item>
-          <el-form-item :label="bt('createdAt')">
-            <el-date-picker
-              v-model="dateRange"
-              value-format="YYYY-MM-DD HH:mm:ss"
-              type="daterange"
-              range-separator="-"
-              :start-placeholder="bt('start')"
-              :end-placeholder="bt('end')"
-              :default-time="[new Date(2000, 1, 1, 0, 0, 0), new Date(2000, 1, 1, 23, 59, 59)]"
-            />
-          </el-form-item>
-          <el-form-item>
-            <el-button type="primary" icon="Search" @click="handleQuery">{{ bt('search') }}</el-button>
-            <el-button icon="Refresh" @click="resetQuery">{{ bt('reset') }}</el-button>
-          </el-form-item>
-        </el-form>
-      </el-card>
-    </div>
+    <bht-filter-panel ref="queryFormRef" v-model:show="showSearch" :model="queryParams" @search="handleQuery" @reset="resetQuery">
+      <el-form-item :label="bt('fullName')" prop="fullName">
+        <el-input v-model="queryParams.fullName" :placeholder="bt('fullName')" clearable @keyup.enter="handleQuery" />
+      </el-form-item>
+      <el-form-item :label="bt('emailAddress')" prop="emailAddress">
+        <el-input v-model="queryParams.emailAddress" :placeholder="bt('emailAddress')" clearable @keyup.enter="handleQuery" />
+      </el-form-item>
+      <el-form-item :label="bt('phoneNumber')" prop="phoneNumber">
+        <el-input v-model="queryParams.phoneNumber" :placeholder="bt('phoneNumber')" clearable @keyup.enter="handleQuery" />
+      </el-form-item>
+      <el-form-item :label="bt('enquiryType')" prop="enquiryType">
+        <el-input v-model="queryParams.enquiryType" :placeholder="bt('enquiryType')" clearable @keyup.enter="handleQuery" />
+      </el-form-item>
+      <el-form-item :label="bt('readStatus')" prop="readStatus">
+        <el-select v-model="queryParams.readStatus" :placeholder="bt('anyStatus')" clearable>
+          <el-option v-for="item in readStatusOptions" :key="item.value" :label="item.label" :value="item.value" />
+        </el-select>
+      </el-form-item>
+      <el-form-item class="bht-filter-span-2" :label="bt('createdAt')">
+        <el-date-picker
+          v-model="dateRange"
+          value-format="YYYY-MM-DD HH:mm:ss"
+          type="daterange"
+          range-separator="-"
+          :start-placeholder="bt('start')"
+          :end-placeholder="bt('end')"
+          :default-time="[new Date(2000, 1, 1, 0, 0, 0), new Date(2000, 1, 1, 23, 59, 59)]"
+        />
+      </el-form-item>
+    </bht-filter-panel>
 
     <el-card shadow="hover" class="table-panel">
       <template #header>
@@ -52,28 +39,28 @@
             <p>{{ bt('totalPrefix') }}{{ total }} {{ bt('contactUsSummarySuffix') }}</p>
           </div>
           <div class="toolbar-actions">
-            <el-button v-hasPermi="['boxhilltravel_manager:contact_us:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()">
-              {{ bt('delete') }}
-            </el-button>
+            <el-button v-if="!multiple" v-hasPermi="['boxhilltravel_manager:contact_us:remove']" type="danger" plain icon="Delete" @click="handleDelete()">{{ bt('delete') }} ({{ ids.length }})</el-button>
             <right-toolbar v-model:show-search="showSearch" :search="false" @query-table="getList" />
           </div>
         </div>
       </template>
 
       <el-table v-loading="loading" border class="data-table" :data="contactUsList" @selection-change="handleSelectionChange">
-        <el-table-column type="selection" width="55" align="center" />
-        <el-table-column :label="bt('id')" align="center" prop="id" width="100" />
-        <el-table-column :label="bt('fullName')" align="center" prop="fullName" min-width="160" show-overflow-tooltip>
+        <el-table-column type="selection" width="44" align="center" />
+        <el-table-column :label="bt('id')" align="center" prop="id" width="80" />
+        <el-table-column :label="bt('fullName')" prop="fullName" min-width="220" show-overflow-tooltip>
           <template #default="scope">
-            <el-link type="primary" underline="never" @click="handleView(scope.row)">{{ scope.row.fullName }}</el-link>
+            <div class="bht-cell-stack">
+              <a class="bht-cell-main" @click.prevent="handleView(scope.row)">{{ scope.row.fullName || '-' }}</a>
+              <span v-if="scope.row.emailAddress" class="bht-cell-sub">{{ scope.row.emailAddress }}</span>
+            </div>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('emailAddress')" align="center" prop="emailAddress" min-width="200" show-overflow-tooltip />
-        <el-table-column :label="bt('phoneNumber')" align="center" prop="phoneNumber" min-width="150" show-overflow-tooltip />
-        <el-table-column :label="bt('enquiryType')" align="center" prop="enquiryType" min-width="150" show-overflow-tooltip>
+        <el-table-column :label="bt('phoneNumber')" prop="phoneNumber" min-width="150" show-overflow-tooltip />
+        <el-table-column :label="bt('enquiryType')" prop="enquiryType" min-width="150" show-overflow-tooltip>
           <template #default="scope">{{ enquiryTypeLabel(scope.row.enquiryType) }}</template>
         </el-table-column>
-        <el-table-column :label="bt('yourMessage')" align="center" prop="message" min-width="280" show-overflow-tooltip>
+        <el-table-column :label="bt('yourMessage')" prop="message" min-width="280" show-overflow-tooltip>
           <template #default="scope">
             <span>{{ scope.row.message }}</span>
           </template>
@@ -101,12 +88,10 @@
         </el-table-column>
         <el-table-column :label="bt('actions')" align="center" width="120" fixed="right">
           <template #default="scope">
-            <el-tooltip :content="bt('view')" placement="top">
-              <el-button v-hasPermi="['boxhilltravel_manager:contact_us:query']" link type="primary" icon="View" @click="handleView(scope.row)" />
-            </el-tooltip>
-            <el-tooltip :content="bt('delete')" placement="top">
-              <el-button v-hasPermi="['boxhilltravel_manager:contact_us:remove']" link type="primary" icon="Delete" @click="handleDelete(scope.row)" />
-            </el-tooltip>
+            <div class="bht-row-actions">
+              <el-button v-hasPermi="['boxhilltravel_manager:contact_us:query']" link type="primary" @click="handleView(scope.row)">{{ bt('view') }}</el-button>
+              <el-button v-hasPermi="['boxhilltravel_manager:contact_us:remove']" link type="danger" @click="handleDelete(scope.row)">{{ bt('delete') }}</el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>

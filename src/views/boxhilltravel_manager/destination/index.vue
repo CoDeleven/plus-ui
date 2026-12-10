@@ -1,37 +1,42 @@
 <template>
   <div class="p-2 page-shell boxhilltravel_manager-destination-page">
-    <div v-show="view === 'tree'" class="search-wrap">
-      <el-card shadow="hover" class="search-panel" :class="{ 'is-collapsed': !showSearch }">
-        <template #header>
-          <div class="panel-heading search-panel-toggle" @click.stop="showSearch = !showSearch">
-            <div><h3>{{ bt('filters') }}</h3></div>
-          </div>
-        </template>
-        <el-form ref="queryFormRef" :model="queryParams" :inline="true" class="query-form">
-          <el-form-item label="" prop="nameEn">
-            <search-select-input
-              v-model="queryParams.nameEn"
-              v-model:select-value="queryParams.level"
-              :options="destinationLevelOptions"
-              :input-placeholder="bt('enterDestinationEnglishName')"
-              :select-placeholder="bt('scope')"
-              select-width="120px"
-              @enter="handleQuery"
-            />
-          </el-form-item>
-          <el-form-item :label="bt('status')" prop="status">
-            <el-select v-model="queryParams.status" :placeholder="bt('selectStatus')" clearable>
-              <el-option :label="bt('enabledStatus')" :value="1" />
-              <el-option :label="bt('disabledStatus')" :value="0" />
-            </el-select>
-          </el-form-item>
-          <el-form-item>
-            <el-button type="primary" icon="Search" @click="handleQuery">{{ bt('search') }}</el-button>
-            <el-button icon="Refresh" @click="resetQuery">{{ bt('reset') }}</el-button>
-          </el-form-item>
-        </el-form>
-      </el-card>
-    </div>
+    <bht-filter-panel v-show="view === 'countries'" v-model:show="showSearch" :model="countryFilterModel" @search="countryPage = 1" @reset="resetCountryFilters">
+      <el-form-item :label="bt('country')">
+        <el-input v-model="countrySearch" :placeholder="bt('deSearchCountry')" clearable />
+      </el-form-item>
+      <el-form-item :label="bt('deOnWebsite')">
+        <el-select v-model="statusFilter" :placeholder="bt('anyStatus')" clearable>
+          <el-option :label="bt('deShownOnWebsite')" :value="1" />
+          <el-option :label="bt('deHiddenOnWebsite')" :value="0" />
+        </el-select>
+      </el-form-item>
+      <el-form-item :label="bt('dePageContent')">
+        <el-select v-model="pageContentFilter" :placeholder="bt('anyStatus')" clearable>
+          <el-option :label="bt('dePageContentPublished')" value="published" />
+          <el-option :label="bt('dePageContentDraft')" value="draft" />
+          <el-option :label="bt('deNoPageContent')" value="none" />
+        </el-select>
+      </el-form-item>
+    </bht-filter-panel>
+    <bht-filter-panel ref="queryFormRef" v-show="view === 'tree'" v-model:show="showSearch" :model="queryParams" @search="handleQuery" @reset="resetQuery">
+      <el-form-item :label="bt('englishName')" prop="nameEn">
+        <search-select-input
+          v-model="queryParams.nameEn"
+          v-model:select-value="queryParams.level"
+          :options="destinationLevelOptions"
+          :input-placeholder="bt('enterDestinationEnglishName')"
+          :select-placeholder="bt('scope')"
+          select-width="120px"
+          @enter="handleQuery"
+        />
+      </el-form-item>
+      <el-form-item :label="bt('status')" prop="status">
+        <el-select v-model="queryParams.status" :placeholder="bt('anyStatus')" clearable>
+          <el-option :label="bt('enabledStatus')" :value="1" />
+          <el-option :label="bt('disabledStatus')" :value="0" />
+        </el-select>
+      </el-form-item>
+    </bht-filter-panel>
 
     <el-card shadow="hover" class="table-panel">
       <template #header>
@@ -44,14 +49,7 @@
               <el-radio-button value="countries">{{ bt('deViewCountries') }}</el-radio-button>
               <el-radio-button value="tree">{{ bt('deViewTree') }}</el-radio-button>
             </el-radio-group>
-            <el-button
-              v-hasPermi="['boxhilltravel_manager:destination:add']"
-              type="primary"
-              plain
-              icon="Plus"
-              @click="handleAdd()"
-            >
-              {{ bt('add') }}</el-button>
+            <el-button v-hasPermi="['boxhilltravel_manager:destination:add']" type="primary" plain icon="Plus" @click="handleAdd()">{{ bt('add') }}</el-button>
             <right-toolbar v-model:show-search="showSearch" :search="false" @query-table="refreshCurrentView"></right-toolbar>
           </div>
         </div>
@@ -73,19 +71,7 @@
           >
             {{ c.label }} <span class="de-chip-count">{{ c.count }}</span>
           </button>
-        </div>
-        <div class="de-filters">
-          <el-input v-model="countrySearch" :placeholder="bt('deSearchCountry')" clearable prefix-icon="Search" style="width: 240px" />
-          <el-select v-model="statusFilter" :placeholder="bt('deWebsiteFilter')" clearable style="width: 170px">
-            <el-option :label="bt('deShownOnWebsite')" :value="1" />
-            <el-option :label="bt('deHiddenOnWebsite')" :value="0" />
-          </el-select>
-          <el-select v-model="pageContentFilter" :placeholder="bt('dePageContent')" clearable style="width: 210px">
-            <el-option :label="bt('dePageContentPublished')" value="published" />
-            <el-option :label="bt('dePageContentDraft')" value="draft" />
-            <el-option :label="bt('deNoPageContent')" value="none" />
-          </el-select>
-          <span class="te-muted te-small">{{ bt('deShowingN', { n: filteredCountries.length }) }}</span>
+          <span class="bht-cell-sub de-showing">{{ bt('deShowingN', { n: filteredCountries.length }) }}</span>
         </div>
 
         <el-table v-loading="countriesLoading" border class="data-table" :data="pagedCountries" row-key="id">
@@ -96,8 +82,8 @@
                 <span v-else-if="flagOf(row)?.code" class="de-flag de-flag--code">{{ flagOf(row)!.code }}</span>
                 <span v-else class="de-flag de-flag--code">?</span>
                 <div class="de-country-text">
-                  <a class="de-link" @click.prevent="openEditor(row)">{{ row.nameEn || row.name }}</a>
-                  <span v-if="row.name && row.name !== row.nameEn" class="te-muted te-small">{{ row.name }}</span>
+                  <a class="bht-cell-main" @click.prevent="openEditor(row)">{{ row.nameEn || row.name }}</a>
+                  <span v-if="row.name && row.name !== row.nameEn" class="bht-cell-sub">{{ row.name }}</span>
                 </div>
               </div>
             </template>
@@ -107,7 +93,7 @@
           </el-table-column>
           <el-table-column :label="bt('coverImage')" width="76" align="center">
             <template #default="{ row }">
-              <image-preview v-if="row.imageUrl" :src="row.imageUrl" :width="56" :height="38" />
+              <image-preview v-if="row.imageUrl" :src="row.imageUrl" :width="48" :height="36" />
               <div v-else class="de-thumb de-thumb--empty"><el-icon><PictureFilled /></el-icon></div>
             </template>
           </el-table-column>
@@ -131,7 +117,7 @@
           <el-table-column :label="bt('deTours')" width="80" align="center">
             <template #default="{ row }">
               <a v-if="tourCountOf(row)" class="de-link" @click.prevent="openEditor(row, 'tours')">{{ tourCountOf(row) }}</a>
-              <span v-else class="te-muted">{{ tourCounts ? 0 : '-' }}</span>
+              <span v-else>{{ tourCounts ? 0 : '-' }}</span>
             </template>
           </el-table-column>
           <el-table-column :label="bt('deOnWebsite')" width="100" align="center">
@@ -143,10 +129,10 @@
           </el-table-column>
           <el-table-column :label="bt('actions')" width="150" align="center" fixed="right">
             <template #default="{ row }">
-              <div class="de-row-actions">
+              <div class="bht-row-actions">
                 <el-button v-hasPermi="['boxhilltravel_manager:destination:edit']" link type="primary" @click="openEditor(row)">{{ bt('edit') }}</el-button>
                 <el-dropdown trigger="click" @command="(cmd: string) => handleCountryMore(cmd, row)">
-                  <el-button link type="primary">{{ bt('more') }}<el-icon class="el-icon--right"><ArrowDown /></el-icon></el-button>
+                  <el-button link type="primary">{{ bt('more') }}<el-icon class="bht-more-caret"><ArrowDown /></el-icon></el-button>
                   <template #dropdown>
                     <el-dropdown-menu>
                       <el-dropdown-item v-if="canEdit" command="quickEdit" icon="EditPen">{{ bt('teQuickEdit') }}</el-dropdown-item>
@@ -179,59 +165,35 @@
         :load="loadDestinationChildren"
         :tree-props="{ children: 'children', hasChildren: 'hasChildren' }"
       >
-        <el-table-column :label="bt('destinationName')" prop="name" min-width="100" show-overflow-tooltip />
+        <el-table-column :label="bt('destinationName')" prop="name" min-width="160" show-overflow-tooltip />
         <el-table-column :label="bt('level')" align="center" prop="level" width="120" >
            <template #default="scope">
             <span>{{ scope.row.level === 1 ? 'Continent' : scope.row.level === 2 ? 'Country' : scope.row.level === 3 ? 'City' : scope.row.parentId }}</span>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('coverImage')" align="center" prop="imageUrl" width="100">
+        <el-table-column :label="bt('coverImage')" align="center" prop="imageUrl" width="76">
           <template #default="scope">
-            <image-preview v-if="scope.row.imageUrl" :src="scope.row.imageUrl" :width="50" :height="50" />
+            <image-preview v-if="scope.row.imageUrl" :src="scope.row.imageUrl" :width="48" :height="36" />
             <span v-else>-</span>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('description')" align="center" prop="description" min-width="180" show-overflow-tooltip />
+        <el-table-column :label="bt('description')" prop="description" min-width="180" show-overflow-tooltip />
         <el-table-column :label="bt('sortOrder')" align="center" prop="sort" width="90" />
         <el-table-column :label="bt('status')" align="center" prop="status" width="100">
           <template #default="scope">
-            <el-tag v-if="Number(scope.row.status) === 1" type="success">{{ bt('enabledStatus') }}</el-tag>
-            <el-tag v-else-if="Number(scope.row.status) === 0" type="danger">{{ bt('disabledStatus') }}</el-tag>
+            <el-tag v-if="Number(scope.row.status) === 1" size="small" type="success">{{ bt('enabledStatus') }}</el-tag>
+            <el-tag v-else-if="Number(scope.row.status) === 0" size="small" type="danger">{{ bt('disabledStatus') }}</el-tag>
             <span v-else>-</span>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('actions')" align="center" class-name="small-padding fixed-width" width="150">
+        <el-table-column fixed="right" :label="bt('actions')" align="center" width="300">
           <template #default="scope">
-            <el-tooltip v-if="Number(scope.row.level) === 2" :content="bt('deOpenEditor')" placement="top">
-              <el-button v-hasPermi="['boxhilltravel_manager:destination:edit']" link type="primary" icon="Notebook" @click="openEditor(scope.row)" />
-            </el-tooltip>
-            <el-tooltip :content="bt('edit')" placement="top">
-              <el-button
-                v-hasPermi="['boxhilltravel_manager:destination:edit']"
-                link
-                type="primary"
-                icon="Edit"
-                @click="handleUpdate(scope.row)"
-              />
-            </el-tooltip>
-            <el-tooltip :content="bt('addChild')" placement="top">
-              <el-button
-                v-hasPermi="['boxhilltravel_manager:destination:add']"
-                link
-                type="primary"
-                icon="Plus"
-                @click="handleAdd(scope.row)"
-              />
-            </el-tooltip>
-            <el-tooltip :content="bt('delete')" placement="top">
-              <el-button
-                v-hasPermi="['boxhilltravel_manager:destination:remove']"
-                link
-                type="primary"
-                icon="Delete"
-                @click="handleDelete(scope.row)"
-              />
-            </el-tooltip>
+            <div class="bht-row-actions">
+              <el-button v-if="Number(scope.row.level) === 2" v-hasPermi="['boxhilltravel_manager:destination:edit']" link type="primary" @click="openEditor(scope.row)">{{ bt('deOpenEditor') }}</el-button>
+              <el-button v-hasPermi="['boxhilltravel_manager:destination:edit']" link type="primary" @click="handleUpdate(scope.row)">{{ bt('edit') }}</el-button>
+              <el-button v-hasPermi="['boxhilltravel_manager:destination:add']" link type="primary" @click="handleAdd(scope.row)">{{ bt('addChild') }}</el-button>
+              <el-button v-hasPermi="['boxhilltravel_manager:destination:remove']" link type="danger" @click="handleDelete(scope.row)">{{ bt('delete') }}</el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -628,6 +590,14 @@ const countrySearch = ref('');
 const statusFilter = ref<number>();
 const pageContentFilter = ref<'published' | 'draft' | 'none'>();
 const countryPage = ref(1);
+/** Countries view filters are applied as you type; the filter card only needs a model for its form */
+const countryFilterModel = computed(() => ({ countrySearch: countrySearch.value, statusFilter: statusFilter.value, pageContentFilter: pageContentFilter.value }));
+const resetCountryFilters = () => {
+  countrySearch.value = '';
+  statusFilter.value = undefined;
+  pageContentFilter.value = undefined;
+  continentFilter.value = undefined;
+};
 const countryPageSize = ref(50);
 const canAdd = checkPermi(['boxhilltravel_manager:destination:add']);
 const canEdit = checkPermi(['boxhilltravel_manager:destination:edit']);
@@ -742,6 +712,17 @@ onMounted(() => {
 <style lang="scss" src="../tour_editor/tourEditor.scss"></style>
 <style lang="scss" src="../destination_editor/destinationEditor.scss"></style>
 <style scoped>
+/* Same text size as every other table cell */
+.de-tagline {
+  font-size: 14px;
+}
+
+.de-showing {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 4px;
+}
+
 .level-segmented {
   display: inline-flex;
   overflow: hidden;

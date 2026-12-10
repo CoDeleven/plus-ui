@@ -1,23 +1,10 @@
 <template>
   <div class="p-2 page-shell boxhilltravel-manager-hot_deal_tour-page">
-    <div class="search-wrap">
-      <el-card shadow="hover" class="search-panel" :class="{ 'is-collapsed': !showSearch }">
-        <template #header>
-          <div class="panel-heading search-panel-toggle" @click.stop="showSearch = !showSearch">
-            <div><h3>{{ bt('filters') }}</h3></div>
-          </div>
-        </template>
-        <el-form ref="queryFormRef" :model="queryParams" :inline="true" class="query-form">
-          <el-form-item :label="bt('tourId')" prop="tourId">
-            <el-input v-model="queryParams.tourId" :placeholder="bt('enterTourId')" clearable @keyup.enter="handleQuery" />
-          </el-form-item>
-          <el-form-item>
-            <el-button type="primary" icon="Search" @click="handleQuery">{{ bt('search') }}</el-button>
-            <el-button icon="Refresh" @click="resetQuery">{{ bt('reset') }}</el-button>
-          </el-form-item>
-        </el-form>
-      </el-card>
-    </div>
+    <bht-filter-panel ref="queryFormRef" v-model:show="showSearch" :model="queryParams" @search="handleQuery" @reset="resetQuery">
+      <el-form-item :label="bt('tourId')" prop="tourId">
+        <el-input v-model="queryParams.tourId" :placeholder="bt('enterTourId')" clearable @keyup.enter="handleQuery" />
+      </el-form-item>
+    </bht-filter-panel>
 
     <el-card shadow="hover" class="table-panel">
       <template #header>
@@ -27,43 +14,41 @@
           </div>
           <div class="toolbar-actions">
             <el-button type="primary" plain icon="Plus" @click="handleAdd" v-hasPermi="['boxhilltravel-manager:hot_deal_tour:add']">{{ bt('addTours') }}</el-button>
-            <el-button type="success" plain icon="Edit" :disabled="single" @click="handleUpdate()" v-hasPermi="['boxhilltravel-manager:hot_deal_tour:edit']">{{ bt('editSort') }}</el-button>
-            <el-button type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()" v-hasPermi="['boxhilltravel-manager:hot_deal_tour:remove']">{{ bt('delete') }}</el-button>
+            <el-button v-if="!single" type="success" plain icon="Edit" @click="handleUpdate()" v-hasPermi="['boxhilltravel-manager:hot_deal_tour:edit']">{{ bt('editSort') }}</el-button>
+            <el-button v-if="!multiple" type="danger" plain icon="Delete" @click="handleDelete()" v-hasPermi="['boxhilltravel-manager:hot_deal_tour:remove']">{{ bt('delete') }} ({{ ids.length }})</el-button>
             <right-toolbar v-model:show-search="showSearch" :search="false" @query-table="getList"></right-toolbar>
           </div>
         </div>
       </template>
 
       <el-table v-loading="loading" border class="data-table" :data="hot_deal_tourList" @selection-change="handleSelectionChange">
-        <el-table-column type="selection" width="55" align="center" />
-        <el-table-column :label="bt('sortOrder')" align="center" prop="sortOrder" width="110" />
-        <el-table-column :label="bt('tourCode')" align="center" min-width="140">
+        <el-table-column type="selection" width="44" align="center" />
+        <el-table-column :label="bt('sortOrder')" align="center" prop="sortOrder" width="80" />
+        <el-table-column :label="bt('cover')" align="center" width="72">
           <template #default="scope">
-            {{ scope.row.tour?.code || '-' }}
-          </template>
-        </el-table-column>
-        <el-table-column :label="bt('tourName')" align="center" min-width="220" show-overflow-tooltip>
-          <template #default="scope">
-            {{ scope.row.tour?.name || '-' }}
-          </template>
-        </el-table-column>
-        <el-table-column :label="bt('cover')" align="center" width="100">
-          <template #default="scope">
-            <image-preview v-if="scope.row.tour?.coverImageUrl" :src="scope.row.tour.coverImageUrl" :width="50" :height="50" />
+            <image-preview v-if="scope.row.tour?.coverImageUrl" :src="scope.row.tour.coverImageUrl" :width="48" :height="36" />
             <span v-else>-</span>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('days')" align="center" width="90">
+        <el-table-column :label="bt('tour')" min-width="260" show-overflow-tooltip>
+          <template #default="scope">
+            <div class="bht-cell-stack">
+              <span class="bht-cell-main">{{ scope.row.tour?.name || '-' }}</span>
+              <span v-if="scope.row.tour?.code" class="bht-cell-sub">{{ scope.row.tour.code }}</span>
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column :label="bt('days')" align="center" width="64">
           <template #default="scope">
             {{ scope.row.tour?.durationDays ?? '-' }}
           </template>
         </el-table-column>
-        <el-table-column :label="bt('basePrice')" align="center" width="120">
+        <el-table-column :label="bt('basePrice')" align="right" width="120">
           <template #default="scope">
             {{ scope.row.tour?.basePrice ?? '-' }}
           </template>
         </el-table-column>
-        <el-table-column :label="bt('salePrice')" align="center" width="120">
+        <el-table-column :label="bt('salePrice')" align="right" width="120">
           <template #default="scope">
             {{ scope.row.tour?.salePrice ?? '-' }}
           </template>
@@ -84,14 +69,12 @@
             <span v-else>-</span>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('actions')" align="center" class-name="small-padding fixed-width" width="120">
+        <el-table-column fixed="right" :label="bt('actions')" align="center" width="120">
           <template #default="scope">
-            <el-tooltip :content="bt('editSort')" placement="top">
-              <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['boxhilltravel-manager:hot_deal_tour:edit']"></el-button>
-            </el-tooltip>
-            <el-tooltip :content="bt('delete')" placement="top">
-              <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['boxhilltravel-manager:hot_deal_tour:remove']"></el-button>
-            </el-tooltip>
+            <div class="bht-row-actions">
+              <el-button link type="primary" @click="handleUpdate(scope.row)" v-hasPermi="['boxhilltravel-manager:hot_deal_tour:edit']">{{ bt('editSort') }}</el-button>
+              <el-button link type="danger" @click="handleDelete(scope.row)" v-hasPermi="['boxhilltravel-manager:hot_deal_tour:remove']">{{ bt('delete') }}</el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -121,7 +104,7 @@
         row-key="id"
         @selection-change="handleTourSelectChange"
       >
-        <el-table-column type="selection" width="55" align="center" :selectable="isTourSelectable" />
+        <el-table-column type="selection" width="44" align="center" :selectable="isTourSelectable" />
         <el-table-column :label="bt('tourCode')" align="center" prop="code" min-width="140" />
         <el-table-column :label="bt('tourName')" align="center" prop="name" min-width="220" show-overflow-tooltip />
         <el-table-column :label="bt('cover')" align="center" width="100">

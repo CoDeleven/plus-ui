@@ -1,50 +1,46 @@
 <template>
-  <div class="p-2 boxhilltravel_manager-featured_destination-page">
-    <el-card v-show="showSearch" shadow="hover" class="mb-3">
-      <el-form ref="queryFormRef" :model="queryParams" :inline="true">
-        <el-form-item :label="bt('destination')" prop="destinationName">
-          <el-input v-model="queryParams.destinationName" :placeholder="bt('enterDestinationName')" clearable @keyup.enter="handleQuery" />
-        </el-form-item>
-        <el-form-item :label="bt('tag')" prop="label">
-          <el-input v-model="queryParams.label" :placeholder="bt('enterTag')" clearable @keyup.enter="handleQuery" />
-        </el-form-item>
-        <el-form-item :label="bt('status')" prop="status">
-          <el-select v-model="queryParams.status" :placeholder="bt('selectStatus')" clearable>
-            <el-option :label="bt('enabledStatus')" :value="1" />
-            <el-option :label="bt('disabledStatus')" :value="0" />
-          </el-select>
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" icon="Search" @click="handleQuery">{{ bt('search') }}</el-button>
-          <el-button icon="Refresh" @click="resetQuery">{{ bt('reset') }}</el-button>
-        </el-form-item>
-      </el-form>
-    </el-card>
+  <div class="p-2 page-shell boxhilltravel_manager-featured_destination-page">
+    <bht-filter-panel ref="queryFormRef" v-model:show="showSearch" :model="queryParams" @search="handleQuery" @reset="resetQuery">
+      <el-form-item :label="bt('destination')" prop="destinationName">
+        <el-input v-model="queryParams.destinationName" :placeholder="bt('enterDestinationName')" clearable @keyup.enter="handleQuery" />
+      </el-form-item>
+      <el-form-item :label="bt('tag')" prop="label">
+        <el-input v-model="queryParams.label" :placeholder="bt('enterTag')" clearable @keyup.enter="handleQuery" />
+      </el-form-item>
+      <el-form-item :label="bt('status')" prop="status">
+        <el-select v-model="queryParams.status" :placeholder="bt('anyStatus')" clearable>
+          <el-option :label="bt('enabledStatus')" :value="1" />
+          <el-option :label="bt('disabledStatus')" :value="0" />
+        </el-select>
+      </el-form-item>
+    </bht-filter-panel>
 
-    <el-card shadow="hover">
+    <el-card shadow="hover" class="table-panel">
       <template #header>
-        <div class="flex items-center justify-between">
-          <span class="text-base font-semibold">{{ bt('featuredDestinations') }}</span>
-          <div class="flex items-center gap-2">
+        <div class="toolbar-shell">
+          <div class="table-heading">
+            <h3>{{ bt('featuredDestinations') }}</h3>
+          </div>
+          <div class="toolbar-actions">
             <el-button v-hasPermi="['boxhilltravel_manager:featured_destination:add']" type="primary" plain icon="Plus" @click="handleAdd">{{ bt('add') }}</el-button>
-            <el-button v-hasPermi="['boxhilltravel_manager:featured_destination:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()">{{ bt('delete') }}</el-button>
-            <right-toolbar v-model:show-search="showSearch" @query-table="getList"></right-toolbar>
+            <el-button v-if="!multiple" v-hasPermi="['boxhilltravel_manager:featured_destination:remove']" type="danger" plain icon="Delete" @click="handleDelete()">{{ bt('delete') }} ({{ ids.length }})</el-button>
+            <right-toolbar v-model:show-search="showSearch" :search="false" @query-table="getList"></right-toolbar>
           </div>
         </div>
       </template>
 
-      <el-table v-loading="loading" :data="featuredDestinationList" border @selection-change="handleSelectionChange">
-        <el-table-column type="selection" width="55" align="center" />
-        <el-table-column :label="bt('cover')" align="center" width="90">
+      <el-table v-loading="loading" class="data-table" :data="featuredDestinationList" border @selection-change="handleSelectionChange">
+        <el-table-column type="selection" width="44" align="center" />
+        <el-table-column :label="bt('cover')" align="center" width="72">
           <template #default="scope">
-            <image-preview v-if="scope.row.destinationImageUrl" :src="scope.row.destinationImageUrl" :width="52" :height="52" />
+            <image-preview v-if="scope.row.destinationImageUrl" :src="scope.row.destinationImageUrl" :width="48" :height="36" />
             <span v-else>-</span>
           </template>
         </el-table-column>
         <el-table-column :label="bt('destination')" min-width="180" show-overflow-tooltip>
           <template #default="scope">
-            <div class="font-medium text-[var(--el-text-color-primary)]">{{ scope.row.destinationNameEn || scope.row.destinationName || '-' }}</div>
-            <div class="text-xs text-[var(--el-text-color-secondary)]">{{ scope.row.regionNameEn || scope.row.regionName || '-' }}</div>
+            <span class="bht-cell-main">{{ scope.row.destinationNameEn || scope.row.destinationName || '-' }}</span>
+            <span class="bht-cell-sub">{{ scope.row.regionNameEn || scope.row.regionName || '-' }}</span>
           </template>
         </el-table-column>
         <el-table-column :label="bt('tag')" prop="label" min-width="120" show-overflow-tooltip />
@@ -63,12 +59,10 @@
         </el-table-column>
         <el-table-column :label="bt('actions')" align="center" width="130" fixed="right">
           <template #default="scope">
-            <el-tooltip :content="bt('edit')" placement="top">
-              <el-button v-hasPermi="['boxhilltravel_manager:featured_destination:edit']" link type="primary" icon="Edit" @click="handleUpdate(scope.row)" />
-            </el-tooltip>
-            <el-tooltip :content="bt('delete')" placement="top">
-              <el-button v-hasPermi="['boxhilltravel_manager:featured_destination:remove']" link type="primary" icon="Delete" @click="handleDelete(scope.row)" />
-            </el-tooltip>
+            <div class="bht-row-actions">
+              <el-button v-hasPermi="['boxhilltravel_manager:featured_destination:edit']" link type="primary" @click="handleUpdate(scope.row)">{{ bt('edit') }}</el-button>
+              <el-button v-hasPermi="['boxhilltravel_manager:featured_destination:remove']" link type="danger" @click="handleDelete(scope.row)">{{ bt('delete') }}</el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -113,8 +107,8 @@
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button :loading="buttonLoading" type="primary" @click="submitForm">{{ bt('confirm') }}</el-button>
-          <el-button @click="cancel">{{ bt('cancel') }}</el-button>
+            <el-button :loading="buttonLoading" type="primary" @click="submitForm">{{ bt('confirm') }}</el-button>
+            <el-button @click="cancel">{{ bt('cancel') }}</el-button>
         </div>
       </template>
     </el-dialog>
@@ -124,7 +118,8 @@
 <script setup name="FeaturedDestination" lang="ts">
 
 import { useBoxhillI18n } from '../useBoxhillI18n';
-import {  addFeaturedDestination,
+import {
+  addFeaturedDestination,
   changeFeaturedDestinationStatus,
   delFeaturedDestination,
   getFeaturedDestination,

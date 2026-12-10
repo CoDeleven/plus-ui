@@ -1,48 +1,35 @@
 <template>
   <div class="p-2 page-shell boxhilltravel_manager-customer_user-page">
-    <div class="search-wrap">
-      <el-card shadow="hover" class="search-panel" :class="{ 'is-collapsed': !showSearch }">
-        <template #header>
-          <div class="panel-heading search-panel-toggle" @click.stop="showSearch = !showSearch">
-            <div><h3>{{ bt('customerUserFilters') }}</h3></div>
-          </div>
-        </template>
-        <el-form ref="queryFormRef" :model="queryParams" :inline="true" class="query-form">
-          <el-form-item :label="bt('username')" prop="userName">
-            <el-input v-model="queryParams.userName" :placeholder="bt('enterUsername')" clearable @keyup.enter="handleQuery" />
-          </el-form-item>
-          <el-form-item :label="bt('nickname')" prop="nickName">
-            <el-input v-model="queryParams.nickName" :placeholder="bt('enterNickname')" clearable @keyup.enter="handleQuery" />
-          </el-form-item>
-          <el-form-item :label="bt('email')" prop="email">
-            <el-input v-model="queryParams.email" :placeholder="bt('enterEmail')" clearable @keyup.enter="handleQuery" />
-          </el-form-item>
-          <el-form-item :label="bt('phoneNumber')" prop="phoneNumber">
-            <el-input v-model="queryParams.phoneNumber" :placeholder="bt('enterPhoneNumber')" clearable @keyup.enter="handleQuery" />
-          </el-form-item>
-          <el-form-item :label="bt('status')" prop="status">
-            <el-select v-model="queryParams.status" :placeholder="bt('selectStatus')" clearable>
-              <el-option v-for="item in statusOptions" :key="item.value" :label="item.label" :value="item.value" />
-            </el-select>
-          </el-form-item>
-          <el-form-item :label="bt('registeredAt')">
-            <el-date-picker
-              v-model="dateRange"
-              value-format="YYYY-MM-DD HH:mm:ss"
-              type="daterange"
-              range-separator="-"
-              :start-placeholder="bt('startDate')"
-              :end-placeholder="bt('endDate')"
-              :default-time="[new Date(2000, 1, 1, 0, 0, 0), new Date(2000, 1, 1, 23, 59, 59)]"
-            />
-          </el-form-item>
-          <el-form-item>
-            <el-button type="primary" icon="Search" @click="handleQuery">{{ bt('search') }}</el-button>
-            <el-button icon="Refresh" @click="resetQuery">{{ bt('reset') }}</el-button>
-          </el-form-item>
-        </el-form>
-      </el-card>
-    </div>
+    <bht-filter-panel ref="queryFormRef" v-model:show="showSearch" :model="queryParams" @search="handleQuery" @reset="resetQuery">
+      <el-form-item :label="bt('username')" prop="userName">
+        <el-input v-model="queryParams.userName" :placeholder="bt('enterUsername')" clearable @keyup.enter="handleQuery" />
+      </el-form-item>
+      <el-form-item :label="bt('nickname')" prop="nickName">
+        <el-input v-model="queryParams.nickName" :placeholder="bt('enterNickname')" clearable @keyup.enter="handleQuery" />
+      </el-form-item>
+      <el-form-item :label="bt('email')" prop="email">
+        <el-input v-model="queryParams.email" :placeholder="bt('enterEmail')" clearable @keyup.enter="handleQuery" />
+      </el-form-item>
+      <el-form-item :label="bt('phoneNumber')" prop="phoneNumber">
+        <el-input v-model="queryParams.phoneNumber" :placeholder="bt('enterPhoneNumber')" clearable @keyup.enter="handleQuery" />
+      </el-form-item>
+      <el-form-item :label="bt('status')" prop="status">
+        <el-select v-model="queryParams.status" :placeholder="bt('anyStatus')" clearable>
+          <el-option v-for="item in statusOptions" :key="item.value" :label="item.label" :value="item.value" />
+        </el-select>
+      </el-form-item>
+      <el-form-item class="bht-filter-span-2" :label="bt('registeredAt')">
+        <el-date-picker
+          v-model="dateRange"
+          value-format="YYYY-MM-DD HH:mm:ss"
+          type="daterange"
+          range-separator="-"
+          :start-placeholder="bt('startDate')"
+          :end-placeholder="bt('endDate')"
+          :default-time="[new Date(2000, 1, 1, 0, 0, 0), new Date(2000, 1, 1, 23, 59, 59)]"
+        />
+      </el-form-item>
+    </bht-filter-panel>
 
     <el-card shadow="hover" class="table-panel">
       <template #header>
@@ -58,17 +45,17 @@
       </template>
 
       <el-table v-loading="loading" border class="data-table" :data="customerUserList">
-        <el-table-column :label="bt('userId')" align="center" prop="userId" width="180" />
-        <el-table-column :label="bt('username')" align="center" prop="userName" min-width="180" show-overflow-tooltip>
+        <el-table-column :label="bt('userId')" align="center" prop="userId" width="200" show-overflow-tooltip />
+        <el-table-column :label="bt('username')" prop="userName" min-width="180" show-overflow-tooltip>
           <template #default="scope">
-            <el-link type="primary" underline="never" @click="handleView(scope.row)">{{ scope.row.userName }}</el-link>
+            <a class="bht-cell-main" @click.prevent="handleView(scope.row)">{{ scope.row.userName }}</a>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('nickname')" align="center" min-width="160" show-overflow-tooltip>
+        <el-table-column :label="bt('nickname')" min-width="160" show-overflow-tooltip>
           <template #default="scope">{{ scope.row.profileNickname || scope.row.nickName || '-' }}</template>
         </el-table-column>
-        <el-table-column :label="bt('email')" align="center" prop="email" min-width="210" show-overflow-tooltip />
-        <el-table-column :label="bt('phoneNumber')" align="center" min-width="150" show-overflow-tooltip>
+        <el-table-column :label="bt('email')" prop="email" min-width="210" show-overflow-tooltip />
+        <el-table-column :label="bt('phoneNumber')" min-width="150" show-overflow-tooltip>
           <template #default="scope">{{ scope.row.contactPhone || scope.row.phoneNumber || '-' }}</template>
         </el-table-column>
         <el-table-column :label="bt('status')" align="center" width="110">
@@ -88,14 +75,12 @@
         <el-table-column :label="bt('registeredAt')" align="center" prop="createTime" width="170">
           <template #default="scope">{{ parseTime(scope.row.createTime) || '-' }}</template>
         </el-table-column>
-        <el-table-column :label="bt('actions')" align="center" width="120" fixed="right">
+        <el-table-column :label="bt('actions')" align="center" width="170" fixed="right">
           <template #default="scope">
-            <el-tooltip :content="bt('view')" placement="top">
-              <el-button v-hasPermi="['boxhilltravel_manager:customer_user:query']" link type="primary" icon="View" @click="handleView(scope.row)" />
-            </el-tooltip>
-            <el-tooltip v-if="canSeeOrders && customerEmail(scope.row as CustomerUserVO)" :content="bt('viewOrders')" placement="top">
-              <el-button link type="primary" icon="Tickets" :aria-label="bt('viewOrders')" @click="viewOrders(scope.row as CustomerUserVO)" />
-            </el-tooltip>
+            <div class="bht-row-actions">
+              <el-button v-hasPermi="['boxhilltravel_manager:customer_user:query']" link type="primary" @click="handleView(scope.row)">{{ bt('view') }}</el-button>
+              <el-button v-if="canSeeOrders && customerEmail(scope.row as CustomerUserVO)" link type="primary" :aria-label="bt('viewOrders')" @click="viewOrders(scope.row as CustomerUserVO)">{{ bt('viewOrders') }}</el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>
