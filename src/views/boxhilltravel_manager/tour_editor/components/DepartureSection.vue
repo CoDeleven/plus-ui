@@ -172,8 +172,17 @@ const statusTag = (value?: number) => (statusOptions.value.find((o) => o.value =
 
 type CheckedField = 'returnDate' | 'maxCapacity' | 'minCapacity' | 'basePrice' | 'salePrice';
 
-/** Rules of one row's form: required checks plus the departure form checks (departureView.departureErrors). */
+/**
+ * Rules of one row's form: required checks plus the departure form checks (departureView.departureErrors).
+ * Cached per row and language: el-form re-validates whenever its rules object changes.
+ */
+const rulesCache = new Map<string, ReturnType<typeof buildRules>>();
 const rulesFor = (key: string) => {
+  const cacheKey = `${key}|${bt('departureDateRequired')}`;
+  if (!rulesCache.has(cacheKey)) rulesCache.set(cacheKey, buildRules(key));
+  return rulesCache.get(cacheKey)!;
+};
+function buildRules(key: string) {
   const checked = (requiredKey: string | undefined, field?: CheckedField) => [
     ...(requiredKey ? [{ required: true, message: bt(requiredKey), trigger: 'change' }] : []),
     ...(field
@@ -199,7 +208,7 @@ const rulesFor = (key: string) => {
     salePrice: checked('priceRequired', 'salePrice'),
     status: checked('text004')
   };
-};
+}
 
 const loading = ref(false);
 const savingKey = ref<string>();
