@@ -2,15 +2,15 @@
   <div class="p-2 page-shell boxhilltravel_manager-faq_group-page">
     <bht-filter-panel ref="queryFormRef" v-model:show="showSearch" :model="queryParams" @search="handleQuery" @reset="resetQuery">
       <el-form-item :label="bt('module')" prop="module">
-        <el-select v-model="queryParams.module" :placeholder="bt('anyStatus')" clearable>
+        <el-select v-model="queryParams.module" :placeholder="bt('anyStatus')" clearable @change="handleQuery">
           <el-option v-for="dict in holidays_faq_module" :key="dict.value" :label="dict.label" :value="toModuleValue(dict.value)" />
         </el-select>
       </el-form-item>
       <el-form-item :label="bt('groupName')" prop="groupName">
-        <el-input v-model="queryParams.groupName" :placeholder="bt('groupName')" clearable @keyup.enter="handleQuery" />
+        <el-input v-model="queryParams.groupName" :placeholder="bt('groupName')" clearable />
       </el-form-item>
       <el-form-item :label="bt('status')" prop="status">
-        <el-select v-model="queryParams.status" :placeholder="bt('anyStatus')" clearable>
+        <el-select v-model="queryParams.status" :placeholder="bt('anyStatus')" clearable @change="handleQuery">
           <el-option v-for="item in statusOptions" :key="item.value" :label="item.label" :value="item.value" />
         </el-select>
       </el-form-item>

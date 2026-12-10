@@ -1,8 +1,8 @@
 <template>
   <div class="p-2 page-shell boxhilltravel_manager-departure-page">
-    <bht-filter-panel ref="queryFormRef" v-model:show="showSearch" :model="queryParams" @search="handleQuery" @reset="resetQuery">
+    <bht-filter-panel ref="queryFormRef" v-model:show="showSearch" :model="queryParams" :ignore-keys="['tourId']" @search="handleQuery" @reset="resetQuery">
       <el-form-item :label="bt('status')" prop="status">
-        <el-select v-model="queryParams.status" :placeholder="bt('anyStatus')" clearable>
+        <el-select v-model="queryParams.status" :placeholder="bt('anyStatus')" clearable @change="handleQuery">
           <el-option v-for="item in departureStatusOptions" :key="item.value" :label="item.label" :value="item.value" />
         </el-select>
       </el-form-item>
@@ -29,6 +29,12 @@
       </div>
 
       <el-table v-loading="loading" border class="data-table" :data="shownDepartures" @selection-change="handleSelectionChange">
+
+        <template #empty>
+
+          <bht-empty :filtered="filtersInUse" @clear="resetQuery" />
+
+        </template>
         <el-table-column type="selection" width="44" align="center" />
         <el-table-column :label="bt('id')" align="center" prop="id" width="70" />
         <el-table-column :label="bt('departureDate')" align="center" prop="departureDate" width="120">
@@ -139,6 +145,7 @@
 </template>
 
 <script setup name="Departure" lang="ts">
+import { activeFilterCount } from '@/components/BhtFilterPanel/activeFilters';
 import { useBoxhillI18n } from '../useBoxhillI18n';
 import { useDepartureGuard } from './useDepartureGuard';
 import {
@@ -391,6 +398,9 @@ const cancel = () => {
   closeDialog();
 };
 
+
+/** Filters in use: the empty table then offers "Clear filters" */
+const filtersInUse = computed(() => activeFilterCount(queryParams.value, ['tourId']) > 0);
 
 const handleQuery = () => {
   lockTourParams();

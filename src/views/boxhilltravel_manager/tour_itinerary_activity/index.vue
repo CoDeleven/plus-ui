@@ -2,7 +2,7 @@
   <div class="p-2 page-shell boxhilltravel_manager-tour_itinerary_activity-page">
     <bht-filter-panel ref="queryFormRef" v-model:show="showSearch" :model="queryParams" @search="handleQuery" @reset="resetQuery">
       <el-form-item :label="bt('title')" prop="title">
-        <el-input v-model="queryParams.title" :placeholder="bt('enterTitle')" clearable @keyup.enter="handleQuery" />
+        <el-input v-model="queryParams.title" :placeholder="bt('enterTitle')" clearable />
       </el-form-item>
     </bht-filter-panel>
 

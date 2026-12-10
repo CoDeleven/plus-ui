@@ -1,21 +1,21 @@
 <template>
   <div class="p-2 page-shell boxhilltravel_manager-review-page">
-    <bht-filter-panel ref="queryFormRef" v-model:show="showSearch" :model="queryParams" @search="handleQuery" @reset="resetQuery">
+    <bht-filter-panel ref="queryFormRef" v-model:show="showSearch" :model="queryParams" :extra="[dateRange]" @search="handleQuery" @reset="resetQuery">
       <el-form-item :label="bt('tour')" prop="tourId">
-        <el-select v-model="queryParams.tourId" :placeholder="bt('anyStatus')" clearable filterable>
+        <el-select v-model="queryParams.tourId" :placeholder="bt('anyStatus')" clearable filterable @change="handleQuery">
           <el-option v-for="tour in tourOptions" :key="tour.id" :label="tour.name" :value="tour.id" />
         </el-select>
       </el-form-item>
       <el-form-item :label="bt('keyword')" prop="keyword">
-        <el-input v-model="queryParams.keyword" :placeholder="bt('titleContent')" clearable @keyup.enter="handleQuery" />
+        <el-input v-model="queryParams.keyword" :placeholder="bt('titleContent')" clearable />
       </el-form-item>
       <el-form-item :label="bt('status')" prop="status">
-        <el-select v-model="queryParams.status" :placeholder="bt('anyStatus')" clearable>
+        <el-select v-model="queryParams.status" :placeholder="bt('anyStatus')" clearable @change="handleQuery">
           <el-option v-for="item in statusOptions" :key="item.value" :label="item.label" :value="item.value" />
         </el-select>
       </el-form-item>
       <el-form-item :label="bt('source')" prop="source">
-        <el-select v-model="queryParams.source" :placeholder="bt('anyStatus')" clearable>
+        <el-select v-model="queryParams.source" :placeholder="bt('anyStatus')" clearable @change="handleQuery">
           <el-option v-for="item in sourceOptions" :key="item.value" :label="item.label" :value="item.value" />
         </el-select>
       </el-form-item>
@@ -28,6 +28,7 @@
           :start-placeholder="bt('start')"
           :end-placeholder="bt('end')"
           :default-time="[new Date(2000, 1, 1, 0, 0, 0), new Date(2000, 1, 1, 23, 59, 59)]"
+          @change="handleQuery"
         />
       </el-form-item>
     </bht-filter-panel>
@@ -48,6 +49,12 @@
       </template>
 
       <el-table v-loading="loading" border class="data-table" :data="reviewList" @selection-change="handleSelectionChange">
+
+        <template #empty>
+
+          <bht-empty :filtered="filtersInUse" @clear="resetQuery" />
+
+        </template>
         <el-table-column type="selection" width="44" align="center" />
         <el-table-column :label="bt('avatar')" align="center" width="64">
           <template #default="scope">
@@ -185,6 +192,7 @@
 </template>
 
 <script setup name="Review" lang="ts">
+import { activeFilterCount } from '@/components/BhtFilterPanel/activeFilters';
 import {
   addReview,
   auditReview,
@@ -330,6 +338,9 @@ const getTourOptions = async () => {
   const res = await listTour({ pageNum: 1, pageSize: 1000, status: 1 });
   tourOptions.value = res.data?.rows || [];
 };
+
+/** Filters in use: the empty table then offers "Clear filters" */
+const filtersInUse = computed(() => activeFilterCount(queryParams.value, [], [dateRange.value]) > 0);
 
 const handleQuery = () => {
   queryParams.value.pageNum = 1;

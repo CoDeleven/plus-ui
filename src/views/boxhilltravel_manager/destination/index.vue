@@ -27,11 +27,10 @@
           :input-placeholder="bt('enterDestinationEnglishName')"
           :select-placeholder="bt('scope')"
           select-width="120px"
-          @enter="handleQuery"
         />
       </el-form-item>
       <el-form-item :label="bt('status')" prop="status">
-        <el-select v-model="queryParams.status" :placeholder="bt('anyStatus')" clearable>
+        <el-select v-model="queryParams.status" :placeholder="bt('anyStatus')" clearable @change="handleQuery">
           <el-option :label="bt('enabledStatus')" :value="1" />
           <el-option :label="bt('disabledStatus')" :value="0" />
         </el-select>

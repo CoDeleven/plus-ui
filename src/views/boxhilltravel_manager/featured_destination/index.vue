@@ -2,13 +2,13 @@
   <div class="p-2 page-shell boxhilltravel_manager-featured_destination-page">
     <bht-filter-panel ref="queryFormRef" v-model:show="showSearch" :model="queryParams" @search="handleQuery" @reset="resetQuery">
       <el-form-item :label="bt('destination')" prop="destinationName">
-        <el-input v-model="queryParams.destinationName" :placeholder="bt('enterDestinationName')" clearable @keyup.enter="handleQuery" />
+        <el-input v-model="queryParams.destinationName" :placeholder="bt('enterDestinationName')" clearable />
       </el-form-item>
       <el-form-item :label="bt('tag')" prop="label">
-        <el-input v-model="queryParams.label" :placeholder="bt('enterTag')" clearable @keyup.enter="handleQuery" />
+        <el-input v-model="queryParams.label" :placeholder="bt('enterTag')" clearable />
       </el-form-item>
       <el-form-item :label="bt('status')" prop="status">
-        <el-select v-model="queryParams.status" :placeholder="bt('anyStatus')" clearable>
+        <el-select v-model="queryParams.status" :placeholder="bt('anyStatus')" clearable @change="handleQuery">
           <el-option :label="bt('enabledStatus')" :value="1" />
           <el-option :label="bt('disabledStatus')" :value="0" />
         </el-select>
