@@ -351,7 +351,7 @@
         show-checkbox
         node-key="menuId"
         :check-strictly="false"
-        empty-text="加载中，请稍候"
+        :empty-text="$t('common.loadingWait')"
         :default-expanded-keys="[0]"
         :props="{ value: 'menuId', label: 'menuName', children: 'children' } as any"
       />

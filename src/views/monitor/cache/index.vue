@@ -147,6 +147,7 @@ import * as echarts from 'echarts';
 import { getCache } from '@/api/monitor/cache';
 import { CacheVO } from '@/api/monitor/cache/types';
 import modal from '@/plugins/modal';
+import i18n from '@/lang';
 
 const cache = ref<Partial<CacheVO>>({});
 const commandstats = ref();
@@ -167,7 +168,7 @@ const disposeCharts = () => {
 };
 
 const getList = async () => {
-  modal.loading('正在加载缓存监控数据，请稍候！');
+  modal.loading(i18n.global.t('common.loadingWait'));
   try {
     const res = await getCache();
     cache.value = res.data;

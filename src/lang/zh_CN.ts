@@ -29,7 +29,7 @@ export default {
     username: "用户名",
     password: "密码",
     login: "登 录",
-    logging: "登 录 中...",
+    logging: "登录中…",
     code: "验证码",
     rememberPassword: "记住我",
     switchRegisterPage: "立即注册",
@@ -109,7 +109,8 @@ export default {
     relogin: "重新登录",
     cancel: "取消",
     invalidSession: "无效的会话，或者会话已过期，请重新登录。",
-    downloadLoading: "正在下载数据，请稍候"
+    downloadLoading: "正在下载数据，请稍候",
+    loadingWait: "加载中…"
   },
   layout: {
     search: "搜索",

@@ -37,186 +37,154 @@
         padding: 0.2em 0;
       }
 
-      #loader-wrapper {
+      /* BoxHillTravel start-up screen: calm, branded, follows the saved language and light/dark choice.
+         It only fades in if loading takes longer than a moment, so fast loads never flash it. */
+      #bht-boot {
+        --boot-bg: #f5f7fa;
+        --boot-title: #1f2937;
+        --boot-muted: #6b7280;
+        --boot-accent: #409eff;
+        --boot-track: rgba(64, 158, 255, 0.16);
         position: fixed;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
+        inset: 0;
         z-index: 999999;
-      }
-
-      #loader {
-        display: block;
-        position: relative;
-        left: 50%;
-        top: 50%;
-        width: 150px;
-        height: 150px;
-        margin: -75px 0 0 -75px;
-        border-radius: 50%;
-        border: 3px solid transparent;
-        border-top-color: #fff;
-        -webkit-animation: spin 2s linear infinite;
-        -ms-animation: spin 2s linear infinite;
-        -moz-animation: spin 2s linear infinite;
-        -o-animation: spin 2s linear infinite;
-        animation: spin 2s linear infinite;
-        z-index: 1001;
-      }
-
-      #loader:before {
-        content: '';
-        position: absolute;
-        top: 5px;
-        left: 5px;
-        right: 5px;
-        bottom: 5px;
-        border-radius: 50%;
-        border: 3px solid transparent;
-        border-top-color: #fff;
-        -webkit-animation: spin 3s linear infinite;
-        -moz-animation: spin 3s linear infinite;
-        -o-animation: spin 3s linear infinite;
-        -ms-animation: spin 3s linear infinite;
-        animation: spin 3s linear infinite;
-      }
-
-      #loader:after {
-        content: '';
-        position: absolute;
-        top: 15px;
-        left: 15px;
-        right: 15px;
-        bottom: 15px;
-        border-radius: 50%;
-        border: 3px solid transparent;
-        border-top-color: #fff;
-        -moz-animation: spin 1.5s linear infinite;
-        -o-animation: spin 1.5s linear infinite;
-        -ms-animation: spin 1.5s linear infinite;
-        -webkit-animation: spin 1.5s linear infinite;
-        animation: spin 1.5s linear infinite;
-      }
-
-      @-webkit-keyframes spin {
-        0% {
-          -webkit-transform: rotate(0deg);
-          -ms-transform: rotate(0deg);
-          transform: rotate(0deg);
-        }
-
-        100% {
-          -webkit-transform: rotate(360deg);
-          -ms-transform: rotate(360deg);
-          transform: rotate(360deg);
-        }
-      }
-
-      @keyframes spin {
-        0% {
-          -webkit-transform: rotate(0deg);
-          -ms-transform: rotate(0deg);
-          transform: rotate(0deg);
-        }
-
-        100% {
-          -webkit-transform: rotate(360deg);
-          -ms-transform: rotate(360deg);
-          transform: rotate(360deg);
-        }
-      }
-
-      #loader-wrapper .loader-section {
-        position: fixed;
-        top: 0;
-        width: 51%;
-        height: 100%;
-        background: #7171c6;
-        z-index: 1000;
-        -webkit-transform: translateX(0);
-        -ms-transform: translateX(0);
-        transform: translateX(0);
-      }
-
-      #loader-wrapper .loader-section.section-left {
-        left: 0;
-      }
-
-      #loader-wrapper .loader-section.section-right {
-        right: 0;
-      }
-
-      .loaded #loader-wrapper .loader-section.section-left {
-        -webkit-transform: translateX(-100%);
-        -ms-transform: translateX(-100%);
-        transform: translateX(-100%);
-        -webkit-transition: all 0.7s 0.3s cubic-bezier(0.645, 0.045, 0.355, 1);
-        transition: all 0.7s 0.3s cubic-bezier(0.645, 0.045, 0.355, 1);
-      }
-
-      .loaded #loader-wrapper .loader-section.section-right {
-        -webkit-transform: translateX(100%);
-        -ms-transform: translateX(100%);
-        transform: translateX(100%);
-        -webkit-transition: all 0.7s 0.3s cubic-bezier(0.645, 0.045, 0.355, 1);
-        transition: all 0.7s 0.3s cubic-bezier(0.645, 0.045, 0.355, 1);
-      }
-
-      .loaded #loader {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 18px;
+        background: var(--boot-bg);
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
         opacity: 0;
-        -webkit-transition: all 0.3s ease-out;
-        transition: all 0.3s ease-out;
+        animation: bht-boot-in 0.4s ease 0.3s forwards;
       }
 
-      .loaded #loader-wrapper {
-        visibility: hidden;
-        -webkit-transform: translateY(-100%);
-        -ms-transform: translateY(-100%);
-        transform: translateY(-100%);
-        -webkit-transition: all 0.3s 1s ease-out;
-        transition: all 0.3s 1s ease-out;
+      #bht-boot.is-dark {
+        --boot-bg: #060b16;
+        --boot-title: #f3f7ff;
+        --boot-muted: #8ea0bd;
+        --boot-accent: #60a5fa;
+        --boot-track: rgba(96, 165, 250, 0.18);
       }
 
-      .no-js #loader-wrapper {
-        display: none;
+      #bht-boot .boot-brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
       }
 
-      .no-js h1 {
-        color: #222222;
+      #bht-boot .boot-mark {
+        width: 52px;
+        height: 52px;
+        border-radius: 14px;
+        background: #fff;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
       }
 
-      #loader-wrapper .load_title {
-        font-family: 'Open Sans';
-        color: #fff;
-        font-size: 19px;
-        width: 100%;
-        text-align: center;
-        z-index: 9999999999999;
+      #bht-boot .boot-word {
+        font-size: 26px;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        color: var(--boot-title);
+      }
+
+      #bht-boot .boot-word span {
+        color: var(--boot-accent);
+      }
+
+      #bht-boot .boot-bar {
+        position: relative;
+        width: 180px;
+        height: 3px;
+        border-radius: 3px;
+        background: var(--boot-track);
+        overflow: hidden;
+      }
+
+      #bht-boot .boot-bar::after {
+        content: '';
         position: absolute;
-        top: 60%;
-        opacity: 1;
-        line-height: 30px;
+        top: 0;
+        left: -40%;
+        width: 40%;
+        height: 100%;
+        border-radius: 3px;
+        background: var(--boot-accent);
+        animation: bht-boot-slide 1.4s ease-in-out infinite;
       }
 
-      #loader-wrapper .load_title span {
-        font-weight: normal;
-        font-style: italic;
+      #bht-boot .boot-text {
+        margin: 0;
+        font-size: 14px;
+        color: var(--boot-muted);
+      }
+
+      #bht-boot .boot-slow {
+        margin: 0;
         font-size: 13px;
-        color: #fff;
-        opacity: 0.5;
+        color: var(--boot-muted);
+        opacity: 0;
+        animation: bht-boot-in 0.6s ease 8s forwards;
+      }
+
+      @keyframes bht-boot-in {
+        to {
+          opacity: 1;
+        }
+      }
+
+      @keyframes bht-boot-slide {
+        0% {
+          left: -40%;
+        }
+        100% {
+          left: 100%;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        #bht-boot .boot-bar::after {
+          animation: none;
+          left: 0;
+          width: 100%;
+          opacity: 0.6;
+        }
       }
     </style>
   </head>
 
   <body>
     <div id="app">
-      <div id="loader-wrapper">
-        <div id="loader"></div>
-        <div class="loader-section section-left"></div>
-        <div class="loader-section section-right"></div>
-        <div class="load_title">正在加载系统资源，请耐心等待</div>
+      <div id="bht-boot" role="status" aria-live="polite">
+        <div class="boot-brand">
+          <img class="boot-mark" src="/icon-192.png" alt="" />
+          <div class="boot-word">BOXHILL<span>TRAVEL</span></div>
+        </div>
+        <div class="boot-bar"></div>
+        <p class="boot-text" data-en="Opening the admin…" data-zh="正在打开管理后台…">Opening the admin…</p>
+        <p class="boot-slow" data-en="Still loading. A slow connection can take a little longer." data-zh="仍在加载，网络较慢时需要多等一会儿。">Still loading. A slow connection can take a little longer.</p>
       </div>
+      <script>
+        (function () {
+          var boot = document.getElementById('bht-boot');
+          var store = {};
+          try {
+            store.lang = localStorage.getItem('language');
+            store.dark = localStorage.getItem('useDarkKey');
+          } catch (e) {}
+          var zh = store.lang === 'zh_CN';
+          var dark = store.dark === 'dark' || (store.dark !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          // the sign-in page has a dark blue background, so match it to avoid a light-to-dark flash
+          if (/\/login\/?$/.test(window.location.pathname)) dark = true;
+          if (dark) boot.className = 'is-dark';
+          if (zh) {
+            document.documentElement.lang = 'zh-CN';
+            boot.querySelectorAll('[data-zh]').forEach(function (el) {
+              el.textContent = el.getAttribute('data-zh');
+            });
+          }
+        })();
+      </script>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
