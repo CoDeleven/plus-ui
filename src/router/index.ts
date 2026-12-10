@@ -52,6 +52,31 @@ export const constantRoutes: RouteRecordRaw[] = [
     ]
   },
   {
+    // Phone workbench: its own screen without the desktop menu (see views/mobile)
+    path: '/m',
+    component: () => import('@/views/mobile/MobileShell.vue'),
+    hidden: true,
+    children: [
+      { path: '', name: 'WorkbenchHome', component: () => import('@/views/mobile/WorkbenchHome.vue'), meta: { title: 'workbench', label: 'mwTitle' } },
+      { path: 'orders', name: 'WorkbenchOrders', component: () => import('@/views/mobile/WorkbenchOrders.vue'), meta: { title: 'workbench', label: 'mwTabOrders' } },
+      {
+        path: 'orders/:id',
+        name: 'WorkbenchOrderDetail',
+        component: () => import('@/views/mobile/WorkbenchOrderDetail.vue'),
+        meta: { title: 'workbench', label: 'mwTabOrders', tab: 'WorkbenchOrders', detail: true }
+      },
+      { path: 'messages', name: 'WorkbenchMessages', component: () => import('@/views/mobile/WorkbenchMessages.vue'), meta: { title: 'workbench', label: 'mwTabMessages' } },
+      {
+        path: 'messages/:id',
+        name: 'WorkbenchMessageDetail',
+        component: () => import('@/views/mobile/WorkbenchMessageDetail.vue'),
+        meta: { title: 'workbench', label: 'mwTabMessages', tab: 'WorkbenchMessages', detail: true }
+      },
+      { path: 'reviews', name: 'WorkbenchReviews', component: () => import('@/views/mobile/WorkbenchReviews.vue'), meta: { title: 'workbench', label: 'mwTabReviews' } },
+      { path: 'departures', name: 'WorkbenchDepartures', component: () => import('@/views/mobile/WorkbenchDepartures.vue'), meta: { title: 'workbench', label: 'mwTabDepartures' } }
+    ]
+  },
+  {
     path: '/user',
     component: Layout,
     hidden: true,

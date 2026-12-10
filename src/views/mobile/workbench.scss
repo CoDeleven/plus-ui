@@ -1,0 +1,281 @@
+/* Shared look of the workbench screens (included in each screen's scoped styles). */
+
+.wb-page {
+  display: flex;
+  flex-direction: column;
+}
+
+.wb-h2 {
+  margin: 8px 0 10px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--wb-muted);
+}
+
+.wb-muted {
+  margin: 0;
+  color: var(--wb-muted);
+  font-size: 13px;
+}
+
+.wb-empty {
+  margin: 32px 0;
+  text-align: center;
+  color: var(--wb-muted);
+}
+
+.wb-note {
+  margin: 10px 2px 0;
+  font-size: 12px;
+  color: var(--wb-muted);
+  line-height: 1.4;
+}
+
+.wb-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin: 32px 0;
+  color: var(--el-color-danger);
+}
+
+.wb-round {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--wb-line);
+  border-radius: 50%;
+  background: var(--wb-card);
+  color: var(--wb-text);
+  cursor: pointer;
+}
+
+/* Horizontal, scrollable filter chips */
+.wb-chips {
+  display: flex;
+  gap: 8px;
+  margin: 0 -16px 12px;
+  padding: 2px 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.wb-chip {
+  flex: none;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--wb-line);
+  border-radius: 20px;
+  background: var(--wb-card);
+  color: var(--wb-text);
+  font: inherit;
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &.active {
+    border-color: var(--el-color-primary);
+    background: var(--el-color-primary);
+    color: #fff;
+    font-weight: 600;
+  }
+}
+
+.wb-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wb-card {
+  display: block;
+  width: 100%;
+  padding: 14px;
+  border: 1px solid var(--wb-line);
+  border-radius: 14px;
+  background: var(--wb-card);
+  color: var(--wb-text);
+  text-align: left;
+  font: inherit;
+  box-sizing: border-box;
+}
+
+button.wb-card {
+  cursor: pointer;
+
+  &:active {
+    background: var(--el-fill-color-light);
+  }
+}
+
+.wb-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.wb-card-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.wb-card-sub {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--wb-muted);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.wb-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--wb-muted);
+}
+
+.wb-section {
+  margin-top: 12px;
+}
+
+.wb-section-title {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--wb-muted);
+}
+
+/* Label / value rows inside a card */
+.wb-rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+
+  > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 0;
+    border-top: 1px solid var(--wb-line);
+
+    &:first-child {
+      border-top: 0;
+      padding-top: 0;
+    }
+  }
+
+  dt {
+    flex: none;
+    color: var(--wb-muted);
+    font-size: 14px;
+  }
+
+  dd {
+    margin: 0;
+    text-align: right;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Big action buttons */
+.wb-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.wb-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1px solid var(--wb-line);
+  border-radius: 12px;
+  background: var(--wb-card);
+  color: var(--el-color-primary);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:active {
+    background: var(--el-fill-color-light);
+  }
+
+  &.primary {
+    border-color: var(--el-color-primary);
+    background: var(--el-color-primary);
+    color: #fff;
+  }
+
+  &.success {
+    color: var(--el-color-success);
+  }
+
+  &.danger {
+    color: var(--el-color-danger);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+.wb-more {
+  width: 100%;
+  margin-top: 12px;
+}
+
+.wb-search {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+
+  :deep(.el-input__wrapper) {
+    min-height: 44px;
+    border-radius: 12px;
+  }
+
+  :deep(.el-input__inner) {
+    font-size: 16px; /* 16px stops iOS from zooming into the field */
+  }
+}
+
+.wb-pre {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+  font-size: 15px;
+}
+
+.wb-rows.wb-section {
+  margin-top: 12px;
+}

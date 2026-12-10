@@ -78,6 +78,9 @@
               <el-dropdown-item v-if="settingsStore.showSettings" command="setLayout">
                 <span>{{ $t('navbar.layoutSetting') }}</span>
               </el-dropdown-item>
+              <el-dropdown-item command="workbench" data-testid="open-workbench">
+                <span>{{ $t('navbar.mobileWorkbench') }}</span>
+              </el-dropdown-item>
               <el-dropdown-item divided command="logout">
                 <span>{{ $t('navbar.logout') }}</span>
               </el-dropdown-item>
@@ -103,6 +106,7 @@ import { useSettingsStore } from '@/store/modules/settings';
 import { useUserStore } from '@/store/modules/user';
 import notice from './notice/index.vue';
 import TopBar from './TopBar/index.vue';
+import { browserStorage, WORKBENCH_PATH, writeWorkbenchMode } from '@/views/mobile/workbenchMode';
 import SearchMenu from './TopBar/search.vue';
 import { useI18n } from 'vue-i18n';
 
@@ -155,6 +159,11 @@ const logout = async () => {
   });
 };
 
+/** Open the phone workbench; forget a "Desktop version" choice so a phone lands there again after login. */
+const openWorkbench = () => {
+  writeWorkbenchMode(undefined, browserStorage());
+  router.push(WORKBENCH_PATH);
+};
 const emits = defineEmits(['setLayout']);
 const setLayout = () => {
   emits('setLayout');
@@ -162,7 +171,8 @@ const setLayout = () => {
 // 定义Command方法对象 通过key直接调用方法
 const commandMap: { [key: string]: any } = {
   setLayout,
-  logout
+  logout,
+  workbench: openWorkbench
 };
 const handleCommand = (command: string) => {
   // 判断是否存在该方法
