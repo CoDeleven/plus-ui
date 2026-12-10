@@ -9,37 +9,35 @@
           </div>
           <div class="toolbar-actions">
             <el-button type="primary" plain icon="Plus" @click="handleAdd" v-hasPermi="['boxhilltravel_manager:tour_itinerary:add']">{{ bt('add') }}</el-button>
-            <el-button type="success" plain icon="Edit" :disabled="single" @click="handleUpdate()" v-hasPermi="['boxhilltravel_manager:tour_itinerary:edit']">{{ bt('edit') }}</el-button>
-            <el-button type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()" v-hasPermi="['boxhilltravel_manager:tour_itinerary:remove']">{{ bt('delete') }}</el-button>
+            <el-button v-if="!single" type="success" plain icon="Edit" @click="handleUpdate()" v-hasPermi="['boxhilltravel_manager:tour_itinerary:edit']">{{ bt('edit') }}</el-button>
+            <el-button v-if="!multiple" type="danger" plain icon="Delete" @click="handleDelete()" v-hasPermi="['boxhilltravel_manager:tour_itinerary:remove']">{{ bt('delete') }} ({{ ids.length }})</el-button>
             <right-toolbar :search="false" @query-table="getList"></right-toolbar>
           </div>
         </div>
       </template>
 
       <el-table v-loading="loading" border class="data-table" :data="tour_itineraryList" @selection-change="handleSelectionChange">
-        <el-table-column type="selection" width="55" align="center" />
-        <el-table-column :label="bt('dayNumber')" align="center" prop="dayNumber" />
-        <el-table-column :label="bt('title')" align="center" prop="title">
+        <el-table-column type="selection" width="44" align="center" />
+        <el-table-column :label="bt('dayNumber')" align="center" prop="dayNumber" width="80" />
+        <el-table-column :label="bt('title')" prop="title" min-width="200" show-overflow-tooltip>
           <template #default="scope">
-            <el-link type="primary" @click="handleActivity(scope.row as Tour_itineraryVO)">{{ scope.row.title }}</el-link>
+            <a class="bht-cell-main" @click.prevent="handleActivity(scope.row as Tour_itineraryVO)">{{ scope.row.title }}</a>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('description')" align="center" prop="description" :show-overflow-tooltip="true" />
-        <el-table-column :label="bt('fromDestination')" align="center" prop="fromDestination" />
-        <el-table-column :label="bt('toDestination')" align="center" prop="toDestination" />
+        <el-table-column :label="bt('description')" prop="description" min-width="240" :show-overflow-tooltip="true" />
+        <el-table-column :label="bt('fromDestination')" prop="fromDestination" min-width="120" show-overflow-tooltip />
+        <el-table-column :label="bt('toDestination')" prop="toDestination" min-width="120" show-overflow-tooltip />
         <el-table-column :label="bt('mealsBld')" align="center" prop="meals">
           <template #default="scope">
             <dict-tag :options="dining" :value="parseMealValues(scope.row.meals)"/>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('actions')" align="center" class-name="small-padding fixed-width">
+        <el-table-column fixed="right" :label="bt('actions')" align="center" width="130">
           <template #default="scope">
-            <el-tooltip :content="bt('edit')" placement="top">
-              <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['boxhilltravel_manager:tour_itinerary:edit']"></el-button>
-            </el-tooltip>
-            <el-tooltip :content="bt('delete')" placement="top">
-              <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['boxhilltravel_manager:tour_itinerary:remove']"></el-button>
-            </el-tooltip>
+            <div class="bht-row-actions">
+              <el-button link type="primary" @click="handleUpdate(scope.row)" v-hasPermi="['boxhilltravel_manager:tour_itinerary:edit']">{{ bt('edit') }}</el-button>
+              <el-button link type="danger" @click="handleDelete(scope.row)" v-hasPermi="['boxhilltravel_manager:tour_itinerary:remove']">{{ bt('delete') }}</el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -121,7 +119,8 @@
 
 import { useBoxhillI18n } from '../useBoxhillI18n';
 import type { LoadFunction } from 'element-plus';
-import {  addTour_itinerary,
+import {
+  addTour_itinerary,
   delTour_itinerary,
   getTour_itinerary,
   listTour_itinerary,

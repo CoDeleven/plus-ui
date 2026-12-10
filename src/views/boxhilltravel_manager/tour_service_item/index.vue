@@ -1,26 +1,13 @@
 <template>
   <div class="p-2 page-shell boxhilltravel_manager-tour_service_item-page">
-    <div class="search-wrap">
-      <el-card shadow="hover" class="search-panel" :class="{ 'is-collapsed': !showSearch }">
-        <template #header>
-          <div class="panel-heading search-panel-toggle" @click.stop="showSearch = !showSearch">
-            <div><h3>{{ bt('filters') }}</h3></div>
-          </div>
-        </template>
-        <el-form ref="queryFormRef" :model="queryParams" :inline="true" class="query-form">
-            <el-form-item :label="bt('itemType')" prop="itemType">
-              <el-select v-model="queryParams.itemType" :placeholder="bt('selectPlaceholder')" clearable>
-                <el-option :label="bt('included')" :value="1" />
-                <el-option :label="bt('excluded')" :value="2" />
-              </el-select>
-            </el-form-item>
-            <el-form-item>
-              <el-button type="primary" icon="Search" @click="handleQuery">{{ bt('search') }}</el-button>
-              <el-button icon="Refresh" @click="resetQuery">{{ bt('reset') }}</el-button>
-            </el-form-item>
-        </el-form>
-      </el-card>
-    </div>
+    <bht-filter-panel ref="queryFormRef" v-model:show="showSearch" :model="queryParams" @search="handleQuery" @reset="resetQuery">
+      <el-form-item :label="bt('itemType')" prop="itemType">
+        <el-select v-model="queryParams.itemType" :placeholder="bt('anyStatus')" clearable>
+          <el-option :label="bt('included')" :value="1" />
+          <el-option :label="bt('excluded')" :value="2" />
+        </el-select>
+      </el-form-item>
+    </bht-filter-panel>
 
     <el-card shadow="hover" class="table-panel">
       <template #header>
@@ -30,31 +17,29 @@
           </div>
           <div class="toolbar-actions">
             <el-button type="primary" plain icon="Plus" @click="handleAdd" v-hasPermi="['boxhilltravel_manager:tour_service_item:add']">{{ bt('add') }}</el-button>
-            <el-button type="success" plain icon="Edit" :disabled="single" @click="handleUpdate()" v-hasPermi="['boxhilltravel_manager:tour_service_item:edit']">{{ bt('edit') }}</el-button>
-            <el-button type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()" v-hasPermi="['boxhilltravel_manager:tour_service_item:remove']">{{ bt('delete') }}</el-button>
+            <el-button v-if="!single" type="success" plain icon="Edit" @click="handleUpdate()" v-hasPermi="['boxhilltravel_manager:tour_service_item:edit']">{{ bt('edit') }}</el-button>
+            <el-button v-if="!multiple" type="danger" plain icon="Delete" @click="handleDelete()" v-hasPermi="['boxhilltravel_manager:tour_service_item:remove']">{{ bt('delete') }} ({{ ids.length }})</el-button>
             <right-toolbar v-model:show-search="showSearch" :search="false" @query-table="getList"></right-toolbar>
           </div>
         </div>
       </template>
 
       <el-table v-loading="loading" border class="data-table" :data="tour_service_itemList" @selection-change="handleSelectionChange">
-        <el-table-column type="selection" width="55" align="center" />
-        <el-table-column :label="bt('id')" align="center" prop="id" />
-        <el-table-column :label="bt('itemType')" align="center" prop="itemType">
+        <el-table-column type="selection" width="44" align="center" />
+        <el-table-column :label="bt('id')" align="center" prop="id" width="80" />
+        <el-table-column :label="bt('itemType')" align="center" prop="itemType" width="120">
           <template #default="scope">
             <span>{{ scope.row.itemType === 1 ? bt('included') : scope.row.itemType === 2 ? bt('excluded') : '-' }}</span>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('content')" align="center" prop="content" />
-        <el-table-column :label="bt('sortOrder')" align="center" prop="sortOrder" />
-        <el-table-column :label="bt('actions')" align="center" class-name="small-padding fixed-width">
+        <el-table-column :label="bt('content')" prop="content" min-width="320" show-overflow-tooltip />
+        <el-table-column :label="bt('sortOrder')" align="center" prop="sortOrder" width="90" />
+        <el-table-column fixed="right" :label="bt('actions')" align="center" width="130">
           <template #default="scope">
-            <el-tooltip :content="bt('edit')" placement="top">
-              <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['boxhilltravel_manager:tour_service_item:edit']"></el-button>
-            </el-tooltip>
-            <el-tooltip :content="bt('delete')" placement="top">
-              <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['boxhilltravel_manager:tour_service_item:remove']"></el-button>
-            </el-tooltip>
+            <div class="bht-row-actions">
+              <el-button link type="primary" @click="handleUpdate(scope.row)" v-hasPermi="['boxhilltravel_manager:tour_service_item:edit']">{{ bt('edit') }}</el-button>
+              <el-button link type="danger" @click="handleDelete(scope.row)" v-hasPermi="['boxhilltravel_manager:tour_service_item:remove']">{{ bt('delete') }}</el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -95,7 +80,8 @@
 <script setup name="Tour_service_item" lang="ts">
 
 import { useBoxhillI18n } from '../useBoxhillI18n';
-import {  addTour_service_item,
+import {
+  addTour_service_item,
   delTour_service_item,
   getTour_service_item,
   listTour_service_item,

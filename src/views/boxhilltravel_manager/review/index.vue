@@ -1,49 +1,36 @@
 <template>
   <div class="p-2 page-shell boxhilltravel_manager-review-page">
-    <div class="search-wrap">
-      <el-card shadow="hover" class="search-panel" :class="{ 'is-collapsed': !showSearch }">
-        <template #header>
-          <div class="panel-heading search-panel-toggle" @click.stop="showSearch = !showSearch">
-            <div><h3>{{ bt('reviewFilters') }}</h3></div>
-          </div>
-        </template>
-        <el-form ref="queryFormRef" :model="queryParams" :inline="true" class="query-form">
-          <el-form-item :label="bt('tour')" prop="tourId">
-            <el-select v-model="queryParams.tourId" :placeholder="bt('tour')" clearable filterable>
-              <el-option v-for="tour in tourOptions" :key="tour.id" :label="tour.name" :value="tour.id" />
-            </el-select>
-          </el-form-item>
-          <el-form-item :label="bt('keyword')" prop="keyword">
-            <el-input v-model="queryParams.keyword" :placeholder="bt('titleContent')" clearable @keyup.enter="handleQuery" />
-          </el-form-item>
-          <el-form-item :label="bt('status')" prop="status">
-            <el-select v-model="queryParams.status" :placeholder="bt('status')" clearable>
-              <el-option v-for="item in statusOptions" :key="item.value" :label="item.label" :value="item.value" />
-            </el-select>
-          </el-form-item>
-          <el-form-item :label="bt('source')" prop="source">
-            <el-select v-model="queryParams.source" :placeholder="bt('source')" clearable>
-              <el-option v-for="item in sourceOptions" :key="item.value" :label="item.label" :value="item.value" />
-            </el-select>
-          </el-form-item>
-          <el-form-item :label="bt('published')">
-            <el-date-picker
-              v-model="dateRange"
-              value-format="YYYY-MM-DD HH:mm:ss"
-              type="daterange"
-              range-separator="-"
-              :start-placeholder="bt('start')"
-              :end-placeholder="bt('end')"
-              :default-time="[new Date(2000, 1, 1, 0, 0, 0), new Date(2000, 1, 1, 23, 59, 59)]"
-            />
-          </el-form-item>
-          <el-form-item>
-            <el-button type="primary" icon="Search" @click="handleQuery">{{ bt('search') }}</el-button>
-            <el-button icon="Refresh" @click="resetQuery">{{ bt('reset') }}</el-button>
-          </el-form-item>
-        </el-form>
-      </el-card>
-    </div>
+    <bht-filter-panel ref="queryFormRef" v-model:show="showSearch" :model="queryParams" @search="handleQuery" @reset="resetQuery">
+      <el-form-item :label="bt('tour')" prop="tourId">
+        <el-select v-model="queryParams.tourId" :placeholder="bt('anyStatus')" clearable filterable>
+          <el-option v-for="tour in tourOptions" :key="tour.id" :label="tour.name" :value="tour.id" />
+        </el-select>
+      </el-form-item>
+      <el-form-item :label="bt('keyword')" prop="keyword">
+        <el-input v-model="queryParams.keyword" :placeholder="bt('titleContent')" clearable @keyup.enter="handleQuery" />
+      </el-form-item>
+      <el-form-item :label="bt('status')" prop="status">
+        <el-select v-model="queryParams.status" :placeholder="bt('anyStatus')" clearable>
+          <el-option v-for="item in statusOptions" :key="item.value" :label="item.label" :value="item.value" />
+        </el-select>
+      </el-form-item>
+      <el-form-item :label="bt('source')" prop="source">
+        <el-select v-model="queryParams.source" :placeholder="bt('anyStatus')" clearable>
+          <el-option v-for="item in sourceOptions" :key="item.value" :label="item.label" :value="item.value" />
+        </el-select>
+      </el-form-item>
+      <el-form-item class="bht-filter-span-2" :label="bt('published')">
+        <el-date-picker
+          v-model="dateRange"
+          value-format="YYYY-MM-DD HH:mm:ss"
+          type="daterange"
+          range-separator="-"
+          :start-placeholder="bt('start')"
+          :end-placeholder="bt('end')"
+          :default-time="[new Date(2000, 1, 1, 0, 0, 0), new Date(2000, 1, 1, 23, 59, 59)]"
+        />
+      </el-form-item>
+    </bht-filter-panel>
 
     <el-card shadow="hover" class="table-panel">
       <template #header>
@@ -53,23 +40,23 @@
           </div>
           <div class="toolbar-actions">
             <el-button v-hasPermi="['boxhilltravel_manager:review:add']" type="primary" plain icon="Plus" @click="handleAdd">{{ bt('add') }}</el-button>
-            <el-button v-hasPermi="['boxhilltravel_manager:review:edit']" type="success" plain icon="Edit" :disabled="single" @click="handleUpdate()">{{ bt('edit') }}</el-button>
-            <el-button v-hasPermi="['boxhilltravel_manager:review:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()">{{ bt('delete') }}</el-button>
+            <el-button v-if="!single" v-hasPermi="['boxhilltravel_manager:review:edit']" type="success" plain icon="Edit" @click="handleUpdate()">{{ bt('edit') }}</el-button>
+            <el-button v-if="!multiple" v-hasPermi="['boxhilltravel_manager:review:remove']" type="danger" plain icon="Delete" @click="handleDelete()">{{ bt('delete') }} ({{ ids.length }})</el-button>
             <right-toolbar v-model:show-search="showSearch" :search="false" @query-table="getList"></right-toolbar>
           </div>
         </div>
       </template>
 
       <el-table v-loading="loading" border class="data-table" :data="reviewList" @selection-change="handleSelectionChange">
-        <el-table-column type="selection" width="55" align="center" />
-        <el-table-column :label="bt('avatar')" align="center" width="90">
+        <el-table-column type="selection" width="44" align="center" />
+        <el-table-column :label="bt('avatar')" align="center" width="64">
           <template #default="scope">
-            <el-avatar :size="42" :src="scope.row.userAvatar || scope.row.avatar">{{ avatarInitial(scope.row.nickname) }}</el-avatar>
+            <el-avatar :size="32" :src="scope.row.userAvatar || scope.row.avatar">{{ avatarInitial(scope.row.nickname) }}</el-avatar>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('nickname')" align="center" prop="nickname" min-width="130" show-overflow-tooltip />
-        <el-table-column :label="bt('tour')" align="center" prop="tourName" min-width="220" show-overflow-tooltip />
-        <el-table-column :label="bt('orderNo')" align="center" min-width="170">
+        <el-table-column :label="bt('nickname')" prop="nickname" min-width="130" show-overflow-tooltip />
+        <el-table-column :label="bt('tour')" prop="tourName" min-width="220" show-overflow-tooltip />
+        <el-table-column :label="bt('orderNo')" min-width="170">
           <template #default="scope">
             <template v-if="scope.row.orderId">
               <el-link
@@ -81,13 +68,13 @@
               >
                 {{ orderNos[String(scope.row.orderId)] }}
               </el-link>
-              <span v-else class="muted">{{ bt('orderIdShort', { id: scope.row.orderId }) }}</span>
+              <span v-else class="bht-cell-sub">{{ bt('orderIdShort', { id: scope.row.orderId }) }}</span>
             </template>
-            <span v-else class="muted">{{ scope.row.source === 1 ? bt('addedByStaff') : '-' }}</span>
+            <span v-else class="bht-cell-sub">{{ scope.row.source === 1 ? bt('addedByStaff') : '-' }}</span>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('title')" align="center" prop="title" min-width="180" show-overflow-tooltip />
-        <el-table-column :label="bt('content')" align="center" prop="content" min-width="260" show-overflow-tooltip />
+        <el-table-column :label="bt('title')" prop="title" min-width="180" show-overflow-tooltip />
+        <el-table-column :label="bt('content')" prop="content" min-width="260" show-overflow-tooltip />
         <el-table-column :label="bt('rating')" align="center" width="150">
           <template #default="scope">
             <el-rate :model-value="scope.row.rating" disabled />
@@ -95,12 +82,12 @@
         </el-table-column>
         <el-table-column :label="bt('source')" align="center" prop="source" width="120">
           <template #default="scope">
-            <el-tag :type="scope.row.source === 2 ? 'success' : 'info'">{{ sourceLabel(scope.row.source) }}</el-tag>
+            <el-tag size="small" :type="scope.row.source === 2 ? 'success' : 'info'">{{ sourceLabel(scope.row.source) }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column :label="bt('status')" align="center" prop="status" width="120">
           <template #default="scope">
-            <el-tag :type="statusTagType(scope.row.status)">{{ statusLabel(scope.row.status) }}</el-tag>
+            <el-tag size="small" :type="statusTagType(scope.row.status)">{{ statusLabel(scope.row.status) }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column :label="bt('featured')" align="center" prop="featured" width="110">
@@ -119,34 +106,14 @@
             {{ scope.row.publishedAt ? parseTime(scope.row.publishedAt) : '-' }}
           </template>
         </el-table-column>
-        <el-table-column :label="bt('action')" align="center" fixed="right" width="210">
+        <el-table-column :label="bt('action')" align="center" fixed="right" width="200">
           <template #default="scope">
-            <el-tooltip v-if="showAuditActions(scope.row)" :content="bt('approve')" placement="top">
-              <el-button
-                v-hasPermi="['boxhilltravel_manager:review:audit']"
-                link
-                type="primary"
-                icon="Check"
-                :disabled="scope.row.status === 1"
-                @click="handleApprove(scope.row)"
-              />
-            </el-tooltip>
-            <el-tooltip v-if="showAuditActions(scope.row)" :content="bt('reject')" placement="top">
-              <el-button
-                v-hasPermi="['boxhilltravel_manager:review:audit']"
-                link
-                type="primary"
-                icon="Close"
-                :disabled="scope.row.status === 2"
-                @click="handleReject(scope.row)"
-              />
-            </el-tooltip>
-            <el-tooltip :content="bt('edit')" placement="top">
-              <el-button v-hasPermi="['boxhilltravel_manager:review:edit']" link type="primary" icon="Edit" @click="handleUpdate(scope.row)" />
-            </el-tooltip>
-            <el-tooltip :content="bt('delete')" placement="top">
-              <el-button v-hasPermi="['boxhilltravel_manager:review:remove']" link type="primary" icon="Delete" @click="handleDelete(scope.row)" />
-            </el-tooltip>
+            <div class="bht-row-actions">
+              <el-button v-if="showAuditActions(scope.row)" v-hasPermi="['boxhilltravel_manager:review:audit']" link type="primary" :disabled="scope.row.status === 1" @click="handleApprove(scope.row)">{{ bt('approve') }}</el-button>
+              <el-button v-if="showAuditActions(scope.row)" v-hasPermi="['boxhilltravel_manager:review:audit']" link type="primary" :disabled="scope.row.status === 2" @click="handleReject(scope.row)">{{ bt('reject') }}</el-button>
+              <el-button v-hasPermi="['boxhilltravel_manager:review:edit']" link type="primary" @click="handleUpdate(scope.row)">{{ bt('edit') }}</el-button>
+              <el-button v-hasPermi="['boxhilltravel_manager:review:remove']" link type="danger" @click="handleDelete(scope.row)">{{ bt('delete') }}</el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -466,11 +433,6 @@ onMounted(() => {
 <style scoped>
 .boxhilltravel_manager-review-page :deep(.el-rate) {
   justify-content: center;
-}
-
-.muted {
-  color: var(--el-text-color-secondary);
-  font-size: 12px;
 }
 
 .avatar-url-editor {

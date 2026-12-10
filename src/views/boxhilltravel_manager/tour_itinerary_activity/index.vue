@@ -1,23 +1,10 @@
 <template>
   <div class="p-2 page-shell boxhilltravel_manager-tour_itinerary_activity-page">
-    <div class="search-wrap">
-      <el-card shadow="hover" class="search-panel" :class="{ 'is-collapsed': !showSearch }">
-        <template #header>
-          <div class="panel-heading search-panel-toggle" @click.stop="showSearch = !showSearch">
-            <div><h3>{{ bt('filters') }}</h3></div>
-          </div>
-        </template>
-        <el-form ref="queryFormRef" :model="queryParams" :inline="true" class="query-form">
-            <el-form-item :label="bt('title')" prop="title">
-              <el-input v-model="queryParams.title" :placeholder="bt('enterTitle')" clearable @keyup.enter="handleQuery" />
-            </el-form-item>
-            <el-form-item>
-              <el-button type="primary" icon="Search" @click="handleQuery">{{ bt('search') }}</el-button>
-              <el-button icon="Refresh" @click="resetQuery">{{ bt('reset') }}</el-button>
-            </el-form-item>
-        </el-form>
-      </el-card>
-    </div>
+    <bht-filter-panel ref="queryFormRef" v-model:show="showSearch" :model="queryParams" @search="handleQuery" @reset="resetQuery">
+      <el-form-item :label="bt('title')" prop="title">
+        <el-input v-model="queryParams.title" :placeholder="bt('enterTitle')" clearable @keyup.enter="handleQuery" />
+      </el-form-item>
+    </bht-filter-panel>
 
     <el-card shadow="hover" class="table-panel">
       <template #header>
@@ -27,17 +14,17 @@
           </div>
           <div class="toolbar-actions">
             <el-button type="primary" plain icon="Plus" @click="handleAdd" v-hasPermi="['boxhilltravel_manager:tour_itinerary_activity:add']">{{ bt('add') }}</el-button>
-            <el-button type="success" plain icon="Edit" :disabled="single" @click="handleUpdate()" v-hasPermi="['boxhilltravel_manager:tour_itinerary_activity:edit']">{{ bt('edit') }}</el-button>
-            <el-button type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()" v-hasPermi="['boxhilltravel_manager:tour_itinerary_activity:remove']">{{ bt('delete') }}</el-button>
+            <el-button v-if="!single" type="success" plain icon="Edit" @click="handleUpdate()" v-hasPermi="['boxhilltravel_manager:tour_itinerary_activity:edit']">{{ bt('edit') }}</el-button>
+            <el-button v-if="!multiple" type="danger" plain icon="Delete" @click="handleDelete()" v-hasPermi="['boxhilltravel_manager:tour_itinerary_activity:remove']">{{ bt('delete') }} ({{ ids.length }})</el-button>
             <right-toolbar v-model:show-search="showSearch" :search="false" @query-table="getList"></right-toolbar>
           </div>
         </div>
       </template>
 
       <el-table v-loading="loading" border class="data-table" :data="tour_itinerary_activityList" @selection-change="handleSelectionChange">
-        <el-table-column type="selection" width="55" align="center" />
-        <el-table-column :label="bt('title')" align="center" prop="title" />
-        <el-table-column :label="bt('description')" align="center" prop="description" :show-overflow-tooltip="true" />
+        <el-table-column type="selection" width="44" align="center" />
+        <el-table-column :label="bt('title')" prop="title" min-width="180" show-overflow-tooltip />
+        <el-table-column :label="bt('description')" prop="description" min-width="240" :show-overflow-tooltip="true" />
         <el-table-column :label="bt('activityIcon')" align="center" prop="activityIcon">
           <template #default="scope">
             <el-tooltip v-if="findActivityIcon(scope.row.activityIcon)" :content="activityIconLabel(scope.row.activityIcon)" placement="top">
@@ -49,17 +36,17 @@
             <span v-else>-</span>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('subtitles')" align="center" prop="subtitle">
+        <el-table-column :label="bt('subtitles')" prop="subtitle" min-width="180">
           <template #default="scope">
             <div v-if="parseSubtitleValues(scope.row.subtitle).length" class="subtitle-tags">
-              <el-tag v-for="subtitle in parseSubtitleValues(scope.row.subtitle)" :key="subtitle" type="info">
+              <el-tag v-for="subtitle in parseSubtitleValues(scope.row.subtitle)" :key="subtitle" size="small" type="info">
                 {{ subtitle }}
               </el-tag>
             </div>
             <span v-else>-</span>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('sortOrder')" align="center" prop="sortOrder" />
+        <el-table-column :label="bt('sortOrder')" align="center" prop="sortOrder" width="90" />
         <el-table-column :label="bt('showInPreview')" align="center" prop="showInPreview">
           <template #default="scope">
             <el-switch
@@ -70,14 +57,12 @@
             />
           </template>
         </el-table-column>
-        <el-table-column :label="bt('actions')" align="center" class-name="small-padding fixed-width" :min-width="200">
+        <el-table-column fixed="right" :label="bt('actions')" align="center" width="130">
           <template #default="scope">
-            <el-tooltip :content="bt('edit')" placement="top">
-              <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['boxhilltravel_manager:tour_itinerary_activity:edit']"></el-button>
-            </el-tooltip>
-            <el-tooltip :content="bt('delete')" placement="top">
-              <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['boxhilltravel_manager:tour_itinerary_activity:remove']"></el-button>
-            </el-tooltip>
+            <div class="bht-row-actions">
+              <el-button link type="primary" @click="handleUpdate(scope.row)" v-hasPermi="['boxhilltravel_manager:tour_itinerary_activity:edit']">{{ bt('edit') }}</el-button>
+              <el-button link type="danger" @click="handleDelete(scope.row)" v-hasPermi="['boxhilltravel_manager:tour_itinerary_activity:remove']">{{ bt('delete') }}</el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -143,7 +128,8 @@ import ActivityIconGlyph from './components/ActivityIconGlyph.vue';
 import ActivityIconSelect from './components/ActivityIconSelect.vue';
 import { findActivityIcon } from './components/activityIcons';
 import { activityIconText } from './components/activityIconText';
-import {  addTour_itinerary_activity,
+import {
+  addTour_itinerary_activity,
   delTour_itinerary_activity,
   getTour_itinerary_activity,
   listTour_itinerary_activity,

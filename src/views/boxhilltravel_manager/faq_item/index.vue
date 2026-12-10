@@ -1,38 +1,25 @@
 <template>
   <div class="p-2 page-shell boxhilltravel_manager-faq_item-page">
-    <div class="search-wrap">
-      <el-card shadow="hover" class="search-panel" :class="{ 'is-collapsed': !showSearch }">
-        <template #header>
-          <div class="panel-heading search-panel-toggle" @click.stop="showSearch = !showSearch">
-            <div><h3>{{ bt('faqItemFilters') }}</h3></div>
-          </div>
-        </template>
-        <el-form ref="queryFormRef" :model="queryParams" :inline="true" class="query-form">
-          <el-form-item :label="bt('module')" prop="module">
-            <el-select v-model="queryParams.module" :placeholder="bt('module')" clearable @change="handleQueryModuleChange">
-              <el-option v-for="dict in holidays_faq_module" :key="dict.value" :label="dict.label" :value="toModuleValue(dict.value)" />
-            </el-select>
-          </el-form-item>
-          <el-form-item :label="bt('group')" prop="groupId">
-            <el-select v-model="queryParams.groupId" :placeholder="bt('group')" clearable filterable>
-              <el-option v-for="group in queryGroupOptions" :key="group.id" :label="group.groupName" :value="group.id" />
-            </el-select>
-          </el-form-item>
-          <el-form-item :label="bt('question')" prop="question">
-            <el-input v-model="queryParams.question" :placeholder="bt('question')" clearable @keyup.enter="handleQuery" />
-          </el-form-item>
-          <el-form-item :label="bt('status')" prop="status">
-            <el-select v-model="queryParams.status" :placeholder="bt('status')" clearable>
-              <el-option v-for="item in statusOptions" :key="item.value" :label="item.label" :value="item.value" />
-            </el-select>
-          </el-form-item>
-          <el-form-item>
-            <el-button type="primary" icon="Search" @click="handleQuery">{{ bt('search') }}</el-button>
-            <el-button icon="Refresh" @click="resetQuery">{{ bt('reset') }}</el-button>
-          </el-form-item>
-        </el-form>
-      </el-card>
-    </div>
+    <bht-filter-panel ref="queryFormRef" v-model:show="showSearch" :model="queryParams" @search="handleQuery" @reset="resetQuery">
+      <el-form-item :label="bt('module')" prop="module">
+        <el-select v-model="queryParams.module" :placeholder="bt('anyStatus')" clearable @change="handleQueryModuleChange">
+          <el-option v-for="dict in holidays_faq_module" :key="dict.value" :label="dict.label" :value="toModuleValue(dict.value)" />
+        </el-select>
+      </el-form-item>
+      <el-form-item :label="bt('group')" prop="groupId">
+        <el-select v-model="queryParams.groupId" :placeholder="bt('anyStatus')" clearable filterable>
+          <el-option v-for="group in queryGroupOptions" :key="group.id" :label="group.groupName" :value="group.id" />
+        </el-select>
+      </el-form-item>
+      <el-form-item :label="bt('question')" prop="question">
+        <el-input v-model="queryParams.question" :placeholder="bt('question')" clearable @keyup.enter="handleQuery" />
+      </el-form-item>
+      <el-form-item :label="bt('status')" prop="status">
+        <el-select v-model="queryParams.status" :placeholder="bt('anyStatus')" clearable>
+          <el-option v-for="item in statusOptions" :key="item.value" :label="item.label" :value="item.value" />
+        </el-select>
+      </el-form-item>
+    </bht-filter-panel>
 
     <el-card shadow="hover" class="table-panel">
       <template #header>
@@ -42,23 +29,23 @@
           </div>
           <div class="toolbar-actions">
             <el-button v-hasPermi="['boxhilltravel_manager:faq_item:add']" type="primary" plain icon="Plus" @click="handleAdd">{{ bt('add') }}</el-button>
-            <el-button v-hasPermi="['boxhilltravel_manager:faq_item:edit']" type="success" plain icon="Edit" :disabled="single" @click="handleUpdate()">{{ bt('edit') }}</el-button>
-            <el-button v-hasPermi="['boxhilltravel_manager:faq_item:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()">{{ bt('delete') }}</el-button>
+            <el-button v-if="!single" v-hasPermi="['boxhilltravel_manager:faq_item:edit']" type="success" plain icon="Edit" @click="handleUpdate()">{{ bt('edit') }}</el-button>
+            <el-button v-if="!multiple" v-hasPermi="['boxhilltravel_manager:faq_item:remove']" type="danger" plain icon="Delete" @click="handleDelete()">{{ bt('delete') }} ({{ ids.length }})</el-button>
             <right-toolbar v-model:show-search="showSearch" :search="false" @query-table="getList"></right-toolbar>
           </div>
         </div>
       </template>
 
       <el-table v-loading="loading" border class="data-table" :data="faqItemList" @selection-change="handleSelectionChange">
-        <el-table-column type="selection" width="55" align="center" />
+        <el-table-column type="selection" width="44" align="center" />
         <el-table-column :label="bt('module')" align="center" prop="module" width="150">
           <template #default="scope">
             <dict-tag :options="holidays_faq_module" :value="scope.row.module" />
           </template>
         </el-table-column>
-        <el-table-column :label="bt('group')" align="center" prop="groupName" min-width="160" show-overflow-tooltip />
-        <el-table-column :label="bt('question')" align="center" prop="question" min-width="240" show-overflow-tooltip />
-        <el-table-column :label="bt('answer')" align="center" prop="answer" min-width="280" show-overflow-tooltip />
+        <el-table-column :label="bt('group')" prop="groupName" min-width="160" show-overflow-tooltip />
+        <el-table-column :label="bt('question')" prop="question" min-width="240" show-overflow-tooltip />
+        <el-table-column :label="bt('answer')" prop="answer" min-width="280" show-overflow-tooltip />
         <el-table-column :label="bt('sort')" align="center" prop="sortOrder" width="90" />
         <el-table-column :label="bt('status')" align="center" prop="status" width="110">
           <template #default="scope">
@@ -70,15 +57,13 @@
             />
           </template>
         </el-table-column>
-        <el-table-column :label="bt('remark')" align="center" prop="remark" min-width="150" show-overflow-tooltip />
+        <el-table-column :label="bt('remark')" prop="remark" min-width="150" show-overflow-tooltip />
         <el-table-column :label="bt('actions')" align="center" fixed="right" width="130">
           <template #default="scope">
-            <el-tooltip :content="bt('edit')" placement="top">
-              <el-button v-hasPermi="['boxhilltravel_manager:faq_item:edit']" link type="primary" icon="Edit" @click="handleUpdate(scope.row)" />
-            </el-tooltip>
-            <el-tooltip :content="bt('delete')" placement="top">
-              <el-button v-hasPermi="['boxhilltravel_manager:faq_item:remove']" link type="primary" icon="Delete" @click="handleDelete(scope.row)" />
-            </el-tooltip>
+            <div class="bht-row-actions">
+              <el-button v-hasPermi="['boxhilltravel_manager:faq_item:edit']" link type="primary" @click="handleUpdate(scope.row)">{{ bt('edit') }}</el-button>
+              <el-button v-hasPermi="['boxhilltravel_manager:faq_item:remove']" link type="danger" @click="handleDelete(scope.row)">{{ bt('delete') }}</el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>

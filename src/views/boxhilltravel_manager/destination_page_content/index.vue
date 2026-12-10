@@ -1,99 +1,78 @@
 <template>
-  <div class="p-2 destination-page-content-page">
-    <el-card v-show="showSearch" shadow="hover" class="mb-3">
-      <el-form ref="queryFormRef" :model="queryParams" :inline="true">
-        <el-form-item :label="bt('country')" prop="destinationName">
-          <el-input v-model="queryParams.destinationName" :placeholder="bt('searchCountry')" clearable @keyup.enter="handleQuery" />
-        </el-form-item>
-        <el-form-item :label="bt('status')" prop="status">
-          <el-select v-model="queryParams.status" :placeholder="bt('all')" clearable class="!w-36">
-            <el-option :label="bt('draft')" :value="0" />
-            <el-option :label="bt('published')" :value="1" />
-          </el-select>
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" icon="Search" @click="handleQuery">{{ bt('search') }}</el-button>
-          <el-button icon="Refresh" @click="resetQuery">{{ bt('reset') }}</el-button>
-        </el-form-item>
-      </el-form>
-    </el-card>
+  <div class="p-2 page-shell destination-page-content-page">
+    <bht-filter-panel ref="queryFormRef" v-model:show="showSearch" :model="queryParams" @search="handleQuery" @reset="resetQuery">
+      <el-form-item :label="bt('country')" prop="destinationName">
+        <el-input v-model="queryParams.destinationName" :placeholder="bt('searchCountry')" clearable @keyup.enter="handleQuery" />
+      </el-form-item>
+      <el-form-item :label="bt('status')" prop="status">
+        <el-select v-model="queryParams.status" :placeholder="bt('anyStatus')" clearable>
+          <el-option :label="bt('draft')" :value="0" />
+          <el-option :label="bt('published')" :value="1" />
+        </el-select>
+      </el-form-item>
+    </bht-filter-panel>
 
-    <el-card shadow="hover">
+    <el-card shadow="hover" class="table-panel">
       <template #header>
-        <div class="flex items-center justify-between">
-          <span class="text-base font-semibold">{{ bt('destinationPageContent') }}</span>
-          <div class="flex items-center gap-2">
+        <div class="toolbar-shell">
+          <div class="table-heading">
+            <h3>{{ bt('destinationPageContent') }}</h3>
+          </div>
+          <div class="toolbar-actions">
             <el-button v-hasPermi="['boxhilltravel_manager:destination_page_content:add']" type="primary" plain icon="Plus" @click="handleAdd">{{ bt('add') }}</el-button>
-            <el-button
-              v-hasPermi="['boxhilltravel_manager:destination_page_content:remove']"
-              type="danger"
-              plain
-              icon="Delete"
-              :disabled="multiple"
-              @click="handleDelete()"
-            >
-              Delete
-            </el-button>
-            <right-toolbar v-model:show-search="showSearch" @query-table="getList"></right-toolbar>
+            <el-button v-if="!multiple" v-hasPermi="['boxhilltravel_manager:destination_page_content:remove']" type="danger" plain icon="Delete" @click="handleDelete()">{{ bt('delete') }} ({{ ids.length }})</el-button>
+            <right-toolbar v-model:show-search="showSearch" :search="false" @query-table="getList"></right-toolbar>
           </div>
         </div>
       </template>
 
-      <el-table v-loading="loading" :data="contentList" border @selection-change="handleSelectionChange">
-        <el-table-column type="selection" width="55" align="center" />
-        <el-table-column :label="bt('cover')" align="center" width="88">
+      <el-table v-loading="loading" class="data-table" :data="contentList" border @selection-change="handleSelectionChange">
+        <el-table-column type="selection" width="44" align="center" />
+        <el-table-column :label="bt('cover')" align="center" width="72">
           <template #default="scope">
-            <image-preview v-if="scope.row.destinationImageUrl" :src="scope.row.destinationImageUrl" :width="52" :height="52" />
+            <image-preview v-if="scope.row.destinationImageUrl" :src="scope.row.destinationImageUrl" :width="48" :height="36" />
             <span v-else>-</span>
           </template>
         </el-table-column>
         <el-table-column :label="bt('country')" min-width="180" show-overflow-tooltip>
           <template #default="scope">
-            <div class="font-medium text-[var(--el-text-color-primary)]">{{ scope.row.destinationNameEn || scope.row.destinationName || '-' }}</div>
-            <div class="text-xs text-[var(--el-text-color-secondary)]">{{ scope.row.regionNameEn || scope.row.regionName || '-' }}</div>
+            <span class="bht-cell-main">{{ scope.row.destinationNameEn || scope.row.destinationName || '-' }}</span>
+            <span class="bht-cell-sub">{{ scope.row.regionNameEn || scope.row.regionName || '-' }}</span>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('currency')" min-width="110" show-overflow-tooltip>
+        <el-table-column :label="bt('currency')" min-width="100" show-overflow-tooltip>
           <template #default="scope">{{ getDictLabel(currencyOptions, scope.row.currencyDictValue) }}</template>
         </el-table-column>
-        <el-table-column :label="bt('language')" min-width="120" show-overflow-tooltip>
+        <el-table-column :label="bt('language')" min-width="100" show-overflow-tooltip>
           <template #default="scope">{{ getDictLabel(languageOptions, scope.row.languageDictValue) }}</template>
         </el-table-column>
-        <el-table-column :label="bt('timeZone')" min-width="120" show-overflow-tooltip>
+        <el-table-column :label="bt('timeZone')" min-width="100" show-overflow-tooltip>
           <template #default="scope">{{ getDictLabel(timeZoneOptions, scope.row.timeZoneDictValue) }}</template>
         </el-table-column>
         <el-table-column :label="bt('status')" align="center" width="105">
           <template #default="scope">
-            <el-tag :type="Number(scope.row.status) === 1 ? 'success' : 'info'">{{ Number(scope.row.status) === 1 ? bt('published') : bt('draft') }}</el-tag>
+            <el-tag size="small" :type="Number(scope.row.status) === 1 ? 'success' : 'info'">{{ Number(scope.row.status) === 1 ? bt('published') : bt('draft') }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('completeness')" align="center" width="150">
+        <el-table-column :label="bt('completeness')" align="center" width="130">
           <template #default="scope">
             <el-tooltip :content="getMissingText(toRow(scope.row))" placement="top">
               <el-progress :percentage="scope.row.completeness || 0" :stroke-width="8" />
             </el-tooltip>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('updated')" align="center" prop="updateTime" width="165">
+        <el-table-column :label="bt('updated')" align="center" prop="updateTime" width="150">
           <template #default="scope">{{ parseTime(scope.row.updateTime, '{y}-{m}-{d} {h}:{i}') }}</template>
         </el-table-column>
-        <el-table-column :label="bt('actions')" align="center" width="170" fixed="right">
+        <el-table-column :label="bt('actions')" align="center" width="190" fixed="right">
           <template #default="scope">
-            <el-tooltip :content="bt('edit')" placement="top">
-              <el-button v-hasPermi="['boxhilltravel_manager:destination_page_content:edit']" link type="primary" icon="Edit" @click="handleUpdate(scope.row)" />
-            </el-tooltip>
-            <el-tooltip :content="Number(scope.row.status) === 1 ? bt('unpublish') : bt('publish')" placement="top">
-              <el-button
-                v-hasPermi="['boxhilltravel_manager:destination_page_content:edit']"
-                link
-                type="primary"
-                :icon="Number(scope.row.status) === 1 ? 'Close' : 'Promotion'"
-                @click="handleChangeStatus(toRow(scope.row))"
-              />
-            </el-tooltip>
-            <el-tooltip :content="bt('delete')" placement="top">
-              <el-button v-hasPermi="['boxhilltravel_manager:destination_page_content:remove']" link type="primary" icon="Delete" @click="handleDelete(scope.row)" />
-            </el-tooltip>
+            <div class="bht-row-actions">
+              <el-button v-hasPermi="['boxhilltravel_manager:destination_page_content:edit']" link type="primary" @click="handleUpdate(scope.row)">{{ bt('edit') }}</el-button>
+              <el-button v-hasPermi="['boxhilltravel_manager:destination_page_content:edit']" link type="primary" @click="handleChangeStatus(toRow(scope.row))">
+                {{ Number(scope.row.status) === 1 ? bt('unpublish') : bt('publish') }}
+              </el-button>
+              <el-button v-hasPermi="['boxhilltravel_manager:destination_page_content:remove']" link type="danger" @click="handleDelete(scope.row)">{{ bt('delete') }}</el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -210,10 +189,10 @@
       <template #footer>
         <div class="dialog-footer">
           <!-- Editing a published page: "Save" keeps it published. "Save draft" used to unpublish it silently (holidays #97). -->
-          <el-button v-if="!form.id || Number(form.status) !== 1" :loading="buttonLoading" @click="submitForm(0)">{{ bt('saveDraft') }}</el-button>
-          <el-button v-if="form.id && Number(form.status) === 1" :loading="buttonLoading" type="primary" @click="submitForm(1)">{{ bt('teSave') }}</el-button>
-          <el-button v-else :loading="buttonLoading" type="primary" @click="submitForm(1)">{{ bt('publish') }}</el-button>
-          <el-button @click="cancel">{{ bt('cancel') }}</el-button>
+            <el-button v-if="!form.id || Number(form.status) !== 1" :loading="buttonLoading" @click="submitForm(0)">{{ bt('saveDraft') }}</el-button>
+            <el-button v-if="form.id && Number(form.status) === 1" :loading="buttonLoading" type="primary" @click="submitForm(1)">{{ bt('teSave') }}</el-button>
+            <el-button v-else :loading="buttonLoading" type="primary" @click="submitForm(1)">{{ bt('publish') }}</el-button>
+            <el-button @click="cancel">{{ bt('cancel') }}</el-button>
         </div>
       </template>
     </el-dialog>

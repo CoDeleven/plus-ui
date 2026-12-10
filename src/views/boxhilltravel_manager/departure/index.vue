@@ -1,25 +1,12 @@
 <template>
   <div class="p-2 page-shell boxhilltravel_manager-departure-page">
-    <div class="search-wrap">
-      <el-card shadow="hover" class="search-panel" :class="{ 'is-collapsed': !showSearch }">
-        <template #header>
-          <div class="panel-heading search-panel-toggle" @click.stop="showSearch = !showSearch">
-            <div><h3>{{ bt('filters') }}</h3></div>
-          </div>
-        </template>
-        <el-form ref="queryFormRef" :model="queryParams" :inline="true" class="query-form">
-          <el-form-item :label="bt('status')" prop="status">
-            <el-select v-model="queryParams.status" :placeholder="bt('selectStatus')" clearable>
-              <el-option v-for="item in departureStatusOptions" :key="item.value" :label="item.label" :value="item.value" />
-            </el-select>
-          </el-form-item>
-          <el-form-item>
-            <el-button type="primary" icon="Search" @click="handleQuery">{{ bt('search') }}</el-button>
-            <el-button icon="Refresh" @click="resetQuery">{{ bt('reset') }}</el-button>
-          </el-form-item>
-        </el-form>
-      </el-card>
-    </div>
+    <bht-filter-panel ref="queryFormRef" v-model:show="showSearch" :model="queryParams" @search="handleQuery" @reset="resetQuery">
+      <el-form-item :label="bt('status')" prop="status">
+        <el-select v-model="queryParams.status" :placeholder="bt('anyStatus')" clearable>
+          <el-option v-for="item in departureStatusOptions" :key="item.value" :label="item.label" :value="item.value" />
+        </el-select>
+      </el-form-item>
+    </bht-filter-panel>
 
     <el-card shadow="hover" class="table-panel">
       <template #header>
@@ -28,26 +15,9 @@
             <h3>{{ bt('departureList') }}{{ lockedTourName ? ' - ' + lockedTourName : '' }}</h3>
           </div>
           <div class="toolbar-actions">
-            <el-button v-hasPermi="['boxhilltravel_manager:departure:add']" type="primary" plain icon="Plus" @click="handleAdd">
-              {{ bt('add') }}</el-button>
-            <el-button
-              v-hasPermi="['boxhilltravel_manager:departure:edit']"
-              type="success"
-              plain
-              icon="Edit"
-              :disabled="single"
-              @click="handleUpdate()"
-            >
-              {{ bt('edit') }}</el-button>
-            <el-button
-              v-hasPermi="['boxhilltravel_manager:departure:remove']"
-              type="danger"
-              plain
-              icon="Delete"
-              :disabled="multiple"
-              @click="handleDelete()"
-            >
-              {{ bt('delete') }}</el-button>
+            <el-button v-hasPermi="['boxhilltravel_manager:departure:add']" type="primary" plain icon="Plus" @click="handleAdd">{{ bt('add') }}</el-button>
+            <el-button v-if="!single" v-hasPermi="['boxhilltravel_manager:departure:edit']" type="success" plain icon="Edit" @click="handleUpdate()">{{ bt('edit') }}</el-button>
+            <el-button v-if="!multiple" v-hasPermi="['boxhilltravel_manager:departure:remove']" type="danger" plain icon="Delete" @click="handleDelete()">{{ bt('delete') }} ({{ ids.length }})</el-button>
             <right-toolbar v-model:show-search="showSearch" :search="false" @query-table="getList"></right-toolbar>
           </div>
         </div>
@@ -59,7 +29,7 @@
       </div>
 
       <el-table v-loading="loading" border class="data-table" :data="shownDepartures" @selection-change="handleSelectionChange">
-        <el-table-column type="selection" width="55" align="center" />
+        <el-table-column type="selection" width="44" align="center" />
         <el-table-column :label="bt('id')" align="center" prop="id" width="70" />
         <el-table-column :label="bt('departureDate')" align="center" prop="departureDate" width="120">
           <template #default="scope">
@@ -81,8 +51,8 @@
         <el-table-column :label="bt('minimumGroupSize')" align="center" prop="minCapacity" />
         <el-table-column :label="bt('bookedSeats')" align="center" prop="bookedCount" />
         <el-table-column :label="bt('remainingSeats')" align="center" prop="availableCount" />
-        <el-table-column :label="bt('originalPrice')" align="center" prop="basePrice" />
-        <el-table-column :label="bt('price')" align="center" prop="salePrice" />
+        <el-table-column :label="bt('originalPrice')" align="right" prop="basePrice" />
+        <el-table-column :label="bt('price')" align="right" prop="salePrice" />
         <el-table-column :label="bt('discount')" align="center" min-width="150">
           <template #default="scope">{{ discountLabel(scope.row.basePrice, scope.row.salePrice) }}</template>
         </el-table-column>
@@ -91,27 +61,13 @@
             <span>{{ departureStatusLabel(scope.row.status) }}</span>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('remark')" align="center" prop="remark" show-overflow-tooltip />
-        <el-table-column :label="bt('actions')" align="center" class-name="small-padding fixed-width">
+        <el-table-column :label="bt('remark')" prop="remark" min-width="140" show-overflow-tooltip />
+        <el-table-column fixed="right" :label="bt('actions')" align="center" width="130">
           <template #default="scope">
-            <el-tooltip :content="bt('edit')" placement="top">
-              <el-button
-                v-hasPermi="['boxhilltravel_manager:departure:edit']"
-                link
-                type="primary"
-                icon="Edit"
-                @click="handleUpdate(scope.row)"
-              />
-            </el-tooltip>
-            <el-tooltip :content="bt('delete')" placement="top">
-              <el-button
-                v-hasPermi="['boxhilltravel_manager:departure:remove']"
-                link
-                type="primary"
-                icon="Delete"
-                @click="handleDelete(scope.row)"
-              />
-            </el-tooltip>
+            <div class="bht-row-actions">
+              <el-button v-hasPermi="['boxhilltravel_manager:departure:edit']" link type="primary" @click="handleUpdate(scope.row)">{{ bt('edit') }}</el-button>
+              <el-button v-hasPermi="['boxhilltravel_manager:departure:remove']" link type="danger" @click="handleDelete(scope.row)">{{ bt('delete') }}</el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>

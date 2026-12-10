@@ -1,0 +1,166 @@
+/*
+ * BoxHillTravel list pages: one look for every filter card and table.
+ * The standard is Tours > Tour List (src/views/boxhilltravel_manager/tour/index.vue).
+ * Filter card markup comes from src/components/BhtFilterPanel.
+ */
+
+// --- Filter card: labels on top, 4 equal columns, buttons at the right ---
+.bht-filter-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 16px;
+  align-items: end;
+}
+
+.bht-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px 16px;
+  align-items: end;
+  min-width: 0;
+}
+
+.bht-filter-more-fields {
+  display: contents;
+}
+
+/* A field that needs two columns (date ranges) */
+.bht-filter-grid .bht-filter-span-2 {
+  grid-column: span 2;
+}
+
+.el-form.bht-filter-form .el-form-item {
+  margin: 0 0 8px;
+  min-width: 0;
+}
+
+.el-form.bht-filter-form .el-form-item .el-form-item__label {
+  font-weight: 400;
+  font-size: 13px;
+  line-height: 20px;
+  margin-bottom: 4px;
+  padding: 0;
+  color: var(--el-text-color-regular);
+}
+
+.bht-filter-form .el-input,
+.bht-filter-form .el-select,
+.bht-filter-form .el-cascader,
+.bht-filter-form .el-input-number,
+.bht-filter-form .el-date-editor.el-input,
+.bht-filter-form .el-date-editor.el-input__wrapper,
+.bht-filter-form .el-date-editor--daterange,
+.bht-filter-form .el-date-editor--datetimerange {
+  width: 100%;
+}
+
+.bht-filter-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-bottom: 8px;
+  white-space: nowrap;
+}
+
+.bht-filter-actions .el-button + .el-button {
+  margin-left: 0;
+}
+
+.bht-filter-more {
+  margin-right: 4px;
+}
+
+@media (max-width: 1100px) {
+  .bht-filter-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bht-filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .bht-filter-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bht-filter-grid .bht-filter-span-2 {
+    grid-column: auto;
+  }
+
+  .bht-filter-actions {
+    flex-wrap: wrap;
+  }
+}
+
+// --- Table cells: one text size; an optional second line in one secondary style ---
+.data-table .el-table__header .cell {
+  white-space: nowrap;
+}
+
+/* Main text of a cell that has a second line (name, title, order no.) */
+.bht-cell-main {
+  display: block;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.35;
+  color: var(--el-text-color-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Main text that opens the record */
+a.bht-cell-main,
+.bht-cell-link {
+  color: var(--el-color-primary);
+  cursor: pointer;
+}
+
+a.bht-cell-main:hover,
+.bht-cell-link:hover {
+  text-decoration: underline;
+}
+
+/* Second line under the main text (code, email, English name, date) */
+.bht-cell-sub {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.35;
+  color: var(--el-text-color-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bht-cell-stack {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+/* Row actions: text links "Edit  Delete  More ▾" like Tour List */
+.bht-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.data-table .bht-row-actions .el-button.is-link,
+.bht-row-actions .el-button.is-link {
+  width: auto !important;
+  height: auto !important;
+  min-width: 0 !important;
+  padding: 2px 0 !important;
+  margin-left: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+}
+
+.bht-row-actions .el-button .bht-more-caret {
+  margin-left: 2px;
+  font-size: 12px;
+}
