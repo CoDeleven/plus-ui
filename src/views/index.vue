@@ -161,13 +161,13 @@ import { listOrder } from '@/api/boxhilltravel_manager/order';
 import type { OrderAmount, OrderVO } from '@/api/boxhilltravel_manager/order/types';
 import { listReview } from '@/api/boxhilltravel_manager/review';
 import { menuTitles } from '@/lang/menuTitles';
-import modal from '@/plugins/modal';
 import { resolveMenuPath } from '@/router/menuPath';
 import { useAppStore } from '@/store/modules/app';
 import { usePermissionStore } from '@/store/modules/permission';
 import { useDict } from '@/utils/dict';
 import { checkPermi } from '@/utils/permission';
 import { useBoxhillI18n } from '@/views/boxhilltravel_manager/useBoxhillI18n';
+import { useMenuNav } from '@/views/boxhilltravel_manager/useMenuNav';
 import { enquiryTypeKey } from '@/views/boxhilltravel_manager/contact_us/contactView';
 import { backFromTrip } from '@/views/boxhilltravel_manager/order/orderView';
 import {
@@ -195,6 +195,7 @@ const { bt } = useBoxhillI18n();
 const router = useRouter();
 const appStore = useAppStore();
 const permissionStore = usePermissionStore();
+const { warnUnavailable } = useMenuNav();
 const { holidays_currency_unit } = toRefs<any>(useDict('holidays_currency_unit'));
 
 const today = new Date();
@@ -231,7 +232,7 @@ const pagePath = (page: PageName): string | undefined =>
 const go = (page: PageName, query?: Record<string, string>) => {
   const path = pagePath(page);
   if (path) router.push({ path, query });
-  else modal.msgWarning(bt('homePageNotInMenu'));
+  else warnUnavailable(PAGES[page].key, PAGES[page].perm);
 };
 
 const menuTitle = (key: string) => {

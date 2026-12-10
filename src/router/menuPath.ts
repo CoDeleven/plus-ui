@@ -7,6 +7,7 @@
  * hard-coding `/boxhilltravel_manager/...`.
  */
 import { normalizeMenuComponent } from '@/router/menuLayout';
+import { menuTitleAliases } from '@/lang/menuTitles';
 
 interface MenuNode {
   path: string;
@@ -16,11 +17,32 @@ interface MenuNode {
 
 const joinPath = (parent: string, path: string) => (path.startsWith('/') ? path : `${parent.replace(/\/$/, '')}/${path}`);
 
-/** Normalised component of a menu node (`boxhilltravel_manager/contact_us`), from meta.componentPath or a regrouped title. */
-const componentOf = (node: MenuNode): string => {
-  const fromComponent = normalizeMenuComponent(node.meta?.componentPath);
-  return fromComponent || '';
+/**
+ * Normalised component (`boxhilltravel_manager/contact_us`), also for the spellings the page loader
+ * accepts (`views/…`, `….vue`, `boxhilltravel-tours` anywhere), so a page that opens from the side
+ * menu is always found here too.
+ */
+const looseComponent = (value: unknown): string =>
+  normalizeMenuComponent(
+    String(value ?? '')
+      .trim()
+      .replace(/\.vue$/, '')
+      .replace(/^\/*(src\/)?views\//, '')
+      .replace(/boxhilltravel-tours/g, 'boxhilltravel_manager')
+  );
+
+/** Normalised component of a menu node, from meta.componentPath */
+const componentOf = (node: MenuNode): string => looseComponent(node.meta?.componentPath);
+
+/** Page key of a menu title: a regrouped title is the key itself; a backend name is looked up in the aliases (e.g. 联系我们) */
+const titleKeyOf = (node: MenuNode): string => {
+  const title = String(node.meta?.title ?? '');
+  return menuTitleAliases[title] ?? title;
 };
+
+/** A page menu matches by its component, or (pages only, not directories) by its name */
+const matches = (node: MenuNode, component: string) =>
+  componentOf(node) === component || (!node.children?.length && titleKeyOf(node) === component);
 
 const isUsablePath = (path: string) => Boolean(path) && !path.includes(':') && !/^https?:/i.test(path) && !path.includes('*');
 
@@ -28,7 +50,7 @@ const isUsablePath = (path: string) => Boolean(path) && !path.includes(':') && !
 export const findPathInMenuTree = (nodes: MenuNode[] | undefined, component: string, parentPath = ''): string | undefined => {
   for (const node of nodes ?? []) {
     const path = joinPath(parentPath, node.path ?? '');
-    if (isUsablePath(path) && (componentOf(node) === component || node.meta?.title === component)) return path;
+    if (isUsablePath(path) && matches(node, component)) return path;
     const found = findPathInMenuTree(node.children, component, path);
     if (found) return found;
   }
@@ -37,7 +59,7 @@ export const findPathInMenuTree = (nodes: MenuNode[] | undefined, component: str
 
 /** Path of the registered route (router.getRoutes(), already full paths) whose component is `component`. */
 export const findPathInRegisteredRoutes = (routes: MenuNode[], component: string): string | undefined =>
-  routes.find(route => isUsablePath(route.path) && (componentOf(route) === component || route.meta?.title === component))?.path;
+  routes.find(route => isUsablePath(route.path) && matches(route, component))?.path;
 
 /**
  * Real URL of a menu page, or undefined when this user has no such menu.
@@ -45,6 +67,6 @@ export const findPathInRegisteredRoutes = (routes: MenuNode[], component: string
  * Never guesses a URL: a guessed one is exactly what produced the 404s.
  */
 export const resolveMenuPath = (component: string, sources: { menuTree?: MenuNode[]; registered?: MenuNode[] }): string | undefined => {
-  const key = normalizeMenuComponent(component);
+  const key = looseComponent(component);
   return findPathInMenuTree(sources.menuTree, key) ?? findPathInRegisteredRoutes(sources.registered ?? [], key);
 };
