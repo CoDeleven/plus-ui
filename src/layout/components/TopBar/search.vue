@@ -2,10 +2,12 @@
   <div class="layout-search-dialog">
     <el-dialog
       v-model="state.isShowSearch"
-      width="640px"
+      width="680px"
+      top="9vh"
       destroy-on-close
       append-to-body
       :show-close="false"
+      class="find-anything-dialog"
       @close="handleClose"
       @opened="onDialogOpened"
     >
@@ -14,50 +16,53 @@
         v-model="state.menuQuery"
         size="large"
         clearable
-        :placeholder="$t('layout.menuSearchPlaceholder')"
+        :placeholder="$t('layout.findPlaceholder')"
+        data-testid="find-input"
         @input="querySearch"
         @keydown="handleSearchKeydown"
       >
         <template #prefix>
           <svg-icon class-name="search-icon" icon-class="search" />
         </template>
+        <template #suffix>
+          <el-icon v-if="recordsLoading" class="is-loading find-loading"><Loading /></el-icon>
+        </template>
       </el-input>
 
-      <div v-if="state.menuQuery && state.options.length > 0" class="result-count">
-        {{ $t('layout.resultsFound', { count: state.options.length }) }}
-      </div>
-
       <el-scrollbar wrap-class="layout-search-scrollbar">
-        <div class="result-wrap">
-          <template v-if="state.options.length > 0">
+        <div class="result-wrap" data-testid="find-results">
+          <template v-for="group in groups" :key="group.key">
+            <div class="result-group-title">{{ group.title }}</div>
             <div
-              v-for="(item, index) in state.options"
-              :key="item.path + item.fullTitle"
+              v-for="item in group.items"
+              :key="item.key"
               class="search-item"
-              :class="{ 'is-active': index === state.activeIndex }"
-              :style="activeStyle(index)"
-              @mouseenter="state.activeIndex = index"
-              @mouseleave="state.activeIndex = -1"
+              :class="{ 'is-active': item.index === state.activeIndex }"
+              :data-testid="'find-item-' + group.key"
+              @mouseenter="state.activeIndex = item.index"
               @click="handleSelect(item)"
             >
               <div class="search-item__icon">
-                <svg-icon v-if="item.icon" :icon-class="item.icon" class-name="menu-icon" />
-                <svg-icon v-else icon-class="guide" class-name="menu-icon" />
+                <svg-icon :icon-class="item.icon || 'guide'" class-name="menu-icon" />
               </div>
               <div class="search-item__info">
-                <div class="menu-title" v-html="highlightText(item.fullTitle)"></div>
-                <div class="menu-path" v-html="highlightText(item.path)"></div>
+                <div class="menu-title" v-html="highlightText(item.title)"></div>
+                <div v-if="item.sub" class="menu-path" v-html="highlightText(item.sub)"></div>
               </div>
-              <svg-icon v-show="index === state.activeIndex" icon-class="enter" class-name="search-enter" />
+              <span v-if="item.badge" class="search-item__badge">{{ item.badge }}</span>
+              <svg-icon v-show="item.index === state.activeIndex" icon-class="enter" class-name="search-enter" />
             </div>
           </template>
 
-          <div v-else-if="state.menuQuery" class="empty-state">
+          <div v-if="showTypeMore" class="find-hint">{{ $t('layout.findTypeMore') }}</div>
+          <div v-else-if="recordsLoading && flatItems.length === 0" class="empty-state">
+            <p class="empty-text">{{ $t('layout.findSearching') }}</p>
+          </div>
+          <div v-else-if="state.menuQuery && flatItems.length === 0" class="empty-state" data-testid="find-empty">
             <el-icon class="empty-icon"><Search /></el-icon>
-            <p class="empty-text">
-              {{ $t('layout.noMenuFound', { query: state.menuQuery }) }}
-            </p>
-            <p class="empty-tip">{{ $t('layout.tryOtherKeywords') }}</p>
+            <p class="empty-text">{{ $t('layout.findNothing', { query: state.menuQuery }) }}</p>
+            <p class="empty-tip">{{ $t('layout.findNothingTip') }}</p>
+            <p class="empty-tip">{{ $t('layout.findOrderNameNote') }}</p>
           </div>
         </div>
       </el-scrollbar>
@@ -76,6 +81,10 @@
           <kbd>Esc</kbd>
           {{ $t('layout.close') }}
         </span>
+        <span class="shortcut-item shortcut-open">
+          <kbd>{{ shortcutLabel }}</kbd>
+          {{ $t('layout.findAnything') }}
+        </span>
       </div>
     </el-dialog>
   </div>
@@ -83,12 +92,13 @@
 
 <script setup lang="ts" name="layoutBreadcrumbSearch">
 import type { RouteRecordRaw } from 'vue-router';
-import { Search } from '@element-plus/icons-vue';
+import { useI18n } from 'vue-i18n';
+import { Loading, Search } from '@element-plus/icons-vue';
 import { usePermissionStore } from '@/store/modules/permission';
-import { useSettingsStore } from '@/store/modules/settings';
 import { translateRouteTitle } from '@/utils/i18n';
 import { getNormalPath } from '@/utils/ruoyi';
 import { isHttp } from '@/utils/validate';
+import { useRecordSearch, type FoundRecord } from './recordSearch';
 
 type SearchMenuItem = {
   path: string;
@@ -97,6 +107,21 @@ type SearchMenuItem = {
   fullTitle: string;
   query?: string;
 };
+
+/** One row in the result list: a page, or a record found by useRecordSearch */
+type ResultItem = {
+  key: string;
+  index: number;
+  icon: string;
+  title: string;
+  sub?: string;
+  badge?: string;
+  menu?: SearchMenuItem;
+  record?: FoundRecord;
+};
+
+/** Pages shown above the records once something is typed */
+const MAX_PAGES = 5;
 
 type SearchState = {
   isShowSearch: boolean;
@@ -108,11 +133,12 @@ type SearchState = {
 
 const router = useRouter();
 const permissionStore = usePermissionStore();
-const settingsStore = useSettingsStore();
 const searchInputRef = ref<any>();
+const { t } = useI18n();
+const { results: foundRecords, loading: recordsLoading, search: searchRecords, clear: clearRecords } = useRecordSearch();
+const shortcutLabel = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? '⌘K' : 'Ctrl K';
 
 const routes = computed(() => permissionStore.defaultRoutes);
-const theme = computed(() => settingsStore.theme);
 
 const state = reactive<SearchState>({
   isShowSearch: false,
@@ -144,6 +170,7 @@ const onDialogOpened = () => {
 
 const handleClose = () => {
   searchInputRef.value?.blur?.();
+  clearRecords();
   state.menuQuery = '';
   state.activeIndex = -1;
   state.options = state.menuList;
@@ -187,28 +214,74 @@ const generateRoutes = (routeList: RouteRecordRaw[], basePath = '', prefixTitle:
 
 const querySearch = (query: string) => {
   state.activeIndex = -1;
+  searchRecords(query);
   if (!query) {
     state.options = state.menuList;
     return;
   }
 
-  const keyword = query.toLowerCase();
+  const keyword = query.trim().toLowerCase();
   state.options = state.menuList.filter(item => {
     return item.fullTitle.toLowerCase().includes(keyword) || item.path.toLowerCase().includes(keyword);
   });
 };
 
+const showTypeMore = computed(() => {
+  const q = state.menuQuery.trim();
+  return q.length > 0 && q.length < 2 && state.options.length === 0;
+});
+
+/** Result groups in display order: records first once found (that is what people search for), then pages */
+const groups = computed(() => {
+  let index = 0;
+  const result: { key: string; title: string; items: ResultItem[] }[] = [];
+  const recordGroups: { key: FoundRecord['kind']; title: string }[] = [
+    { key: 'order', title: t('layout.findOrders') },
+    { key: 'tour', title: t('layout.findTours') },
+    { key: 'customer', title: t('layout.findCustomers') },
+    { key: 'message', title: t('layout.findMessages') }
+  ];
+  for (const g of recordGroups) {
+    const found = foundRecords.value.filter(r => r.kind === g.key);
+    if (!found.length) continue;
+    result.push({
+      key: g.key,
+      title: g.title,
+      items: found.map(r => ({ key: g.key + r.id, index: index++, icon: r.icon, title: r.title, sub: r.sub, badge: r.badge, record: r }))
+    });
+  }
+  const pages = state.menuQuery.trim() ? state.options.slice(0, MAX_PAGES) : state.options;
+  if (pages.length) {
+    result.push({
+      key: 'page',
+      title: t('layout.findPages'),
+      items: pages.map(m => ({ key: 'page' + m.path + m.fullTitle, index: index++, icon: m.icon, title: m.fullTitle, sub: m.path, menu: m }))
+    });
+  }
+  return result;
+});
+
+const flatItems = computed(() => groups.value.flatMap(g => g.items));
+
+watch(
+  () => foundRecords.value,
+  () => {
+    if (state.activeIndex >= flatItems.value.length) state.activeIndex = -1;
+  }
+);
+
 const navigateResult = (direction: 'up' | 'down') => {
-  if (!state.options.length) {
+  const count = flatItems.value.length;
+  if (!count) {
     return;
   }
 
   if (direction === 'up') {
-    state.activeIndex = state.activeIndex <= 0 ? state.options.length - 1 : state.activeIndex - 1;
+    state.activeIndex = state.activeIndex <= 0 ? count - 1 : state.activeIndex - 1;
     return;
   }
 
-  state.activeIndex = state.activeIndex >= state.options.length - 1 ? 0 : state.activeIndex + 1;
+  state.activeIndex = state.activeIndex >= count - 1 ? 0 : state.activeIndex + 1;
 };
 
 const handleSearchKeydown = (event: KeyboardEvent) => {
@@ -229,15 +302,25 @@ const handleSearchKeydown = (event: KeyboardEvent) => {
 };
 
 const selectActiveResult = () => {
-  if (state.options.length === 0) {
+  const items = flatItems.value;
+  if (items.length === 0) {
     return;
   }
 
-  const current = state.activeIndex >= 0 ? state.options[state.activeIndex] : state.options[0];
-  handleSelect(current);
+  const current = state.activeIndex >= 0 ? items[state.activeIndex] : items[0];
+  if (current) handleSelect(current);
 };
 
-const handleSelect = async (item: SearchMenuItem) => {
+const handleSelect = async (result: ResultItem) => {
+  if (result.record) {
+    handleClose();
+    result.record.open();
+    return;
+  }
+  if (result.menu) await openMenu(result.menu);
+};
+
+const openMenu = async (item: SearchMenuItem) => {
   if (isHttp(item.path)) {
     const startIndex = item.path.indexOf('http');
     window.open(item.path.substring(startIndex), '_blank');
@@ -254,24 +337,19 @@ const handleSelect = async (item: SearchMenuItem) => {
   handleClose();
 };
 
-const activeStyle = (index: number) => {
-  if (index !== state.activeIndex) {
-    return {};
-  }
-  return {
-    backgroundColor: theme.value,
-    color: '#fff'
-  };
-};
+const escapeHtml = (value: string) =>
+  value.replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch] as string);
 
+/** Record text comes from the website (customer names, messages): escape it before marking the match */
 const highlightText = (text: string) => {
-  if (!text || !state.menuQuery) {
-    return text;
+  const safe = escapeHtml(text || '');
+  const query = state.menuQuery.trim();
+  if (!safe || !query) {
+    return safe;
   }
 
-  const escapedKeyword = escapeRegExp(state.menuQuery);
-  const reg = new RegExp(`(${escapedKeyword})`, 'gi');
-  return text.replace(reg, '<span class="highlight">$1</span>');
+  const reg = new RegExp(`(${escapeRegExp(escapeHtml(query))})`, 'gi');
+  return safe.replace(reg, '<span class="highlight">$1</span>');
 };
 
 const escapeRegExp = (value: string) => {
@@ -292,35 +370,6 @@ defineExpose({
 </script>
 
 <style lang="scss" scoped>
-.layout-search-dialog {
-  :deep(.el-dialog) {
-    border-radius: 22px;
-    overflow: hidden;
-    padding: 0;
-  }
-
-  :deep(.el-dialog__header) {
-    display: none;
-  }
-
-  :deep(.el-dialog__body) {
-    padding: 18px 18px 0;
-  }
-
-  :deep(.el-input__wrapper) {
-    min-height: 52px;
-    border-radius: var(--app-radius-base);
-  }
-
-  :deep(.highlight) {
-    color: #ef4444;
-    font-weight: 600;
-  }
-
-  :deep(.is-active .highlight) {
-    color: rgba(255, 255, 255, 0.92);
-  }
-}
 
 .result-count {
   padding: 10px 6px 0;
@@ -334,7 +383,8 @@ defineExpose({
 }
 
 .result-wrap {
-  height: 300px;
+  min-height: 120px;
+  max-height: min(460px, 60vh);
   margin: 8px 0 0;
 }
 
@@ -359,7 +409,46 @@ defineExpose({
 
   &.is-active {
     transform: none;
+    background: var(--el-color-primary);
+    color: #fff;
   }
+}
+
+.result-group-title {
+  padding: 10px 6px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--app-text-muted);
+}
+
+.search-item__badge {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 12px;
+  color: var(--el-text-color-regular);
+  background: var(--app-elevated-soft-bg, var(--el-fill-color-light));
+}
+
+.search-item.is-active .search-item__badge {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.find-hint {
+  padding: 24px 6px;
+  font-size: 13px;
+  text-align: center;
+  color: var(--app-text-muted);
+}
+
+.find-loading {
+  color: var(--app-text-muted);
+}
+
+.shortcut-open {
+  margin-left: auto;
 }
 
 .search-item__icon {
@@ -409,7 +498,8 @@ defineExpose({
 }
 
 .empty-state {
-  height: 100%;
+  padding: 28px 12px;
+  text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -467,5 +557,38 @@ kbd {
   font-size: 11px;
   line-height: 1;
   box-shadow: inset 0 -1px 0 var(--app-surface-border);
+}
+</style>
+
+<style lang="scss">
+/* The dialog is moved to <body>, so its own look cannot be scoped to this component */
+.el-dialog.find-anything-dialog {
+  max-width: 94vw;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 18px;
+
+  .el-dialog__header {
+    display: none;
+  }
+
+  .el-dialog__body {
+    padding: 18px 18px 0;
+  }
+
+  .el-input__wrapper {
+    min-height: 52px;
+    border-radius: var(--app-radius-base);
+  }
+
+  .highlight {
+    color: var(--el-color-danger);
+    font-weight: 600;
+  }
+
+  .is-active .highlight {
+    color: #fff;
+    text-decoration: underline;
+  }
 }
 </style>

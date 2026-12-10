@@ -2,10 +2,10 @@
   <div class="p-2 page-shell boxhilltravel_manager-destination_tag-page">
     <bht-filter-panel ref="queryFormRef" v-model:show="showSearch" :model="queryParams" @search="handleQuery" @reset="resetQuery">
       <el-form-item :label="bt('destination')" prop="destinationName">
-        <el-input v-model="queryParams.destinationName" :placeholder="bt('enterDestinationName')" clearable @keyup.enter="handleQuery" />
+        <el-input v-model="queryParams.destinationName" :placeholder="bt('enterDestinationName')" clearable />
       </el-form-item>
       <el-form-item :label="bt('tag')" prop="dictValue">
-        <el-select v-model="queryParams.dictValue" :placeholder="bt('anyStatus')" clearable>
+        <el-select v-model="queryParams.dictValue" :placeholder="bt('anyStatus')" clearable @change="handleQuery">
           <el-option v-for="item in tagOptions" :key="item.dictValue" :label="item.dictLabel" :value="item.dictValue" />
         </el-select>
       </el-form-item>

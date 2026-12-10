@@ -7,15 +7,15 @@
         </el-select>
       </el-form-item>
       <el-form-item :label="bt('group')" prop="groupId">
-        <el-select v-model="queryParams.groupId" :placeholder="bt('anyStatus')" clearable filterable>
+        <el-select v-model="queryParams.groupId" :placeholder="bt('anyStatus')" clearable filterable @change="handleQuery">
           <el-option v-for="group in queryGroupOptions" :key="group.id" :label="group.groupName" :value="group.id" />
         </el-select>
       </el-form-item>
       <el-form-item :label="bt('question')" prop="question">
-        <el-input v-model="queryParams.question" :placeholder="bt('question')" clearable @keyup.enter="handleQuery" />
+        <el-input v-model="queryParams.question" :placeholder="bt('question')" clearable />
       </el-form-item>
       <el-form-item :label="bt('status')" prop="status">
-        <el-select v-model="queryParams.status" :placeholder="bt('anyStatus')" clearable>
+        <el-select v-model="queryParams.status" :placeholder="bt('anyStatus')" clearable @change="handleQuery">
           <el-option v-for="item in statusOptions" :key="item.value" :label="item.label" :value="item.value" />
         </el-select>
       </el-form-item>

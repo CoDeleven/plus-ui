@@ -1,20 +1,20 @@
 <template>
   <div class="p-2 page-shell boxhilltravel_manager-customer_user-page">
-    <bht-filter-panel ref="queryFormRef" v-model:show="showSearch" :model="queryParams" @search="handleQuery" @reset="resetQuery">
+    <bht-filter-panel ref="queryFormRef" v-model:show="showSearch" :model="queryParams" :extra="[dateRange]" @search="handleQuery" @reset="resetQuery">
       <el-form-item :label="bt('username')" prop="userName">
-        <el-input v-model="queryParams.userName" :placeholder="bt('enterUsername')" clearable @keyup.enter="handleQuery" />
+        <el-input v-model="queryParams.userName" :placeholder="bt('enterUsername')" clearable />
       </el-form-item>
       <el-form-item :label="bt('nickname')" prop="nickName">
-        <el-input v-model="queryParams.nickName" :placeholder="bt('enterNickname')" clearable @keyup.enter="handleQuery" />
+        <el-input v-model="queryParams.nickName" :placeholder="bt('enterNickname')" clearable />
       </el-form-item>
       <el-form-item :label="bt('email')" prop="email">
-        <el-input v-model="queryParams.email" :placeholder="bt('enterEmail')" clearable @keyup.enter="handleQuery" />
+        <el-input v-model="queryParams.email" :placeholder="bt('enterEmail')" clearable />
       </el-form-item>
       <el-form-item :label="bt('phoneNumber')" prop="phoneNumber">
-        <el-input v-model="queryParams.phoneNumber" :placeholder="bt('enterPhoneNumber')" clearable @keyup.enter="handleQuery" />
+        <el-input v-model="queryParams.phoneNumber" :placeholder="bt('enterPhoneNumber')" clearable />
       </el-form-item>
       <el-form-item :label="bt('status')" prop="status">
-        <el-select v-model="queryParams.status" :placeholder="bt('anyStatus')" clearable>
+        <el-select v-model="queryParams.status" :placeholder="bt('anyStatus')" clearable @change="handleQuery">
           <el-option v-for="item in statusOptions" :key="item.value" :label="item.label" :value="item.value" />
         </el-select>
       </el-form-item>
@@ -27,6 +27,7 @@
           :start-placeholder="bt('startDate')"
           :end-placeholder="bt('endDate')"
           :default-time="[new Date(2000, 1, 1, 0, 0, 0), new Date(2000, 1, 1, 23, 59, 59)]"
+          @change="handleQuery"
         />
       </el-form-item>
     </bht-filter-panel>
@@ -45,6 +46,12 @@
       </template>
 
       <el-table v-loading="loading" border class="data-table" :data="customerUserList">
+
+        <template #empty>
+
+          <bht-empty :filtered="filtersInUse" @clear="resetQuery" />
+
+        </template>
         <el-table-column :label="bt('userId')" align="center" prop="userId" width="200" show-overflow-tooltip />
         <el-table-column :label="bt('username')" prop="userName" min-width="180" show-overflow-tooltip>
           <template #default="scope">
@@ -155,6 +162,8 @@
 </template>
 
 <script setup name="CustomerUser" lang="ts">
+import { activeFilterCount } from '@/components/BhtFilterPanel/activeFilters';
+import { queryText, useRouteFilter } from '../useRouteFilter';
 import { checkPermi } from '@/utils/permission';
 import { useBoxhillI18n } from '../useBoxhillI18n';
 import { useMenuNav } from '../useMenuNav';
@@ -213,6 +222,19 @@ const getList = async () => {
     total.value = res.data?.total || 0;
   });
 };
+
+/** Filters in use: the empty table then offers "Clear filters" */
+const filtersInUse = computed(() => activeFilterCount(queryParams.value, [], [dateRange.value]) > 0);
+
+// Opened from Find anything (top bar): ?email=… or ?userName=…, and ?id=… opens that customer
+useRouteFilter(query => {
+  queryParams.value.email = queryText(query, 'email');
+  queryParams.value.userName = queryText(query, 'userName');
+  queryParams.value.pageNum = 1;
+  const id = queryText(query, 'id');
+  // handleView is declared further down; run it once setup has finished
+  if (id) nextTick(() => handleView({ userId: id } as CustomerUserVO));
+}, getList);
 
 const handleQuery = () => {
   queryParams.value.pageNum = 1;

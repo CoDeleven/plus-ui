@@ -1,39 +1,39 @@
 <template>
   <div class="p-2 page-shell boxhilltravel_manager-tour-page">
-    <bht-filter-panel ref="queryFormRef" v-model:show="showSearch" v-model:show-more="showMoreFilters" :model="queryParams" @search="handleQuery" @reset="resetQuery">
+    <bht-filter-panel ref="queryFormRef" v-model:show="showSearch" v-model:show-more="showMoreFilters" :model="queryParams" :more-keys="['travelStyle', 'serviceLevel', 'physicalRating', 'tripType']" @search="handleQuery" @reset="resetQuery">
       <el-form-item :label="bt('tourCode')" prop="code">
-        <el-input v-model="queryParams.code" :placeholder="bt('searchCodePlaceholder')" clearable @keyup.enter="handleQuery" />
+        <el-input v-model="queryParams.code" :placeholder="bt('searchCodePlaceholder')" clearable />
       </el-form-item>
       <el-form-item :label="bt('tourName')" prop="name">
-        <el-input v-model="queryParams.name" :placeholder="bt('searchNamePlaceholder')" clearable @keyup.enter="handleQuery" />
+        <el-input v-model="queryParams.name" :placeholder="bt('searchNamePlaceholder')" clearable />
       </el-form-item>
       <el-form-item :label="bt('publishStatus')" prop="status">
-        <el-select v-model="queryParams.status" :placeholder="bt('anyStatus')" clearable>
+        <el-select v-model="queryParams.status" :placeholder="bt('anyStatus')" clearable @change="handleQuery">
           <el-option :label="bt('published')" :value="statusActiveValue" />
           <el-option :label="bt('unpublished')" :value="statusInactiveValue" />
         </el-select>
       </el-form-item>
       <el-form-item :label="bt('countriesVisited')" prop="countryName">
-        <el-input v-model="queryParams.countryName" :placeholder="bt('countryPlaceholder')" clearable @keyup.enter="handleQuery" />
+        <el-input v-model="queryParams.countryName" :placeholder="bt('countryPlaceholder')" clearable />
       </el-form-item>
       <template #more>
         <el-form-item :label="bt('travelStyle')" prop="travelStyle">
-          <el-select v-model="queryParams.travelStyle" :placeholder="bt('anyStatus')" clearable>
+          <el-select v-model="queryParams.travelStyle" :placeholder="bt('anyStatus')" clearable @change="handleQuery">
             <el-option v-for="dict in holidays_tour_travel_style" :key="dict.value" :label="dict.label" :value="dict.value" />
           </el-select>
         </el-form-item>
         <el-form-item :label="bt('serviceLevel')" prop="serviceLevel">
-          <el-select v-model="queryParams.serviceLevel" :placeholder="bt('anyStatus')" clearable>
+          <el-select v-model="queryParams.serviceLevel" :placeholder="bt('anyStatus')" clearable @change="handleQuery">
             <el-option v-for="dict in holidays_tour_service_level" :key="dict.value" :label="dict.label" :value="dict.value" />
           </el-select>
         </el-form-item>
         <el-form-item :label="bt('physicalRating')" prop="physicalRating">
-          <el-select v-model="queryParams.physicalRating" :placeholder="bt('anyStatus')" clearable>
+          <el-select v-model="queryParams.physicalRating" :placeholder="bt('anyStatus')" clearable @change="handleQuery">
             <el-option v-for="dict in holidays_tour_physical_rating" :key="dict.value" :label="dict.label" :value="dict.value" />
           </el-select>
         </el-form-item>
         <el-form-item :label="bt('tourType')" prop="tripType">
-          <el-select v-model="queryParams.tripType" :placeholder="bt('anyStatus')" clearable>
+          <el-select v-model="queryParams.tripType" :placeholder="bt('anyStatus')" clearable @change="handleQuery">
             <el-option v-for="dict in holidays_tour_trip_type" :key="dict.value" :label="dict.label" :value="dict.value" />
           </el-select>
         </el-form-item>
@@ -56,6 +56,12 @@
       </template>
 
       <el-table v-loading="loading" border class="data-table tour-table" :data="tourList" @selection-change="handleSelectionChange">
+
+        <template #empty>
+
+          <bht-empty :filtered="filtersInUse" @clear="resetQuery" />
+
+        </template>
         <el-table-column type="selection" width="44" align="center" fixed="left" />
         <el-table-column :label="bt('countriesShort')" align="center" prop="countryNames" width="72" class-name="tour-country-col">
           <template #default="scope">
@@ -443,6 +449,8 @@
 </template>
 
 <script setup name="Tour" lang="ts">
+import { activeFilterCount } from '@/components/BhtFilterPanel/activeFilters';
+import { queryText, useRouteFilter } from '../useRouteFilter';
 
 import { useBoxhillI18n } from '../useBoxhillI18n';
 import {
@@ -703,6 +711,15 @@ const cancel = () => {
   closeDialog();
 };
 
+
+/** Filters in use: the empty table then offers "Clear filters" */
+const filtersInUse = computed(() => activeFilterCount(queryParams.value) > 0);
+
+// Opened from Find anything (top bar) by someone who cannot edit tours: ?name=…
+useRouteFilter(query => {
+  queryParams.value.name = queryText(query, 'name') || undefined;
+  queryParams.value.pageNum = 1;
+}, getList);
 
 const handleQuery = () => {
   queryParams.value.pageNum = 1;

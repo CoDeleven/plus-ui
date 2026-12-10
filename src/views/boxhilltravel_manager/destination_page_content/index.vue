@@ -2,10 +2,10 @@
   <div class="p-2 page-shell destination-page-content-page">
     <bht-filter-panel ref="queryFormRef" v-model:show="showSearch" :model="queryParams" @search="handleQuery" @reset="resetQuery">
       <el-form-item :label="bt('country')" prop="destinationName">
-        <el-input v-model="queryParams.destinationName" :placeholder="bt('searchCountry')" clearable @keyup.enter="handleQuery" />
+        <el-input v-model="queryParams.destinationName" :placeholder="bt('searchCountry')" clearable />
       </el-form-item>
       <el-form-item :label="bt('status')" prop="status">
-        <el-select v-model="queryParams.status" :placeholder="bt('anyStatus')" clearable>
+        <el-select v-model="queryParams.status" :placeholder="bt('anyStatus')" clearable @change="handleQuery">
           <el-option :label="bt('draft')" :value="0" />
           <el-option :label="bt('published')" :value="1" />
         </el-select>

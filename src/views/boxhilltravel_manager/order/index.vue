@@ -1,15 +1,14 @@
 <template>
   <div class="p-2 page-shell boxhilltravel_manager-order-page">
-    <bht-filter-panel ref="queryFormRef" v-model:show="showSearch" :model="queryParams" @search="handleQuery" @reset="resetQuery">
+    <bht-filter-panel ref="queryFormRef" v-model:show="showSearch" :model="queryParams" :ignore-keys="['status']" :extra="[dateRange]" @search="searchFromFilters" @reset="resetQuery">
       <el-form-item :label="bt('orderNo')" prop="orderNo">
-        <el-input v-model="queryParams.orderNo" :placeholder="bt('orderNo')" clearable @keyup.enter="handleQuery" />
+        <el-input v-model="queryParams.orderNo" :placeholder="bt('orderNo')" clearable />
       </el-form-item>
       <el-form-item :label="bt('customer')" prop="customerKeyword">
         <el-input
           v-model="queryParams.customerKeyword"
           :placeholder="bt('emailUsername')"
           clearable
-          @keyup.enter="handleQuery"
         />
       </el-form-item>
       <el-form-item :label="bt('tour')" prop="tourName">
@@ -17,7 +16,6 @@
           v-model="queryParams.tourName"
           :placeholder="bt('tourName')"
           clearable
-          @keyup.enter="handleQuery"
         />
       </el-form-item>
       <el-form-item class="bht-filter-span-2" :label="bt('created')">
@@ -29,6 +27,7 @@
           :start-placeholder="bt('start')"
           :end-placeholder="bt('end')"
           :default-time="[new Date(2000, 1, 1, 0, 0, 0), new Date(2000, 1, 1, 23, 59, 59)]"
+          @change="handleQuery"
         />
       </el-form-item>
     </bht-filter-panel>
@@ -60,6 +59,7 @@
         {{ bt('hiddenAbandoned', { count: hiddenAbandonedCount }) }}
       </p>
       <p v-if="queryParams.status === ORDER_STATUS_CONFIRMED" class="muted list-note">{{ bt('orderStatusNotice') }}</p>
+      <p v-if="textSearch && statusTab === 'all'" class="muted list-note" data-testid="orders-all-statuses">{{ bt('ordersSearchAllStatuses') }}</p>
       <el-alert
         v-if="toMarkMode"
         type="info"
@@ -76,6 +76,12 @@
       </el-alert>
 
       <el-table v-loading="loading" border class="data-table" :data="visibleOrderList">
+
+        <template #empty>
+
+          <bht-empty :filtered="filtersInUse" @clear="resetQuery" />
+
+        </template>
         <el-table-column :label="bt('orderNo')" prop="orderNo" min-width="150">
           <template #default="scope">
             <span class="bht-cell-main cell-line">{{ scope.row.orderNo }}</span>
@@ -523,6 +529,7 @@
 </template>
 
 <script setup name="Order" lang="ts">
+import { activeFilterCount } from '@/components/BhtFilterPanel/activeFilters';
 import type { FormRules, TagProps } from 'element-plus';
 import { ElMessageBox } from 'element-plus';
 import type {
@@ -598,7 +605,9 @@ const exporting = ref(false);
 const statusTab = computed<'all' | 'toMark' | number>(() =>
   toMarkMode.value ? 'toMark' : (queryParams.value.status ?? 'all')
 );
-const hidingAbandoned = computed(() => statusTab.value === 'all' && !showAbandoned.value);
+/** Looking for a booking ref, customer or tour: then nothing is hidden, not even abandoned checkouts */
+const textSearch = computed(() => Boolean(queryParams.value.orderNo?.trim() || queryParams.value.customerKeyword?.trim() || queryParams.value.tourName?.trim()));
+const hidingAbandoned = computed(() => statusTab.value === 'all' && !showAbandoned.value && !textSearch.value);
 const visibleOrderList = computed(() => {
   if (toMarkMode.value) {
     const start = (queryParams.value.pageNum - 1) * queryParams.value.pageSize;
@@ -720,10 +729,25 @@ const handleRowMore = (command: string, order: OrderVO) => {
   else if (command === 'markTraveled') handleMarkCompleted(order);
 };
 
+/** Filters in use: the empty table then offers "Clear filters" */
+const filtersInUse = computed(() => activeFilterCount(queryParams.value, ['status'], [dateRange.value]) > 0);
+
 const handleQuery = () => {
   queryParams.value.pageNum = 1;
   toMarkRows.value = [];
   getList();
+};
+
+/**
+ * Search / Enter in the filter card. A booking ref, customer or tour typed there is looked for in every
+ * status (the page opens on "Paid", so a cancelled or unpaid order would otherwise look missing).
+ */
+const searchFromFilters = () => {
+  if (textSearch.value) {
+    toMarkMode.value = false;
+    queryParams.value.status = undefined;
+  }
+  handleQuery();
 };
 
 // Opened from a link: /order?status=1, ?orderNo=…, ?customerKeyword=<email> (customers page),
@@ -736,6 +760,9 @@ useRouteFilter(query => {
   routeCustomer.value = Boolean(queryParams.value.customerKeyword);
   queryParams.value.pageNum = 1;
   toMarkRows.value = [];
+  // ?id= (e.g. from Find anything in the top bar) also opens that order's details
+  const id = queryText(query, 'id');
+  if (id) nextTick(() => handleView({ id }));
 }, getList);
 
 const handleStatusTab = (value: string | number | boolean | undefined) => {

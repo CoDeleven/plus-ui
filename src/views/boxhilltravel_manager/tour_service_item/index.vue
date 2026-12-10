@@ -2,7 +2,7 @@
   <div class="p-2 page-shell boxhilltravel_manager-tour_service_item-page">
     <bht-filter-panel ref="queryFormRef" v-model:show="showSearch" :model="queryParams" @search="handleQuery" @reset="resetQuery">
       <el-form-item :label="bt('itemType')" prop="itemType">
-        <el-select v-model="queryParams.itemType" :placeholder="bt('anyStatus')" clearable>
+        <el-select v-model="queryParams.itemType" :placeholder="bt('anyStatus')" clearable @change="handleQuery">
           <el-option :label="bt('included')" :value="1" />
           <el-option :label="bt('excluded')" :value="2" />
         </el-select>

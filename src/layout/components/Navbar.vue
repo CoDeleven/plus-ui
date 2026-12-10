@@ -25,11 +25,12 @@
     <div class="right-menu flex align-center">
       <template v-if="appStore.device !== 'mobile'">
         <search-menu ref="searchMenuRef" />
-        <el-tooltip :content="$t('layout.search')" effect="dark" placement="bottom">
-          <div class="right-menu-item hover-effect" @click="openSearchMenu">
-            <svg-icon class-name="search-icon" icon-class="search" />
-          </div>
-        </el-tooltip>
+        <!-- Find anything: a visible box (not just an icon); also opens with Ctrl/⌘ K or "/" -->
+        <button type="button" class="find-trigger" data-testid="find-trigger" :title="$t('layout.findPlaceholder')" @click="openSearchMenu">
+          <svg-icon class-name="search-icon" icon-class="search" />
+          <span class="find-trigger__text">{{ $t('layout.findAnything') }}</span>
+          <kbd class="find-trigger__key">{{ shortcutLabel }}</kbd>
+        </button>
         <!-- 消息 -->
         <el-tooltip :content="$t('navbar.message')" effect="dark" placement="bottom">
           <div>
@@ -137,6 +138,27 @@ const searchMenuRef = ref<InstanceType<typeof SearchMenu>>();
 const openSearchMenu = () => {
   searchMenuRef.value?.openSearch();
 };
+
+const shortcutLabel = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? '⌘K' : 'Ctrl K';
+
+/** Ctrl/⌘ K anywhere, or "/" when not typing in a field, opens Find anything */
+const onShortcut = (event: KeyboardEvent) => {
+  if (appStore.device === 'mobile') return;
+  const key = event.key?.toLowerCase();
+  if ((event.metaKey || event.ctrlKey) && key === 'k') {
+    event.preventDefault();
+    openSearchMenu();
+    return;
+  }
+  if (key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey) {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('input, textarea, select, [contenteditable="true"], .el-select')) return;
+    event.preventDefault();
+    openSearchMenu();
+  }
+};
+onMounted(() => window.addEventListener('keydown', onShortcut));
+onBeforeUnmount(() => window.removeEventListener('keydown', onShortcut));
 
 const toggleSideBar = () => {
   appStore.toggleSideBar(false);
@@ -334,6 +356,65 @@ const handleCommand = (command: string) => {
     align-items: center;
     overflow: hidden;
     margin-left: 8px;
+  }
+
+  .find-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 34px;
+    min-width: 210px;
+    margin-right: 6px;
+    padding: 0 8px 0 12px;
+    border: 1px solid var(--el-border-color);
+    border-radius: 17px;
+    background: var(--el-fill-color-blank);
+    color: var(--el-text-color-secondary);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    transition:
+      border-color 0.2s ease,
+      color 0.2s ease;
+
+    &:hover,
+    &:focus-visible {
+      border-color: var(--el-color-primary);
+      color: var(--el-text-color-regular);
+      outline: none;
+    }
+
+    .search-icon {
+      width: 15px;
+      height: 15px;
+    }
+  }
+
+  .find-trigger__text {
+    flex: 1;
+    text-align: left;
+  }
+
+  .find-trigger__key {
+    padding: 2px 6px;
+    border: 1px solid var(--el-border-color-lighter);
+    border-radius: 6px;
+    background: var(--el-fill-color-light);
+    font-family: inherit;
+    font-size: 11px;
+    line-height: 1.2;
+    color: var(--el-text-color-secondary);
+  }
+
+  @media (max-width: 1100px) {
+    .find-trigger {
+      min-width: 0;
+    }
+
+    .find-trigger__text,
+    .find-trigger__key {
+      display: none;
+    }
   }
 
   .right-menu {
