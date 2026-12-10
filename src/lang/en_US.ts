@@ -946,6 +946,8 @@ export default {
       homeOverviewTopTours: "Top tours",
       homeOverviewDepartures: "Upcoming departures (seats booked / left)",
       homePageNotInMenu: "This page is not in your menu. Open it from the side menu.",
+      homeNoAccess: "You do not have access to {page}. Ask an administrator to allow it for your role (System > Role).",
+      homePageMissingFromMenu: "The {page} page cannot be opened: it is missing from the admin menu. An administrator can add it in System > Menu (component {component}).",
       homeOverviewPassports: "Orders with missing or soon-expiring passports",
       toMarkTraveledTab: "Back from trip",
       toMarkTraveledNotice: "Paid or confirmed orders whose return date has passed: {n}. Mark each one as traveled so the customer can write a review.",

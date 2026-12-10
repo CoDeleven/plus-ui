@@ -946,6 +946,8 @@ export default {
       homeOverviewTopTours: "热门线路",
       homeOverviewDepartures: "即将出发的团期（已订 / 剩余座位）",
       homePageNotInMenu: "你的菜单里没有这个页面，请从左侧菜单打开。",
+      homeNoAccess: "你没有“{page}”的访问权限，请让管理员在 系统管理 > 角色管理 中为你的角色开通。",
+      homePageMissingFromMenu: "无法打开“{page}”：后台菜单里缺少这个页面。管理员可在 系统管理 > 菜单管理 中添加（组件 {component}）。",
       homeOverviewPassports: "护照未填或即将过期的订单",
       toMarkTraveledTab: "已回团待标记",
       toMarkTraveledNotice: "返回日期已过、仍是已支付或已确认的订单：{n} 张。请逐张标记为已出行，客人才能写评价。",

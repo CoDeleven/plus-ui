@@ -46,4 +46,18 @@ describe('resolveMenuPath', () => {
     expect(findPathInMenuTree(undefined, 'a/b')).toBeUndefined();
     expect(findPathInRegisteredRoutes([{ path: '/:id', meta: { componentPath: 'a/b' } }], 'a/b')).toBeUndefined();
   });
+  it('accepts the component spellings the page loader accepts', () => {
+    const tree = [
+      { path: '/a', meta: { title: 'x', componentPath: 'views/boxhilltravel_manager/contact_us/index.vue' } },
+      { path: '/b', meta: { title: 'y', componentPath: 'boxhilltravel_manager/order' } }
+    ];
+    expect(resolveMenuPath('boxhilltravel_manager/contact_us', { menuTree: tree })).toBe('/a');
+    expect(resolveMenuPath('boxhilltravel_manager/order/index', { menuTree: tree })).toBe('/b');
+  });
+  it('finds a page by its backend menu name when the component does not match', () => {
+    const tree = [
+      { path: '/travel', meta: { title: '联系我们' }, children: [{ path: 'inbox', meta: { title: '联系我们', componentPath: 'something/else/index' } }] }
+    ];
+    expect(resolveMenuPath('boxhilltravel_manager/contact_us', { menuTree: tree })).toBe('/travel/inbox');
+  });
 });
