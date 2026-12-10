@@ -105,7 +105,7 @@
                 <span class="unread-dot" :class="{ on: item.readStatus === ENQUIRY_UNREAD }" :title="item.readStatus === ENQUIRY_UNREAD ? bt('homeUnread') : ''" />
                 <span class="row-main">
                   <span class="row-title">
-                    {{ enquirySender(item) }}<template v-if="item.enquiryType"> · {{ item.enquiryType }}</template>
+                    {{ enquirySender(item) }}<template v-if="item.enquiryType"> · {{ enquiryTypeLabel(item.enquiryType) }}</template>
                   </span>
                   <span class="row-sub clamp">{{ messagePreview(item.message) || '-' }}</span>
                 </span>
@@ -152,7 +152,7 @@
 <script setup name="Index" lang="ts">
 import type { Component } from 'vue';
 import type { TagProps } from 'element-plus';
-import { ArrowRight, ChatLineRound, Location, Promotion, Refresh, ShoppingCart, Star, Tickets, Van } from '@element-plus/icons-vue';
+import { ArrowRight, ChatLineRound, Finished, Location, Promotion, Refresh, ShoppingCart, Star, Tickets, Van } from '@element-plus/icons-vue';
 import { computed, nextTick, onMounted, ref, toRefs } from 'vue';
 import { useRouter } from 'vue-router';
 import { listCustomerContactUs } from '@/api/boxhilltravel_manager/contact_us';
@@ -168,6 +168,8 @@ import { usePermissionStore } from '@/store/modules/permission';
 import { useDict } from '@/utils/dict';
 import { checkPermi } from '@/utils/permission';
 import { useBoxhillI18n } from '@/views/boxhilltravel_manager/useBoxhillI18n';
+import { enquiryTypeKey } from '@/views/boxhilltravel_manager/contact_us/contactView';
+import { backFromTrip } from '@/views/boxhilltravel_manager/order/orderView';
 import {
   countText,
   DEPARTING_SCAN_LIMIT,
@@ -242,6 +244,8 @@ const paidUnconfirmed = ref<TodoResult>({ state: 'loading' });
 const pendingReviews = ref<TodoResult>({ state: 'loading' });
 const unreadEnquiries = ref<TodoResult>({ state: 'loading' });
 const departing = ref<{ result: TodoResult; rows: OrderVO[] }>({ result: { state: 'loading' }, rows: [] });
+/** Paid / confirmed orders whose return date has passed: still to be marked as traveled. */
+const toMark = ref<TodoResult>({ state: 'loading' });
 const departingRows = computed(() => departing.value.rows);
 const departingRef = ref<HTMLElement>();
 
@@ -255,7 +259,7 @@ interface Todo {
   label: string;
   hint: string;
   icon: Component;
-  tone: 'blue' | 'green' | 'amber' | 'violet';
+  tone: 'blue' | 'green' | 'amber' | 'violet' | 'teal';
   show: boolean;
   result: TodoResult;
   open: () => void;
@@ -281,6 +285,16 @@ const todos = computed<Todo[]>(() => [
     show: canOrders,
     result: departing.value.result,
     open: () => (departingRows.value.length ? scrollToDeparting() : go('order'))
+  },
+  {
+    key: 'toMark',
+    label: 'homeTodoToMark',
+    hint: 'homeTodoToMarkHint',
+    icon: Finished,
+    tone: 'teal',
+    show: canOrders,
+    result: toMark.value,
+    open: () => go('order', { view: 'toMark' })
   },
   {
     key: 'enquiries',
@@ -309,6 +323,7 @@ const visibleTodos = computed(() => todos.value.filter(todo => todo.show && todo
 
 const loadDeparting = async () => {
   departing.value = { result: { state: 'loading' }, rows: [] };
+  toMark.value = { state: 'loading' };
   try {
     // Only paid and confirmed orders can depart; read the most recent ones of each (no departure filter exists yet).
     const pages = await Promise.all(
@@ -318,8 +333,10 @@ const loadDeparting = async () => {
     const partial = pages.some(page => Number(page.data?.total ?? 0) > (page.data?.rows?.length ?? 0));
     const soon = departingSoon(rows, today);
     departing.value = { result: { state: 'ok', count: soon.length, partial }, rows: soon };
+    toMark.value = { state: 'ok', count: backFromTrip(rows, today).length, partial };
   } catch (error) {
     departing.value = { result: isForbidden(error) ? { state: 'hidden' } : { state: 'error' }, rows: [] };
+    toMark.value = departing.value.result;
   }
 };
 
@@ -436,6 +453,11 @@ const relativeTime = (value?: string) => {
   if (ago.unit === 'minutes') return bt('homeMinutesAgo', { n: ago.n });
   if (ago.unit === 'hours') return bt('homeHoursAgo', { n: ago.n });
   return bt('homeDaysAgo', { n: ago.n });
+};
+
+const enquiryTypeLabel = (type?: string) => {
+  const key = enquiryTypeKey(type);
+  return key ? bt(key) : type;
 };
 
 /** Open that message on the Messages page (its detail needs the query permission). */
@@ -583,6 +605,10 @@ onMounted(loadAll);
   &.tone-violet {
     color: #8b5cf6;
     background: rgba(139, 92, 246, 0.12);
+  }
+  &.tone-teal {
+    color: #0d9488;
+    background: rgba(13, 148, 136, 0.12);
   }
 }
 

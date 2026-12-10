@@ -88,3 +88,106 @@ const csvCell = (value: unknown) => {
 export const buildCsv = (header: string[], rows: unknown[][]) =>
   // BOM so Excel opens UTF-8 (Chinese names) correctly.
   '﻿' + [header, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n');
+
+export const ORDER_STATUS_PENDING = 0;
+export const ORDER_STATUS_PAID = 1;
+export const ORDER_STATUS_CONFIRMED = 2;
+export const ORDER_STATUS_COMPLETED = 3;
+
+/** Whole days from `today` to a 'YYYY-MM-DD…' date (negative when in the past), or undefined. */
+export const daysFromToday = (value: string | undefined, today: Date): number | undefined => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value ?? '');
+  if (!match) return undefined;
+  const target = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  const start = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  return Math.round((target - start) / 86_400_000);
+};
+
+/** Paid or confirmed: the only orders that can be marked as traveled. */
+export const isTravelling = (order: Pick<OrderVO, 'status'>) =>
+  order.status === ORDER_STATUS_PAID || order.status === ORDER_STATUS_CONFIRMED;
+
+/** Paid / confirmed order whose return date has passed: back from the trip, still to be marked as traveled. */
+export const isBackFromTrip = (order: Pick<OrderVO, 'status' | 'returnDate'>, today: Date) => {
+  const days = daysFromToday(order.returnDate, today);
+  return isTravelling(order) && days !== undefined && days < 0;
+};
+
+/**
+ * When "Mark traveled" may be offered for an order:
+ * - 'hidden': not paid / confirmed, or the trip has not ended yet (before the return date);
+ * - 'ok': on or after the return date;
+ * - 'noDate': no return date known, so ask for a strong confirmation.
+ */
+export const markTraveledState = (order: Pick<OrderVO, 'status' | 'returnDate'>, today: Date): 'hidden' | 'ok' | 'noDate' => {
+  if (!isTravelling(order)) return 'hidden';
+  const days = daysFromToday(order.returnDate, today);
+  if (days === undefined) return 'noDate';
+  return days <= 0 ? 'ok' : 'hidden';
+};
+
+/** Back-from-trip orders, the longest-returned first. */
+export const backFromTrip = (orders: OrderVO[], today: Date): OrderVO[] =>
+  orders
+    .filter(order => isBackFromTrip(order, today))
+    .sort((a, b) => String(a.returnDate).localeCompare(String(b.returnDate)) || Number(a.id) - Number(b.id));
+
+/** i18n key for a refund reason code the system writes, or undefined for free text typed by staff. */
+export const refundReasonKey = (reason?: string) => {
+  const code = String(reason ?? '').trim();
+  if (code === 'LATE_PAYMENT_AFTER_EXPIRATION') return 'refundReasonLatePayment';
+  if (code === 'CUSTOMER_REQUEST') return 'refundReasonCustomerRequest';
+  return undefined;
+};
+
+export interface AllPagesResult<T> {
+  rows: T[];
+  total: number;
+  /** false when the row limit stopped the reading early */
+  complete: boolean;
+}
+
+/**
+ * Read every page of a list API (the admin APIs page their results), up to `maxRows`.
+ * `load` gets the page number and size and returns that page.
+ */
+export const fetchAllPages = async <T>(
+  load: (pageNum: number, pageSize: number) => Promise<{ rows?: T[]; total?: number } | undefined>,
+  { pageSize = 100, maxRows = 5000 }: { pageSize?: number; maxRows?: number } = {}
+): Promise<AllPagesResult<T>> => {
+  const rows: T[] = [];
+  let total = 0;
+  for (let pageNum = 1; ; pageNum++) {
+    const page = await load(pageNum, pageSize);
+    const pageRows = page?.rows ?? [];
+    total = Number(page?.total ?? 0);
+    rows.push(...pageRows);
+    if (pageRows.length < pageSize || rows.length >= total) return { rows, total, complete: true };
+    if (rows.length >= maxRows) return { rows, total, complete: false };
+  }
+};
+
+/** Order statuses that still hold a place on a departure (pending payment, paid, confirmed, completed). */
+export const ACTIVE_ORDER_STATUSES = [ORDER_STATUS_PENDING, ORDER_STATUS_PAID, ORDER_STATUS_CONFIRMED, ORDER_STATUS_COMPLETED];
+
+export interface DepartureBookings {
+  orders: number;
+  travellers: number;
+  /** orders waiting for payment (included in `orders`) */
+  pending: number;
+}
+
+/** Active orders and travellers per departure id. */
+export const bookingsByDeparture = (orders: OrderVO[]): Map<string, DepartureBookings> => {
+  const result = new Map<string, DepartureBookings>();
+  for (const order of orders) {
+    if (!ACTIVE_ORDER_STATUSES.includes(order.status) || order.departureId == null) continue;
+    const key = String(order.departureId);
+    const entry = result.get(key) ?? { orders: 0, travellers: 0, pending: 0 };
+    entry.orders += 1;
+    entry.travellers += Number(order.travelerCount) || 0;
+    if (order.status === ORDER_STATUS_PENDING) entry.pending += 1;
+    result.set(key, entry);
+  }
+  return result;
+};

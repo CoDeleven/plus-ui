@@ -55,7 +55,7 @@
             <h3>{{ bt('orders') }}</h3>
           </div>
           <div class="toolbar-actions">
-            <el-button icon="Download" :disabled="loading" @click="handleExport">{{ bt('exportList') }}</el-button>
+            <el-button icon="Download" :disabled="loading" :loading="exporting" @click="handleExport">{{ bt('exportList') }}</el-button>
             <right-toolbar v-model:show-search="showSearch" :search="false" @query-table="getList"></right-toolbar>
           </div>
         </div>
@@ -67,6 +67,7 @@
           <el-radio-button v-for="item in orderStatusOptions" :key="item.value" :value="item.value">
             {{ item.label }}
           </el-radio-button>
+          <el-radio-button value="toMark">{{ bt('toMarkTraveledTab') }}</el-radio-button>
         </el-radio-group>
         <el-switch v-if="statusTab === 'all'" v-model="showAbandoned" :active-text="bt('showAllOrders')" />
       </div>
@@ -74,6 +75,20 @@
         {{ bt('hiddenAbandoned', { count: hiddenAbandonedCount }) }}
       </p>
       <p v-if="queryParams.status === ORDER_STATUS_CONFIRMED" class="muted list-note">{{ bt('orderStatusNotice') }}</p>
+      <el-alert
+        v-if="toMarkMode"
+        type="info"
+        show-icon
+        :closable="false"
+        class="mb-3"
+        :title="bt(toMarkPartial ? 'toMarkTraveledNoticePartial' : 'toMarkTraveledNotice', { n: toMarkRows.length, limit: TO_MARK_SCAN_LIMIT })"
+      />
+      <el-alert v-if="queryParams.customerKeyword && routeCustomer" type="info" :closable="false" class="mb-3">
+        <template #title>
+          {{ bt('ordersForCustomer', { customer: queryParams.customerKeyword }) }}
+          <el-button link type="primary" class="ml-2" @click="clearCustomerFilter">{{ bt('showAllCustomers') }}</el-button>
+        </template>
+      </el-alert>
 
       <el-table v-loading="loading" border class="data-table" :data="visibleOrderList">
         <el-table-column :label="bt('orderNo')" align="center" prop="orderNo" min-width="150">
@@ -112,9 +127,12 @@
           </template>
         </el-table-column>
         <el-table-column :label="bt('tour')" align="center" prop="tourName" min-width="110" show-overflow-tooltip />
-        <el-table-column :label="bt('departure')" align="center" prop="departureDate" width="105">
+        <el-table-column :label="bt('departure')" align="center" prop="departureDate" width="125">
           <template #default="scope">
             <span>{{ parseTime(scope.row.departureDate, '{y}-{m}-{d}') }}</span>
+            <div v-if="toMarkMode && scope.row.returnDate" class="muted cell-line" :title="bt('return')">
+              {{ bt('returnShort') }} {{ parseTime(scope.row.returnDate, '{y}-{m}-{d}') }}
+            </div>
           </template>
         </el-table-column>
         <el-table-column :label="bt('travellers')" align="center" prop="travelerCount" width="95" />
@@ -157,13 +175,13 @@
                 @click="handleRefund(scope.row as OrderVO)"
               />
             </el-tooltip>
-            <el-tooltip v-if="canMarkCompleted(scope.row.status)" :content="bt('markTraveled')" placement="top">
+            <el-tooltip v-if="markTraveledState(scope.row as OrderVO, today) !== 'hidden'" :content="bt('markTraveled')" placement="top">
               <el-button
                 v-hasPermi="['boxhilltravel_manager:order:edit']"
                 link
                 type="success"
                 icon="Finished"
-                @click="handleMarkCompleted(scope.row)"
+                @click="handleMarkCompleted(scope.row as OrderVO)"
               />
             </el-tooltip>
           </template>
@@ -171,10 +189,10 @@
       </el-table>
 
       <pagination
-        v-show="total > 0"
+        v-show="shownTotal > 0"
         v-model:page="queryParams.pageNum"
         v-model:limit="queryParams.pageSize"
-        :total="total"
+        :total="shownTotal"
         @pagination="getList"
       />
     </el-card>
@@ -362,7 +380,9 @@
                 <el-tag :type="refundStatusTagType(scope.row.status)">{{ refundStatusLabel(scope.row.status) }}</el-tag>
               </template>
             </el-table-column>
-            <el-table-column :label="bt('refundReason')" prop="reason" min-width="180" show-overflow-tooltip />
+            <el-table-column :label="bt('refundReason')" prop="reason" min-width="180" show-overflow-tooltip>
+              <template #default="scope">{{ refundReasonLabel(scope.row.reason) }}</template>
+            </el-table-column>
             <el-table-column :label="bt('created')" width="170">
               <template #default="scope">{{ parseTime(scope.row.createTime) }}</template>
             </el-table-column>
@@ -536,6 +556,7 @@
 
 <script setup name="Order" lang="ts">
 import type { FormRules, TagProps } from 'element-plus';
+import { ElMessageBox } from 'element-plus';
 import type {
   OrderAmount,
   OrderQuery,
@@ -563,12 +584,19 @@ import { parseTime } from '@/utils/ruoyi';
 import { useBoxhillI18n } from '../useBoxhillI18n';
 import { queryInt, queryText, useRouteFilter } from '../useRouteFilter';
 import {
+  backFromTrip,
   buildCsv,
   extraTypeKey,
+  fetchAllPages,
   isAbandonedCheckout,
+  markTraveledState,
   maskPassport,
+  ORDER_STATUS_COMPLETED,
+  ORDER_STATUS_CONFIRMED,
+  ORDER_STATUS_PAID,
   parseExtraDates,
   passportExpiryState,
+  refundReasonKey,
   whatsappLink
 } from './orderView';
 import { getRefundBalance, minorToAmount, moneyToMinor, refundAmountError } from './refund';
@@ -576,9 +604,11 @@ import { getRefundBalance, minorToAmount, moneyToMinor, refundAmountError } from
 const { bt } = useBoxhillI18n();
 const { holidays_currency_unit } = toRefs<any>(useDict('holidays_currency_unit'));
 
-const ORDER_STATUS_PAID = 1;
-const ORDER_STATUS_CONFIRMED = 2;
-const ORDER_STATUS_COMPLETED = 3;
+/** The page opens on the Paid tab: the "All" tab hides abandoned checkouts per page, so its pages can be half empty. */
+const DEFAULT_STATUS = ORDER_STATUS_PAID;
+/** Paid + confirmed orders read for the "to mark as traveled" tab (no return-date filter in the API yet). */
+const TO_MARK_SCAN_LIMIT = 2000;
+const today = new Date();
 
 const orderStatusOptions = computed(() => [
   { label: bt('pendingPayment'), value: 0 },
@@ -591,12 +621,26 @@ const orderStatusOptions = computed(() => [
 
 const orderList = ref<OrderVO[]>([]);
 const showAbandoned = ref(false);
-const statusTab = computed<'all' | number>(() => queryParams.value.status ?? 'all');
-const hidingAbandoned = computed(() => statusTab.value === 'all' && !showAbandoned.value);
-const visibleOrderList = computed(() =>
-  hidingAbandoned.value ? orderList.value.filter(order => !isAbandonedCheckout(order)) : orderList.value
+const toMarkMode = ref(false);
+const toMarkRows = ref<OrderVO[]>([]);
+const toMarkPartial = ref(false);
+const routeCustomer = ref(false);
+const exporting = ref(false);
+const statusTab = computed<'all' | 'toMark' | number>(() =>
+  toMarkMode.value ? 'toMark' : (queryParams.value.status ?? 'all')
 );
-const hiddenAbandonedCount = computed(() => orderList.value.length - visibleOrderList.value.length);
+const hidingAbandoned = computed(() => statusTab.value === 'all' && !showAbandoned.value);
+const visibleOrderList = computed(() => {
+  if (toMarkMode.value) {
+    const start = (queryParams.value.pageNum - 1) * queryParams.value.pageSize;
+    return toMarkRows.value.slice(start, start + queryParams.value.pageSize);
+  }
+  return hidingAbandoned.value ? orderList.value.filter(order => !isAbandonedCheckout(order)) : orderList.value;
+});
+const hiddenAbandonedCount = computed(() =>
+  toMarkMode.value ? 0 : orderList.value.length - visibleOrderList.value.length
+);
+const shownTotal = computed(() => (toMarkMode.value ? toMarkRows.value.length : total.value));
 const revealedPassports = ref(new Set<string | number>());
 const detail = ref<OrderVO>();
 const selectedTraveler = ref<OrderTravelerVO>();
@@ -661,12 +705,34 @@ const queryParams = ref<OrderQuery>({
   orderNo: '',
   customerKeyword: '',
   tourName: '',
-  status: undefined,
+  status: DEFAULT_STATUS,
   params: {}
 });
 
+/** All orders of the given statuses that match the search form (every page of the API). */
+const loadAllMatching = async (statuses: Array<number | undefined>, maxRows = TO_MARK_SCAN_LIMIT) => {
+  const filters = applyDateRange({ ...queryParams.value, params: { ...queryParams.value.params } });
+  const results = await Promise.all(
+    statuses.map(status =>
+      fetchAllPages<OrderVO>(
+        async (pageNum, pageSize) => (await listOrder({ ...filters, status, pageNum, pageSize })).data,
+        { maxRows }
+      )
+    )
+  );
+  return { rows: results.flatMap(result => result.rows), complete: results.every(result => result.complete) };
+};
+
 const getList = async () => {
   await withLoading(async () => {
+    if (toMarkMode.value) {
+      // Only the page changed: the rows are already loaded
+      if (toMarkRows.value.length && queryParams.value.pageNum > 1) return;
+      const { rows, complete } = await loadAllMatching([ORDER_STATUS_PAID, ORDER_STATUS_CONFIRMED]);
+      toMarkRows.value = backFromTrip(rows, today);
+      toMarkPartial.value = !complete;
+      return;
+    }
     const res = await listOrder(applyDateRange(queryParams.value));
     orderList.value = res.data?.rows || [];
     total.value = res.data?.total || 0;
@@ -675,18 +741,31 @@ const getList = async () => {
 
 const handleQuery = () => {
   queryParams.value.pageNum = 1;
+  toMarkRows.value = [];
   getList();
 };
 
-// Opened from a link (e.g. the home page): /order?status=1 or /order?orderNo=…
+// Opened from a link: /order?status=1, ?orderNo=…, ?customerKeyword=<email> (customers page),
+// or ?view=toMark (home page "back from trip" card). Without status the link shows all statuses.
 useRouteFilter(query => {
-  queryParams.value.status = queryInt(query, 'status');
+  toMarkMode.value = queryText(query, 'view') === 'toMark';
+  queryParams.value.status = toMarkMode.value ? undefined : queryInt(query, 'status');
   queryParams.value.orderNo = queryText(query, 'orderNo');
+  queryParams.value.customerKeyword = queryText(query, 'customerKeyword');
+  routeCustomer.value = Boolean(queryParams.value.customerKeyword);
   queryParams.value.pageNum = 1;
+  toMarkRows.value = [];
 }, getList);
 
 const handleStatusTab = (value: string | number | boolean | undefined) => {
-  queryParams.value.status = value === 'all' ? undefined : Number(value);
+  toMarkMode.value = value === 'toMark';
+  queryParams.value.status = value === 'all' || value === 'toMark' ? undefined : Number(value);
+  handleQuery();
+};
+
+const clearCustomerFilter = () => {
+  queryParams.value.customerKeyword = '';
+  routeCustomer.value = false;
   handleQuery();
 };
 
@@ -696,7 +775,9 @@ const { resetQuery } = useSearchReset({
   pageNumKey: 'pageNum',
   resetExtras: () => {
     resetDateRange();
-    queryParams.value.status = undefined;
+    toMarkMode.value = false;
+    routeCustomer.value = false;
+    queryParams.value.status = DEFAULT_STATUS;
   },
   afterReset: handleQuery
 });
@@ -743,8 +824,23 @@ const extraTypeLabel = (extra: { extraType?: string; title?: string }) => {
   return key ? bt(key) : extra.title || extra.extraType || '-';
 };
 
-const handleExport = () => {
-  const rows = visibleOrderList.value;
+/** Every order matching the current tab and search (not only the page on screen). */
+const exportRows = async (): Promise<OrderVO[]> => {
+  if (toMarkMode.value) return toMarkRows.value;
+  const { rows, complete } = await loadAllMatching([queryParams.value.status], 20000);
+  if (!complete) modal.msgWarning(bt('exportTruncated', { n: rows.length }));
+  return hidingAbandoned.value ? rows.filter(order => !isAbandonedCheckout(order)) : rows;
+};
+
+const handleExport = async () => {
+  if (exporting.value) return;
+  exporting.value = true;
+  let rows: OrderVO[];
+  try {
+    rows = await exportRows();
+  } finally {
+    exporting.value = false;
+  }
   if (!rows.length) {
     modal.msgWarning(bt('exportEmpty'));
     return;
@@ -792,6 +888,7 @@ const handleExport = () => {
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
+  modal.msgSuccess(bt('exportDone', { n: rows.length }));
 };
 
 const fetchOrderWithRefunds = async (id: string | number): Promise<OrderVO> => {
@@ -904,13 +1001,29 @@ const submitRefund = async () => {
   }
 };
 
-const canMarkCompleted = (status?: number) => status === ORDER_STATUS_PAID || status === ORDER_STATUS_CONFIRMED;
-
-const handleMarkCompleted = async (row: OrderVO | any) => {
-  await modal.confirm(bt('confirmMarkTraveled', { orderNo: row.orderNo }));
+const handleMarkCompleted = async (row: OrderVO) => {
+  const state = markTraveledState(row, today);
+  if (state === 'hidden') return;
+  if (state === 'noDate') {
+    // No return date to check against: make the user stop and read before an action that cannot be undone
+    await ElMessageBox.confirm(bt('confirmMarkTraveledNoDate', { orderNo: row.orderNo }), bt('markTraveled'), {
+      type: 'warning',
+      confirmButtonText: bt('markTraveledAnyway'),
+      cancelButtonText: bt('cancel'),
+      confirmButtonClass: 'el-button--danger'
+    });
+  } else {
+    await modal.confirm(
+      bt('confirmMarkTraveledDated', {
+        orderNo: row.orderNo,
+        date: parseTime(row.returnDate, '{y}-{m}-{d}')
+      })
+    );
+  }
   await markOrderCompleted(row.id);
   modal.msgSuccess(bt('markedAsTraveled'));
-  await getList();
+  toMarkRows.value = toMarkRows.value.filter(order => order.id !== row.id);
+  if (!toMarkMode.value) await getList();
   if (detailVisible.value && detail.value?.id === row.id) {
     const res = await getOrder(row.id);
     detail.value = res.data;
@@ -982,6 +1095,11 @@ const refundStatusLabel = (status: RefundStatus) => {
     CANCELED: 'refundCanceled'
   };
   return keys[status] ? bt(keys[status]) : status;
+};
+
+const refundReasonLabel = (reason?: string) => {
+  const key = refundReasonKey(reason);
+  return key ? bt(key) : reason || '-';
 };
 
 const refundStatusTagType = (status: RefundStatus): TagProps['type'] => {

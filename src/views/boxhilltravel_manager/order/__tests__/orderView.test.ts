@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import type { OrderVO } from '@/api/boxhilltravel_manager/order/types';
 import {
+  backFromTrip,
+  bookingsByDeparture,
   buildCsv,
   extraTypeKey,
+  fetchAllPages,
   isAbandonedCheckout,
+  isBackFromTrip,
+  markTraveledState,
+  refundReasonKey,
   maskPassport,
   parseExtraDates,
   passportExpiryState,
@@ -79,5 +86,65 @@ describe('buildCsv', () => {
   it('escapes cells and guards against formulas', () => {
     const csv = buildCsv(['a', 'b'], [['x,y', 'say "hi"'], ['=SUM(A1)', '+61 412'], [null, 5]]);
     expect(csv).toBe('﻿a,b\r\n"x,y","say ""hi"""\r\n\'=SUM(A1),+61 412\r\n,5');
+  });
+});
+
+describe('booking review helpers', () => {
+  const today = new Date(2026, 11, 10);
+  const order = (over: Partial<OrderVO>) => ({ id: 1, status: 1, returnDate: '2026-12-01', ...over }) as OrderVO;
+
+  it('backFromTrip keeps paid / confirmed orders whose return date has passed, oldest first', () => {
+    const rows = [
+      order({ id: 1, returnDate: '2026-12-05' }),
+      order({ id: 2, status: 2, returnDate: '2026-11-20' }),
+      order({ id: 3, returnDate: '2026-12-10' }),
+      order({ id: 4, status: 3, returnDate: '2026-11-01' }),
+      order({ id: 5, returnDate: undefined })
+    ];
+    expect(backFromTrip(rows, today).map(row => row.id)).toEqual([2, 1]);
+    expect(isBackFromTrip(rows[2], today)).toBe(false);
+  });
+
+  it('markTraveledState hides the action before the return date', () => {
+    expect(markTraveledState(order({ returnDate: '2026-12-11' }), today)).toBe('hidden');
+    expect(markTraveledState(order({ returnDate: '2026-12-10' }), today)).toBe('ok');
+    expect(markTraveledState(order({ returnDate: '2026-11-30 00:00:00' }), today)).toBe('ok');
+    expect(markTraveledState(order({ returnDate: undefined }), today)).toBe('noDate');
+    expect(markTraveledState(order({ status: 3 }), today)).toBe('hidden');
+    expect(markTraveledState(order({ status: 0 }), today)).toBe('hidden');
+  });
+
+  it('refundReasonKey translates system codes only', () => {
+    expect(refundReasonKey('LATE_PAYMENT_AFTER_EXPIRATION')).toBe('refundReasonLatePayment');
+    expect(refundReasonKey('CUSTOMER_REQUEST')).toBe('refundReasonCustomerRequest');
+    expect(refundReasonKey('Customer changed plans')).toBeUndefined();
+  });
+
+  it('fetchAllPages reads every page and stops at the limit', async () => {
+    const all = Array.from({ length: 250 }, (_, i) => i);
+    const calls: number[] = [];
+    const load = async (pageNum: number, pageSize: number) => {
+      calls.push(pageNum);
+      return { rows: all.slice((pageNum - 1) * pageSize, pageNum * pageSize), total: all.length };
+    };
+    expect(await fetchAllPages(load)).toEqual({ rows: all, total: 250, complete: true });
+    expect(calls).toEqual([1, 2, 3]);
+    const limited = await fetchAllPages(load, { maxRows: 150 });
+    expect(limited.complete).toBe(false);
+    expect(limited.rows.length).toBe(200);
+    expect((await fetchAllPages(async () => ({ rows: [], total: 0 }))).rows).toEqual([]);
+  });
+
+  it('bookingsByDeparture counts active orders and travellers per departure', () => {
+    const rows = [
+      { departureId: 7, status: 1, travelerCount: 2 },
+      { departureId: 7, status: 0, travelerCount: 1 },
+      { departureId: 7, status: 4, travelerCount: 3 },
+      { departureId: 7, status: 5, travelerCount: 3 },
+      { departureId: 8, status: 3, travelerCount: 4 }
+    ] as OrderVO[];
+    const map = bookingsByDeparture(rows);
+    expect(map.get('7')).toEqual({ orders: 2, travellers: 3, pending: 1 });
+    expect(map.get('8')).toEqual({ orders: 1, travellers: 4, pending: 0 });
   });
 });

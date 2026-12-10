@@ -70,13 +70,14 @@
         </el-table-column>
         <el-table-column :label="bt('emailAddress')" align="center" prop="emailAddress" min-width="200" show-overflow-tooltip />
         <el-table-column :label="bt('phoneNumber')" align="center" prop="phoneNumber" min-width="150" show-overflow-tooltip />
-        <el-table-column :label="bt('enquiryType')" align="center" prop="enquiryType" min-width="150" show-overflow-tooltip />
+        <el-table-column :label="bt('enquiryType')" align="center" prop="enquiryType" min-width="150" show-overflow-tooltip>
+          <template #default="scope">{{ enquiryTypeLabel(scope.row.enquiryType) }}</template>
+        </el-table-column>
         <el-table-column :label="bt('yourMessage')" align="center" prop="message" min-width="280" show-overflow-tooltip>
           <template #default="scope">
             <span>{{ scope.row.message }}</span>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('ipAddress')" align="center" prop="ipAddress" width="150" show-overflow-tooltip />
         <el-table-column :label="bt('readStatus')" align="center" width="120">
           <template #default="scope">
             <el-switch
@@ -131,20 +132,50 @@
               <el-tag :type="readStatusTagType(detail.readStatus)">{{ readStatusLabel(detail.readStatus) }}</el-tag>
             </div>
           </template>
+          <div class="reply-actions">
+            <el-button
+              v-if="replyMailto(detail.emailAddress, replySubject(detail))"
+              tag="a"
+              type="primary"
+              icon="Message"
+              :href="replyMailto(detail.emailAddress, replySubject(detail))"
+            >
+              {{ bt('replyByEmail') }}
+            </el-button>
+            <el-button
+              v-if="whatsappLink(detail.phoneNumber)"
+              tag="a"
+              type="success"
+              icon="ChatDotRound"
+              :href="whatsappLink(detail.phoneNumber)"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {{ bt('openWhatsApp') }}
+            </el-button>
+            <span v-if="detail.phoneNumber && !whatsappLink(detail.phoneNumber)" class="muted">{{ bt('whatsappNeedsCountryCode') }}</span>
+          </div>
           <el-descriptions :column="2" border>
-            <el-descriptions-item :label="bt('id')">{{ detail.id }}</el-descriptions-item>
-            <el-descriptions-item :label="bt('fullName')">{{ detail.fullName }}</el-descriptions-item>
-            <el-descriptions-item :label="bt('emailAddress')">{{ detail.emailAddress }}</el-descriptions-item>
-            <el-descriptions-item :label="bt('phoneNumber')">{{ detail.phoneNumber }}</el-descriptions-item>
-            <el-descriptions-item :label="bt('enquiryType')">{{ detail.enquiryType }}</el-descriptions-item>
-            <el-descriptions-item :label="bt('ipAddress')">{{ detail.ipAddress || '-' }}</el-descriptions-item>
-            <el-descriptions-item :label="bt('readTime')">{{ parseTime(detail.readTime) || '-' }}</el-descriptions-item>
+            <el-descriptions-item :label="bt('fullName')">{{ detail.fullName || '-' }}</el-descriptions-item>
+            <el-descriptions-item :label="bt('enquiryType')">{{ enquiryTypeLabel(detail.enquiryType) }}</el-descriptions-item>
+            <el-descriptions-item :label="bt('emailAddress')">{{ detail.emailAddress || '-' }}</el-descriptions-item>
+            <el-descriptions-item :label="bt('phoneNumber')">{{ detail.phoneNumber || '-' }}</el-descriptions-item>
             <el-descriptions-item :label="bt('createdAt')">{{ parseTime(detail.createTime) || '-' }}</el-descriptions-item>
-            <el-descriptions-item :label="bt('updatedAt')">{{ parseTime(detail.updateTime) || '-' }}</el-descriptions-item>
+            <el-descriptions-item :label="bt('readTime')">{{ parseTime(detail.readTime) || '-' }}</el-descriptions-item>
             <el-descriptions-item :label="bt('yourMessage')" :span="2">
               <div class="message-box">{{ detail.message }}</div>
             </el-descriptions-item>
           </el-descriptions>
+          <!-- Technical fields staff rarely need: folded away -->
+          <el-collapse class="tech-collapse">
+            <el-collapse-item :title="bt('technicalDetails')" name="tech">
+              <el-descriptions :column="2" border>
+                <el-descriptions-item :label="bt('id')">{{ detail.id }}</el-descriptions-item>
+                <el-descriptions-item :label="bt('ipAddress')">{{ detail.ipAddress || '-' }}</el-descriptions-item>
+                <el-descriptions-item :label="bt('updatedAt')">{{ parseTime(detail.updateTime) || '-' }}</el-descriptions-item>
+              </el-descriptions>
+            </el-collapse-item>
+          </el-collapse>
         </el-card>
       </div>
     </el-drawer>
@@ -168,6 +199,8 @@ import modal from '@/plugins/modal';
 import { parseTime } from '@/utils/ruoyi';
 import { useBoxhillI18n } from '../useBoxhillI18n';
 import { queryInt, queryText, useRouteFilter } from '../useRouteFilter';
+import { whatsappLink } from '../order/orderView';
+import { enquiryTypeKey, replyMailto } from './contactView';
 
 const { bt } = useBoxhillI18n();
 
@@ -266,6 +299,16 @@ const handleDelete = async (row?: Partial<CustomerContactUsVO>) => {
   await getList();
 };
 
+/** Website enquiry types shown in the admin's language; unknown ones as sent. */
+const enquiryTypeLabel = (type?: string) => {
+  const key = enquiryTypeKey(type);
+  return key ? bt(key) : type || '-';
+};
+
+/** Subject of the reply email, in English: the customer reads it, not the staff. */
+const replySubject = (item: CustomerContactUsVO) =>
+  item.enquiryType ? `Re: ${item.enquiryType} – BoxHillTravel` : 'Re: Your enquiry – BoxHillTravel';
+
 const readStatusLabel = (status?: number) => readStatusOptions.value.find(item => item.value === status)?.label || '-';
 
 const readStatusTagType = (status?: number) => {
@@ -300,6 +343,27 @@ onMounted(() => {
 .detail-header p {
   margin: 4px 0 0;
   color: var(--el-text-color-secondary);
+}
+
+.reply-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.reply-actions .el-button + .el-button {
+  margin-left: 0;
+}
+
+.muted {
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+}
+
+.tech-collapse {
+  margin-top: 16px;
 }
 
 .message-box {

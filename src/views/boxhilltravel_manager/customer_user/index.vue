@@ -22,7 +22,7 @@
           </el-form-item>
           <el-form-item :label="bt('status')" prop="status">
             <el-select v-model="queryParams.status" :placeholder="bt('selectStatus')" clearable>
-              <el-option v-for="dict in sys_normal_disable" :key="dict.value" :label="dict.label" :value="dict.value" />
+              <el-option v-for="item in statusOptions" :key="item.value" :label="item.label" :value="item.value" />
             </el-select>
           </el-form-item>
           <el-form-item :label="bt('registeredAt')">
@@ -88,10 +88,13 @@
         <el-table-column :label="bt('registeredAt')" align="center" prop="createTime" width="170">
           <template #default="scope">{{ parseTime(scope.row.createTime) || '-' }}</template>
         </el-table-column>
-        <el-table-column :label="bt('actions')" align="center" width="100" fixed="right">
+        <el-table-column :label="bt('actions')" align="center" width="120" fixed="right">
           <template #default="scope">
             <el-tooltip :content="bt('view')" placement="top">
               <el-button v-hasPermi="['boxhilltravel_manager:customer_user:query']" link type="primary" icon="View" @click="handleView(scope.row)" />
+            </el-tooltip>
+            <el-tooltip v-if="canSeeOrders && customerEmail(scope.row as CustomerUserVO)" :content="bt('viewOrders')" placement="top">
+              <el-button link type="primary" icon="Tickets" :aria-label="bt('viewOrders')" @click="viewOrders(scope.row as CustomerUserVO)" />
             </el-tooltip>
           </template>
         </el-table-column>
@@ -115,30 +118,21 @@
                 <h3>{{ detail.profile?.nickname || detail.nickName || detail.userName }}</h3>
                 <p>{{ detail.email || detail.userName }}</p>
               </div>
-              <el-tag :type="detail.status === '0' ? 'success' : 'info'">{{ statusLabel(detail.status) }}</el-tag>
+              <div class="detail-actions">
+                <el-tag :type="detail.status === '0' ? 'success' : 'info'">{{ statusLabel(detail.status) }}</el-tag>
+                <el-button v-if="canSeeOrders && customerEmail(detail)" type="primary" icon="Tickets" @click="viewOrders(detail)">
+                  {{ bt('viewOrders') }}
+                </el-button>
+              </div>
             </div>
           </template>
           <el-descriptions :column="2" border>
-            <el-descriptions-item :label="bt('userId')">{{ detail.userId }}</el-descriptions-item>
-            <el-descriptions-item :label="bt('userType')">{{ detail.userType }}</el-descriptions-item>
             <el-descriptions-item :label="bt('username')">{{ detail.userName }}</el-descriptions-item>
-            <el-descriptions-item :label="bt('nickname')">{{ detail.nickName || '-' }}</el-descriptions-item>
+            <el-descriptions-item :label="bt('nickname')">{{ detail.profile?.nickname || detail.nickName || '-' }}</el-descriptions-item>
             <el-descriptions-item :label="bt('email')">{{ detail.email || '-' }}</el-descriptions-item>
             <el-descriptions-item :label="bt('phoneNumber')">{{ detail.phoneNumber || '-' }}</el-descriptions-item>
-            <el-descriptions-item :label="bt('lastLoginIp')">{{ detail.loginIp || '-' }}</el-descriptions-item>
             <el-descriptions-item :label="bt('lastLogin')">{{ parseTime(detail.loginDate) || '-' }}</el-descriptions-item>
             <el-descriptions-item :label="bt('registeredAt')">{{ parseTime(detail.createTime) || '-' }}</el-descriptions-item>
-            <el-descriptions-item :label="bt('updatedAt')">{{ parseTime(detail.updateTime) || '-' }}</el-descriptions-item>
-          </el-descriptions>
-        </el-card>
-
-        <el-card shadow="never">
-          <template #header><h3>{{ bt('profile') }}</h3></template>
-          <el-descriptions :column="2" border>
-            <el-descriptions-item :label="bt('profileNickname')">{{ detail.profile?.nickname || '-' }}</el-descriptions-item>
-            <el-descriptions-item :label="bt('avatarUrl')">{{ detail.profile?.avatarUrl || '-' }}</el-descriptions-item>
-            <el-descriptions-item :label="bt('createdAt')">{{ parseTime(detail.profile?.createdAt) || '-' }}</el-descriptions-item>
-            <el-descriptions-item :label="bt('updatedAt')">{{ parseTime(detail.profile?.updatedAt) || '-' }}</el-descriptions-item>
           </el-descriptions>
         </el-card>
 
@@ -152,18 +146,33 @@
             <el-descriptions-item :label="bt('mailingAddress')" :span="2">
               {{ compact([detail.contactInfo?.mailingAddress, detail.contactInfo?.city, detail.contactInfo?.region, detail.contactInfo?.postalCode, detail.contactInfo?.country]) }}
             </el-descriptions-item>
-            <el-descriptions-item :label="bt('createdAt')">{{ parseTime(detail.contactInfo?.createdAt) || '-' }}</el-descriptions-item>
-            <el-descriptions-item :label="bt('updatedAt')">{{ parseTime(detail.contactInfo?.updatedAt) || '-' }}</el-descriptions-item>
           </el-descriptions>
         </el-card>
+
+        <!-- Technical fields staff rarely need: folded away -->
+        <el-collapse class="tech-collapse">
+          <el-collapse-item :title="bt('technicalDetails')" name="tech">
+            <el-descriptions :column="2" border>
+              <el-descriptions-item :label="bt('userId')">{{ detail.userId }}</el-descriptions-item>
+              <el-descriptions-item :label="bt('userType')">{{ detail.userType || '-' }}</el-descriptions-item>
+              <el-descriptions-item :label="bt('lastLoginIp')">{{ detail.loginIp || '-' }}</el-descriptions-item>
+              <el-descriptions-item :label="bt('avatarUrl')">
+                <span class="break-all">{{ detail.profile?.avatarUrl || '-' }}</span>
+              </el-descriptions-item>
+              <el-descriptions-item :label="bt('updatedAt')">{{ parseTime(detail.updateTime) || '-' }}</el-descriptions-item>
+              <el-descriptions-item :label="bt('contactUpdatedAt')">{{ parseTime(detail.contactInfo?.updatedAt) || '-' }}</el-descriptions-item>
+            </el-descriptions>
+          </el-collapse-item>
+        </el-collapse>
       </div>
     </el-drawer>
   </div>
 </template>
 
 <script setup name="CustomerUser" lang="ts">
-
+import { checkPermi } from '@/utils/permission';
 import { useBoxhillI18n } from '../useBoxhillI18n';
+import { useMenuNav } from '../useMenuNav';
 import { changeCustomerUserStatus, getCustomerUser, listCustomerUser } from '@/api/boxhilltravel_manager/customer_user';
 import type { CustomerUserDetailVO, CustomerUserQuery, CustomerUserVO } from '@/api/boxhilltravel_manager/customer_user/types';
 import { useLoading } from '@/hooks/async/useLoading';
@@ -171,11 +180,26 @@ import { useDateRangeQuery } from '@/hooks/form/useDateRangeQuery';
 import { useSearchReset } from '@/hooks/form/useSearchReset';
 import { useSearchToggle } from '@/hooks/form/useSearchToggle';
 import modal from '@/plugins/modal';
-import { useDict } from '@/utils/dict';
 import { parseTime } from '@/utils/ruoyi';
 
 const { bt } = useBoxhillI18n();
-const { sys_normal_disable } = toRefs<any>(useDict('sys_normal_disable'));
+const { openPage } = useMenuNav();
+const canSeeOrders = checkPermi(['boxhilltravel_manager:order:list']);
+
+// Customer account status ('0' active, '1' disabled), labelled in the admin's language
+const statusOptions = computed(() => [
+  { label: bt('enabledStatus'), value: '0' },
+  { label: bt('disabledStatus'), value: '1' }
+]);
+
+/** Email the customer's orders are searched by (the order list matches the account email or username). */
+const customerEmail = (row: CustomerUserVO) => String(row.email || row.userName || '').trim();
+
+/** Orders page filtered by this customer (all statuses). */
+const viewOrders = (row: CustomerUserVO) => {
+  detailVisible.value = false;
+  openPage('boxhilltravel_manager/order', { customerKeyword: customerEmail(row) });
+};
 
 const customerUserList = ref<CustomerUserVO[]>([]);
 const detail = ref<CustomerUserDetailVO>();
@@ -241,9 +265,7 @@ const handleStatusChange = async (row: CustomerUserVO) => {
   }
 };
 
-const statusLabel = (status?: string) => {
-  return sys_normal_disable.value.find((item: DictDataOption) => String(item.value) === String(status))?.label || '-';
-};
+const statusLabel = (status?: string) => statusOptions.value.find(item => item.value === String(status))?.label || '-';
 
 const compact = (values: Array<string | undefined>) => values.filter(Boolean).join(' / ') || '-';
 
@@ -273,5 +295,21 @@ onMounted(() => {
 .detail-header p {
   margin: 6px 0 0;
   color: var(--el-text-color-secondary);
+}
+
+.detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.tech-collapse {
+  border-radius: 8px;
+}
+
+.break-all {
+  word-break: break-all;
 }
 </style>
