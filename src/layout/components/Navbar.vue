@@ -31,34 +31,8 @@
           <span class="find-trigger__text">{{ $t('layout.findAnything') }}</span>
           <kbd class="find-trigger__key">{{ shortcutLabel }}</kbd>
         </button>
-        <!-- 消息 -->
-        <el-tooltip :content="$t('navbar.message')" effect="dark" placement="bottom">
-          <div>
-            <el-popover placement="bottom" trigger="click" transition="el-zoom-in-top" :width="300" :persistent="false">
-              <template #reference>
-                <el-badge :value="noticeStore.unreadCount.value > 0 ? noticeStore.unreadCount.value : ''" :max="99">
-                  <div class="right-menu-item hover-effect message-trigger">
-                    <svg-icon icon-class="message" />
-                  </div>
-                </el-badge>
-              </template>
-              <template #default>
-                <notice></notice>
-              </template>
-            </el-popover>
-          </div>
-        </el-tooltip>
-
-        <el-tooltip :content="$t('navbar.full')" effect="dark" placement="bottom">
-          <screenfull id="screenfull" class="right-menu-item hover-effect" />
-        </el-tooltip>
-
         <el-tooltip :content="$t('navbar.language')" effect="dark" placement="bottom">
           <lang-select id="lang-select" class="right-menu-item hover-effect" />
-        </el-tooltip>
-
-        <el-tooltip :content="$t('navbar.layoutSize')" effect="dark" placement="bottom">
-          <size-select id="size-select" class="right-menu-item hover-effect" />
         </el-tooltip>
       </template>
       <div class="avatar-container">
@@ -102,10 +76,8 @@ import { NavTypeEnum } from '@/enums/NavTypeEnum';
 import tab from '@/plugins/tab';
 import router from '@/router';
 import { useAppStore } from '@/store/modules/app';
-import { useNoticeStore } from '@/store/modules/notice';
 import { useSettingsStore } from '@/store/modules/settings';
 import { useUserStore } from '@/store/modules/user';
-import notice from './notice/index.vue';
 import TopBar from './TopBar/index.vue';
 import { browserStorage, WORKBENCH_PATH, writeWorkbenchMode } from '@/views/mobile/workbenchMode';
 import SearchMenu from './TopBar/search.vue';
@@ -116,7 +88,6 @@ const { t } = useI18n();
 const appStore = useAppStore();
 const userStore = useUserStore();
 const settingsStore = useSettingsStore();
-const noticeStore = storeToRefs(useNoticeStore());
 
 const navType = computed(() => settingsStore.navType);
 const showLogo = computed(() => settingsStore.sidebarLogo);
@@ -257,16 +228,6 @@ const handleCommand = (command: string) => {
 
 :deep(.el-select .el-input__wrapper) {
   height: 30px;
-}
-
-:deep(.el-badge__content.is-fixed) {
-  top: 8px;
-  right: 6px;
-}
-
-:deep(.el-badge) {
-  display: inline-flex;
-  align-items: center;
 }
 
 :deep(.el-dropdown) {
@@ -469,10 +430,6 @@ const handleCommand = (command: string) => {
           border-color: rgba(64, 158, 255, 0.16);
         }
       }
-    }
-
-    .message-trigger {
-      display: inline-flex;
     }
 
     .avatar-container {

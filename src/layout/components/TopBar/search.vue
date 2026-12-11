@@ -7,6 +7,8 @@
       destroy-on-close
       append-to-body
       :show-close="false"
+      :close-on-click-modal="true"
+      :close-on-press-escape="true"
       class="find-anything-dialog"
       @close="handleClose"
       @opened="onDialogOpened"
