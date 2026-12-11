@@ -698,6 +698,7 @@ export default {
       rating: "评分",
       ratingRequired: "评分不能为空",
       featured: "精选",
+      notFeatured: "未精选",
       approve: "通过",
       reject: "拒绝",
       titleContent: "标题 / 内容",

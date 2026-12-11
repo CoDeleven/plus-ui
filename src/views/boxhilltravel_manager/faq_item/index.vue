@@ -50,11 +50,13 @@
         <el-table-column :label="bt('status')" align="center" prop="status" width="110">
           <template #default="scope">
             <el-switch
+              v-if="canEditStatus"
               v-model="scope.row.status"
               :active-value="statusActiveValue"
               :inactive-value="statusInactiveValue"
               @change="handleStatusChange(scope.row)"
             />
+            <el-tag v-else size="small" :type="scope.row.status === statusActiveValue ? 'success' : 'info'" disable-transitions>{{ scope.row.status === statusActiveValue ? bt('enabledStatus') : bt('disabledStatus') }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column :label="bt('remark')" prop="remark" min-width="150" show-overflow-tooltip />
@@ -124,10 +126,12 @@ import { useTableSelection } from '@/hooks/table/useTableSelection';
 import modal from '@/plugins/modal';
 import { useDict } from '@/utils/dict';
 import { useBoxhillI18n } from '../useBoxhillI18n';
+import { checkPermi } from '@/utils/permission';
 
 const { holidays_faq_module } = toRefs<any>(useDict('holidays_faq_module'));
 
 const { bt } = useBoxhillI18n();
+const canEditStatus = checkPermi(['boxhilltravel_manager:faq_item:edit']);
 const defaultModule = 1;
 const statusActiveValue = '1';
 const statusInactiveValue = '0';
