@@ -75,12 +75,13 @@
         <el-table-column :label="bt('readStatus')" align="center" width="120">
           <template #default="scope">
             <el-switch
+              v-if="canEditReadStatus"
               v-model="scope.row.readStatus"
               :active-value="1"
               :inactive-value="0"
-              v-hasPermi="['boxhilltravel_manager:contact_us:edit']"
               @change="value => handleReadStatusChange(scope.row, value)"
             />
+            <el-tag v-else size="small" :type="scope.row.readStatus === 1 ? 'success' : 'info'" disable-transitions>{{ scope.row.readStatus === 1 ? bt('read') : bt('unread') }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column :label="bt('readTime')" align="center" prop="readTime" width="170">
@@ -191,11 +192,13 @@ import { useTableSelection } from '@/hooks/table/useTableSelection';
 import modal from '@/plugins/modal';
 import { parseTime } from '@/utils/ruoyi';
 import { useBoxhillI18n } from '../useBoxhillI18n';
+import { checkPermi } from '@/utils/permission';
 import { queryInt, queryText, useRouteFilter } from '../useRouteFilter';
 import { whatsappLink } from '../order/orderView';
 import { enquiryTypeKey, replyMailto } from './contactView';
 
 const { bt } = useBoxhillI18n();
+const canEditReadStatus = checkPermi(['boxhilltravel_manager:contact_us:edit']);
 
 const contactUsList = ref<CustomerContactUsVO[]>([]);
 const detail = ref<CustomerContactUsVO>();

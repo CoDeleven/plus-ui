@@ -51,7 +51,8 @@
         </el-table-column>
         <el-table-column :label="bt('status')" align="center" width="110">
           <template #default="scope">
-            <el-switch v-model="scope.row.status" :active-value="1" :inactive-value="0" @change="value => handleStatusChange(scope.row, value)" />
+            <el-switch v-if="canEditStatus" v-model="scope.row.status" :active-value="1" :inactive-value="0" @change="value => handleStatusChange(scope.row, value)" />
+            <el-tag v-else size="small" :type="Number(scope.row.status) === 1 ? 'success' : 'info'" disable-transitions>{{ Number(scope.row.status) === 1 ? bt('enabledStatus') : bt('disabledStatus') }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column :label="bt('updatedAt')" align="center" prop="updateTime" width="170">
@@ -118,6 +119,7 @@
 <script setup name="FeaturedDestination" lang="ts">
 
 import { useBoxhillI18n } from '../useBoxhillI18n';
+import { checkPermi } from '@/utils/permission';
 import {
   addFeaturedDestination,
   changeFeaturedDestinationStatus,
@@ -139,6 +141,7 @@ import modal from '@/plugins/modal';
 import { parseTime } from '@/utils/ruoyi';
 
 const { bt } = useBoxhillI18n();
+const canEditStatus = checkPermi(['boxhilltravel_manager:featured_destination:edit']);
 
 const featuredDestinationList = ref<FeaturedDestinationVO[]>([]);
 const destinationOptions = ref<DestinationVO[]>([]);

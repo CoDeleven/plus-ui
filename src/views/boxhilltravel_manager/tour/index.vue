@@ -98,9 +98,9 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('publishShort')" align="center" prop="status" width="72">
+        <el-table-column :label="bt('publishShort')" align="center" prop="status" :width="canEditTour ? 72 : 100">
           <template #default="scope">
-            <el-tooltip :content="scope.row.status === statusActiveValue ? bt('published') : bt('draft')" placement="top" :show-after="300">
+            <el-tooltip v-if="canEditTour" :content="scope.row.status === statusActiveValue ? bt('published') : bt('draft')" placement="top" :show-after="300">
               <el-switch
                 v-model="scope.row.status"
                 size="small"
@@ -110,6 +110,7 @@
                 @change="handleStatusChange(scope.row)"
               />
             </el-tooltip>
+            <el-tag v-else size="small" :type="scope.row.status === statusActiveValue ? 'success' : 'info'" disable-transitions>{{ scope.row.status === statusActiveValue ? bt('published') : bt('draft') }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column :label="bt('days')" align="center" prop="durationDays" width="64" />

@@ -698,6 +698,7 @@ export default {
       rating: "Rating",
       ratingRequired: "Rating is required",
       featured: "Featured",
+      notFeatured: "Not featured",
       approve: "Approve",
       reject: "Reject",
       titleContent: "Title / content",

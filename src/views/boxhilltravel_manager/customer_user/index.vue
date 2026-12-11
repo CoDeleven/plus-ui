@@ -68,12 +68,13 @@
         <el-table-column :label="bt('status')" align="center" width="110">
           <template #default="scope">
             <el-switch
+              v-if="canChangeStatus"
               v-model="scope.row.status"
               active-value="0"
               inactive-value="1"
-              v-hasPermi="['boxhilltravel_manager:customer_user:status']"
               @change="handleStatusChange(scope.row)"
             />
+            <el-tag v-else size="small" :type="scope.row.status === '0' ? 'success' : 'info'" disable-transitions>{{ scope.row.status === '0' ? bt('enabledStatus') : bt('disabledStatus') }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column :label="bt('lastLogin')" align="center" prop="loginDate" width="170">
@@ -179,6 +180,7 @@ import { parseTime } from '@/utils/ruoyi';
 const { bt } = useBoxhillI18n();
 const { openPage } = useMenuNav();
 const canSeeOrders = checkPermi(['boxhilltravel_manager:order:list']);
+const canChangeStatus = checkPermi(['boxhilltravel_manager:customer_user:status']);
 
 // Customer account status ('0' active, '1' disabled), labelled in the admin's language
 const statusOptions = computed(() => [

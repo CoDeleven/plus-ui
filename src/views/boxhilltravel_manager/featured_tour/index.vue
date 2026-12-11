@@ -56,7 +56,7 @@
         <el-table-column :label="bt('status')" align="center" width="130">
           <template #default="scope">
             <el-switch
-              v-if="scope.row.tour"
+              v-if="scope.row.tour && canEditTourStatus"
               v-model="scope.row.tour.status"
               :active-value="statusPublishedValue"
               :inactive-value="statusUnpublishedValue"
@@ -66,6 +66,7 @@
               inline-prompt
               @change="handleTourStatusChange(scope.row.tour)"
             />
+            <el-tag v-else-if="scope.row.tour" size="small" :type="scope.row.tour.status === statusPublishedValue ? 'success' : 'info'" disable-transitions>{{ scope.row.tour.status === statusPublishedValue ? bt('published') : bt('draft') }}</el-tag>
             <span v-else>-</span>
           </template>
         </el-table-column>
@@ -182,8 +183,11 @@ import { useTableSelection } from '@/hooks/table/useTableSelection';
 import modal from '@/plugins/modal';
 import { parseTime } from '@/utils/ruoyi';
 import { useBoxhillI18n } from '../useBoxhillI18n';
+import { checkPermi } from '@/utils/permission';
 
 const { bt } = useBoxhillI18n();
+// 发布/下架调用 tour/changeStatus，后端校验 boxhilltravel_manager:tour:edit
+const canEditTourStatus = checkPermi(['boxhilltravel_manager:tour:edit']);
 type FeaturedTourRow = Featured_tourVO & {
   tour?: TourVO;
 };

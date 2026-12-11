@@ -97,15 +97,17 @@
             <el-tag size="small" :type="statusTagType(scope.row.status)">{{ statusLabel(scope.row.status) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('featured')" align="center" prop="featured" width="110">
+        <el-table-column :label="bt('featured')" align="center" prop="featured" :width="canEditReview ? 110 : 130">
           <template #default="scope">
             <el-switch
+              v-if="canEditReview"
               v-model="scope.row.featured"
               :active-value="1"
               :inactive-value="0"
               :disabled="scope.row.status !== 1"
               @change="handleFeaturedChange(scope.row)"
             />
+            <el-tag v-else size="small" :type="scope.row.featured === 1 ? 'success' : 'info'" disable-transitions>{{ scope.row.featured === 1 ? bt('featured') : bt('notFeatured') }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column :label="bt('published')" align="center" prop="publishedAt" width="170">
@@ -302,6 +304,7 @@ const { dialog, resetForm: reset, openDialog, showDialog, closeDialog } = useFor
 const orderNos = ref<Record<string, string>>({});
 const { openPage } = useMenuNav();
 const canQueryOrders = checkPermi(['boxhilltravel_manager:order:query']);
+const canEditReview = checkPermi(['boxhilltravel_manager:review:edit']);
 
 const loadOrderNos = async (reviews: ReviewVO[]) => {
   if (!canQueryOrders) return;
