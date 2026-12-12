@@ -48,7 +48,8 @@ export const updateTour_itinerary = (data: Tour_itineraryForm) => {
   return request({
     url: '/boxhilltravel_manager/tour_itinerary',
     method: 'put',
-    data: data
+    // A cleared destination picker gives undefined, which JSON drops; send null so the backend clears it
+    data: { ...data, fromDestinationId: data.fromDestinationId ?? null, toDestinationId: data.toDestinationId ?? null }
   });
 };
 
