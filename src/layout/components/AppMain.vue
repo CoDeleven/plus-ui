@@ -63,13 +63,12 @@ function addIframe() {
 }
 
 .app-main.with-fixed-header {
-  padding-top: 76px;
-  min-height: calc(100vh - 76px);
+  padding-top: var(--layout-header-h, 82px);
+  min-height: 100vh;
 }
 
 .app-main.with-fixed-header.with-tags-view {
-  min-height: calc(100vh - 111px);
-  padding-top: 111px;
+  padding-top: var(--layout-header-h, 117px);
 }
 </style>
 <style lang="scss">

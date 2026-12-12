@@ -1,5 +1,6 @@
 <template>
   <el-menu
+    ref="menuRef"
     class="topbar-menu"
     :ellipsis="false"
     :default-active="activeMenu"
@@ -36,9 +37,11 @@
 
 <script setup lang="ts">
 import type { RouteRecordRaw } from 'vue-router';
+import { useAppStore } from '@/store/modules/app';
 import { usePermissionStore } from '@/store/modules/permission';
 import { useSettingsStore } from '@/store/modules/settings';
 import SidebarItem from '../Sidebar/SidebarItem.vue';
+import { MENU_GROUPS } from '@/router/menuLayout';
 
 const route = useRoute();
 const settingsStore = useSettingsStore();
@@ -53,31 +56,68 @@ const activeMenu = computed(() => {
   return path;
 });
 
-const visibleNumber = ref(5);
-const topMenus = computed((): RouteRecordRaw[] => {
-  return permissionStore.sidebarRouters.filter(f => !f.hidden).slice(0, visibleNumber.value) as RouteRecordRaw[];
+// Top bar only: the BoxHillTravel groups (Tours, Destinations, Bookings, Website) come right after
+// the Dashboard, ahead of System/Monitoring/Tools/Demo. The side menu keeps the backend order.
+const BHT_GROUP_PATHS = MENU_GROUPS.map(g => g.path);
+const isHome = (r: RouteRecordRaw) => r.redirect === '/index' || !!r.children?.some(c => c.path === '/index' || c.path === 'index');
+const topRank = (r: RouteRecordRaw) => {
+  if (isHome(r)) return 0;
+  const g = BHT_GROUP_PATHS.indexOf(r.path);
+  return g >= 0 ? 1 + g : 1 + BHT_GROUP_PATHS.length;
+};
+const allMenus = computed((): RouteRecordRaw[] => {
+  const visible = permissionStore.sidebarRouters.filter(f => !f.hidden) as RouteRecordRaw[];
+  return visible
+    .map((r, i) => ({ r, i, rank: topRank(r) }))
+    .toSorted((a, b) => a.rank - b.rank || a.i - b.i)
+    .map(x => x.r);
 });
-const moreRoutes = computed((): RouteRecordRaw[] => {
-  return permissionStore.sidebarRouters.filter(f => !f.hidden).slice(visibleNumber.value) as RouteRecordRaw[];
-});
-function setVisibleNumber() {
-  let width = document.body.getBoundingClientRect().width;
-  if (width >= 1000) {
-    width -= 420;
-  }
-  visibleNumber.value = Math.max(1, Math.floor(width / 3 / 92) + 2);
+// Start with everything shown, measure the real width of each item, then keep only what fits
+const visibleNumber = ref(Number.MAX_SAFE_INTEGER);
+
+const topMenus = computed((): RouteRecordRaw[] => allMenus.value.slice(0, visibleNumber.value));
+const moreRoutes = computed((): RouteRecordRaw[] => allMenus.value.slice(visibleNumber.value));
+
+const menuRef = ref();
+let itemWidths: number[] = [];
+const MORE_WIDTH = 124; // the "More" pill + gap (longest label: 更多菜单)
+const GAP = 6;
+
+function measureItems() {
+  const el: HTMLElement | undefined = menuRef.value?.$el;
+  if (!el) return;
+  itemWidths = [...el.children]
+    .filter(c => !(c as HTMLElement).matches('.el-sub-menu[index="more"]'))
+    .map(c => (c as HTMLElement).getBoundingClientRect().width);
 }
 
-onMounted(() => {
-  window.addEventListener('resize', setVisibleNumber);
-});
-onBeforeUnmount(() => {
-  window.removeEventListener('resize', setVisibleNumber);
-});
+function setVisibleNumber() {
+  const el: HTMLElement | undefined = menuRef.value?.$el;
+  if (!el || !itemWidths.length) return;
+  const style = getComputedStyle(el);
+  const available = el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  let used = 0;
+  let count = 0;
+  for (let i = 0; i < itemWidths.length; i++) {
+    const next = used + itemWidths[i] + (i ? GAP : 0);
+    const needMore = i < itemWidths.length - 1; // any items left over need the "More" pill
+    if (next + (needMore ? MORE_WIDTH : 0) > available) break;
+    used = next;
+    count++;
+  }
+  visibleNumber.value = Math.max(1, count);
+}
 
-onMounted(() => {
+async function remeasure() {
+  visibleNumber.value = Number.MAX_SAFE_INTEGER;
+  await nextTick();
+  measureItems();
   setVisibleNumber();
-});
+}
+
+useResizeObserver(() => menuRef.value?.$el, () => setVisibleNumber());
+watch([allMenus, () => useAppStore().language], () => remeasure());
+onMounted(() => remeasure());
 </script>
 
 <style lang="scss">
@@ -102,6 +142,11 @@ onMounted(() => {
 
   &::after {
     display: none !important;
+  }
+
+  // items keep their natural width; the ones that do not fit go into "More"
+  > * {
+    flex-shrink: 0;
   }
 }
 

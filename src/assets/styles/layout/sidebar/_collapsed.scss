@@ -15,7 +15,8 @@
       padding-right: 4px;
     }
 
-    .submenu-title-noDropdown {
+    // only the real side menu: the top menu reuses the same items and must keep full width
+    .sidebar-container .submenu-title-noDropdown {
       padding: 0 !important;
       position: relative;
       height: 40px;

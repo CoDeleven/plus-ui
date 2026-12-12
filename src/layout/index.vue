@@ -3,7 +3,7 @@
     <div v-if="device === 'mobile' && sidebar.opened" class="drawer-bg" @click="handleClickOutside" />
     <side-bar v-if="showSidebar" class="sidebar-container" />
     <div :class="{ hasTagsView: needTagsView, sidebarHide: sidebar.hide }" class="main-container">
-      <div :class="{ 'fixed-header': fixedHeader }" class="layout-header">
+      <div ref="headerRef" :class="{ 'fixed-header': fixedHeader }" class="layout-header">
         <navbar @set-layout="setLayout" />
         <tags-view v-if="needTagsView" />
       </div>
@@ -31,8 +31,18 @@ const layout = computed(() => settingsStore.navType);
 
 // 根据布局模式判断是否显示侧边栏
 const showSidebar = computed(() => {
+  // Phones/tablets always use the slide-out side menu, whatever the layout setting
+  if (device.value === 'mobile') return true;
   if (sidebar.value.hide) return false;
   return layout.value === NavTypeEnum.LEFT || layout.value === NavTypeEnum.MIX;
+});
+
+// Keep the page content just below the fixed header, whatever its real height
+// (top menu, tags bar, wrapped buttons...), instead of a hard-coded 111px.
+const headerRef = ref<HTMLElement>();
+useResizeObserver(headerRef, entries => {
+  const h = Math.ceil(entries[0].target.getBoundingClientRect().height);
+  document.documentElement.style.setProperty('--layout-header-h', `${h}px`);
 });
 
 const classObj = computed(() => ({
@@ -118,6 +128,9 @@ const setLayout = () => {
   position: fixed;
   top: 0;
   right: 0;
+  // solid strip behind the header so scrolled content does not show through the gaps
+  padding-bottom: 6px;
+  background: var(--app-shell-bg);
   width: calc(100% - #{$base-sidebar-width} - 12px);
   transition: width 0.28s;
 }

@@ -89,7 +89,8 @@ const appStore = useAppStore();
 const userStore = useUserStore();
 const settingsStore = useSettingsStore();
 
-const navType = computed(() => settingsStore.navType);
+// On small screens (< 992px) the top menu does not fit: fall back to the side menu
+const navType = computed(() => (appStore.device === 'mobile' ? NavTypeEnum.LEFT : settingsStore.navType));
 const showLogo = computed(() => settingsStore.sidebarLogo);
 const displayName = computed(() => userStore.nickname || t('layout.administrator'));
 
