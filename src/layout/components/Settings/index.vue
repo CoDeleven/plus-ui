@@ -204,10 +204,11 @@ const toggleDark = () => useToggle(isDark);
 
 /** 菜单导航设置 */
 watch(
-  navType,
-  val => {
+  [navType, () => appStore.device],
+  ([val]) => {
     if (val === NavTypeEnum.TOP) {
-      appStore.toggleSideBarHide(true);
+      // Top menu only on wide screens; phones/tablets keep the slide-out side menu
+      appStore.toggleSideBarHide(appStore.device !== 'mobile');
       permissionStore.setSidebarRouters(permissionStore.defaultRoutes as any);
     } else if (val === NavTypeEnum.LEFT) {
       appStore.toggleSideBarHide(false);

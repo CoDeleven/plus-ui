@@ -604,3 +604,13 @@ html.dark .boxhilltravel_manager-destination-page {
     grid-column: 1 / -1;
   }
 }
+
+/* narrow screens: buttons go under the title instead of squeezing it */
+@media (max-width: 640px) {
+  .te-header-row {
+    flex-wrap: wrap;
+  }
+  .te-header-main {
+    flex: 1 1 100%;
+  }
+}

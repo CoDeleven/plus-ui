@@ -21,6 +21,7 @@
 import animateConfig from '@/animate';
 import logo from '@/assets/logo/logo.png';
 import { NavTypeEnum } from '@/enums/NavTypeEnum';
+import { useAppStore } from '@/store/modules/app';
 import { useSettingsStore } from '@/store/modules/settings';
 
 defineProps({
@@ -33,7 +34,7 @@ defineProps({
 const title = import.meta.env.VITE_APP_LOGO_TITLE;
 const settingsStore = useSettingsStore();
 const sideTheme = computed(() => settingsStore.sideTheme);
-const isTopNav = computed(() => settingsStore.navType === NavTypeEnum.TOP);
+const isTopNav = computed(() => settingsStore.navType === NavTypeEnum.TOP && useAppStore().device !== 'mobile');
 const isDarkSide = computed(() => !isTopNav.value && sideTheme.value === 'theme-dark');
 const logoSurface = computed(() => (isDarkSide.value ? 'rgba(255, 255, 255, 0.04)' : '#f8fafc'));
 const logoBorder = computed(() => (isDarkSide.value ? 'rgba(148, 163, 184, 0.12)' : '#e5e7eb'));
