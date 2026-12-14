@@ -332,6 +332,8 @@ export default {
       coverImageUrl: "封面图URL",
       galleryImages: "线路图册",
       galleryImagesTip: "最多9张，第一张将作为只能展示单图场景下的缩略图",
+      videoUrl: "视频URL",
+      videoUrlTip: "YouTube、Vimeo 或 .mp4 链接，将作为线路图册的第一项展示",
       level: "层级",
       levelRequired: "层级不能为空",
       displayTag: "展示标签",

@@ -80,6 +80,10 @@ export interface TourVO {
    */
   mapImageUrl: string;
   /**
+   * 视频URL(YouTube/Vimeo/mp4)
+   */
+  videoUrl?: string;
+  /**
    * 线路图册(多图，OSS id 用逗号分隔)
    */
   images?: string;
@@ -194,6 +198,10 @@ export interface TourForm extends BaseEntity {
    * 地图URL
    */
   mapImage?: string;
+  /**
+   * 视频URL(YouTube/Vimeo/mp4)
+   */
+  videoUrl?: string;
   /**
    * 线路图册(多图，OSS id 用逗号分隔)
    */

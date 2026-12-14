@@ -269,6 +269,9 @@
           <image-upload v-model="form.images" :limit="9"/>
           <div class="el-upload__tip">{{ bt('galleryImagesTip') }}</div>
         </el-form-item>
+        <el-form-item :label="bt('videoUrl')" prop="videoUrl">
+          <el-input v-model="form.videoUrl" :placeholder="bt('videoUrlTip')"/>
+        </el-form-item>
         <el-form-item :label="bt('notes')" prop="notes">
             <el-input v-model="form.notes" type="textarea" :placeholder="bt('enterContent')" />
         </el-form-item>
@@ -375,6 +378,10 @@
         </el-descriptions-item>
         <el-descriptions-item :label="bt('galleryImages')" :span="2">
           <image-preview v-if="detailForm.imagesUrl" :src="detailForm.imagesUrl" :width="70" :height="70"/>
+          <span v-else>-</span>
+        </el-descriptions-item>
+        <el-descriptions-item :label="bt('videoUrl')" :span="2">
+          <a v-if="detailForm.videoUrl" :href="detailForm.videoUrl" target="_blank" rel="noopener">{{ detailForm.videoUrl }}</a>
           <span v-else>-</span>
         </el-descriptions-item>
         <el-descriptions-item :label="bt('description')" :span="2">{{ detailForm.description || '-' }}</el-descriptions-item>
@@ -535,6 +542,7 @@ const initFormData: TourForm = {
   coverImage: undefined,
   mapImage: undefined,
   images: undefined,
+  videoUrl: undefined,
   notes: undefined,
   latestArrivalTime: undefined,
   earliestDepartureTime: undefined,
