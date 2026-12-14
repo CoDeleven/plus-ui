@@ -1,6 +1,17 @@
 /* Global document styles and lightweight utility helpers. */
 
 // --- 视口与排版根 ---
+// Latin system fonts come first: they have full Latin Extended / Vietnamese coverage
+// (Hà Nội, Đà Nẵng, İstanbul, Kyōto). The Chinese fonts after them lack precomposed
+// Vietnamese glyphs, so they only serve as the fallback for CJK characters.
+// `html:root` beats Element Plus's own `:root` definition of --el-font-family.
+html:root {
+  --app-font-family:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'MiSans', 'HarmonyOS Sans SC',
+    'PingFang SC', 'Source Han Sans SC', 'Noto Sans SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --el-font-family: var(--app-font-family);
+}
+
 body {
   height: 100%;
   margin: 0;
@@ -8,9 +19,15 @@ body {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   background: var(--app-shell-bg);
-  font-family:
-    'MiSans', 'HarmonyOS Sans SC', 'PingFang SC', 'Source Han Sans SC', 'Noto Sans SC', 'Hiragino Sans GB',
-    'Microsoft YaHei', sans-serif;
+  font-family: var(--app-font-family);
+}
+
+// Form controls do not inherit the page font by default; make inputs, tables and buttons match.
+input,
+textarea,
+select,
+button {
+  font-family: inherit;
 }
 
 label {
