@@ -83,6 +83,17 @@
         <el-table-column :label="bt('registeredAt')" align="center" prop="createTime" width="170">
           <template #default="scope">{{ parseTime(scope.row.createTime) || '-' }}</template>
         </el-table-column>
+        <el-table-column :label="bt('bookings')" min-width="180" show-overflow-tooltip>
+          <template #default="scope">
+            <div class="bht-cell-stack">
+              <span class="bht-cell-main">{{ bt('bookingsCount', { n: scope.row.orderCount || 0 }) }}</span>
+              <span class="bht-cell-sub">{{ paidTotalsLabel(scope.row) }}</span>
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column :label="bt('lastOrder')" align="center" width="170">
+          <template #default="scope">{{ parseTime(scope.row.lastOrderTime) || '-' }}</template>
+        </el-table-column>
         <el-table-column :label="bt('actions')" align="center" width="170" fixed="right">
           <template #default="scope">
             <div class="bht-row-actions">
@@ -126,6 +137,9 @@
             <el-descriptions-item :label="bt('phoneNumber')">{{ detail.phoneNumber || '-' }}</el-descriptions-item>
             <el-descriptions-item :label="bt('lastLogin')">{{ parseTime(detail.loginDate) || '-' }}</el-descriptions-item>
             <el-descriptions-item :label="bt('registeredAt')">{{ parseTime(detail.createTime) || '-' }}</el-descriptions-item>
+            <el-descriptions-item :label="bt('bookings')">{{ bt('bookingsCount', { n: detail.orderCount || 0 }) }}</el-descriptions-item>
+            <el-descriptions-item :label="bt('totalPaid')">{{ paidTotalsLabel(detail) }}</el-descriptions-item>
+            <el-descriptions-item :label="bt('lastOrder')" :span="2">{{ parseTime(detail.lastOrderTime) || '-' }}</el-descriptions-item>
           </el-descriptions>
         </el-card>
 
@@ -176,11 +190,37 @@ import { useSearchReset } from '@/hooks/form/useSearchReset';
 import { useSearchToggle } from '@/hooks/form/useSearchToggle';
 import modal from '@/plugins/modal';
 import { parseTime } from '@/utils/ruoyi';
+import { useDict } from '@/utils/dict';
 
 const { bt } = useBoxhillI18n();
 const { openPage } = useMenuNav();
 const canSeeOrders = checkPermi(['boxhilltravel_manager:order:list']);
 const canChangeStatus = checkPermi(['boxhilltravel_manager:customer_user:status']);
+const { holidays_currency_unit } = toRefs<any>(useDict('holidays_currency_unit'));
+
+/** '123' (a currency dictionary value) or 'AUD' → 'AUD'; '' when it cannot be resolved. */
+const resolveCurrencyCode = (currency?: string) => {
+  const dictLabel = holidays_currency_unit.value?.find(
+    (item: DictDataOption) => String(item.value) === String(currency)
+  )?.label;
+  const code = String(dictLabel || currency || '')
+    .trim()
+    .toUpperCase();
+  return /^[A-Z]{3}$/.test(code) ? code : '';
+};
+
+const formatMoney = (amount: number | string, currency: string) => {
+  const code = resolveCurrencyCode(currency);
+  if (!code) return `${amount} ${currency}`.trim();
+  return new Intl.NumberFormat('en-AU', { style: 'currency', currency: code }).format(Number(amount || 0));
+};
+
+/** "$1,234.00, US$50.00" across every currency this customer has paid in, or '-' if none. */
+const paidTotalsLabel = (row: Pick<CustomerUserVO, 'paidTotals'>) => {
+  const entries = Object.entries(row.paidTotals || {});
+  if (!entries.length) return '-';
+  return entries.map(([currency, amount]) => formatMoney(amount, currency)).join(', ');
+};
 
 // Customer account status ('0' active, '1' disabled), labelled in the admin's language
 const statusOptions = computed(() => [
