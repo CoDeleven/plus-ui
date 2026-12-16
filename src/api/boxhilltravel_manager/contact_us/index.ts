@@ -1,7 +1,10 @@
 import type {
+  CustomerContactUsAssignForm,
   CustomerContactUsChangeStatusForm,
+  CustomerContactUsHandleStatusForm,
   CustomerContactUsQuery,
   CustomerContactUsReplyForm,
+  CustomerContactUsStaffNoteForm,
   CustomerContactUsVO,
   HolidaysContactUsReplyVO
 } from '@/api/boxhilltravel_manager/contact_us/types';
@@ -27,6 +30,30 @@ export const getCustomerContactUs = (id: string | number): AxiosPromise<Customer
 export const changeCustomerContactUsStatus = (data: CustomerContactUsChangeStatusForm): AxiosPromise<void> => {
   return request({
     url: '/boxhilltravel_manager/contact_us/changeStatus',
+    method: 'put',
+    data
+  });
+};
+
+export const changeCustomerContactUsHandleStatus = (data: CustomerContactUsHandleStatusForm): AxiosPromise<void> => {
+  return request({
+    url: '/boxhilltravel_manager/contact_us/changeHandleStatus',
+    method: 'put',
+    data
+  });
+};
+
+export const assignCustomerContactUs = (data: CustomerContactUsAssignForm): AxiosPromise<void> => {
+  return request({
+    url: '/boxhilltravel_manager/contact_us/assign',
+    method: 'put',
+    data
+  });
+};
+
+export const updateCustomerContactUsStaffNote = (data: CustomerContactUsStaffNoteForm): AxiosPromise<void> => {
+  return request({
+    url: '/boxhilltravel_manager/contact_us/staffNote',
     method: 'put',
     data
   });

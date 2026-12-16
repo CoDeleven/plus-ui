@@ -25,6 +25,9 @@ export interface OrderRefundVO {
   currency: string;
   status: RefundStatus;
   reason: string;
+  createBy?: string | number;
+  /** Who in the admin requested this refund; blank for Stripe-initiated or system-recovered refunds. */
+  createByName?: string;
   createTime?: string;
 }
 
@@ -123,5 +126,7 @@ export interface OrderQuery extends PageQuery {
   customerKeyword?: string;
   tourName?: string;
   status?: number;
+  /** When true and status is not set, excludes cancelled/abandoned (checkout never paid) orders. */
+  excludeAbandoned?: boolean;
   params?: any;
 }

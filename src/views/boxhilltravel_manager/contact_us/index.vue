@@ -18,6 +18,16 @@
           <el-option v-for="item in readStatusOptions" :key="item.value" :label="item.label" :value="item.value" />
         </el-select>
       </el-form-item>
+      <el-form-item :label="bt('handleStatus')" prop="handleStatus">
+        <el-select v-model="queryParams.handleStatus" :placeholder="bt('anyStatus')" clearable @change="handleQuery">
+          <el-option v-for="item in handleStatusOptions" :key="item.value" :label="item.label" :value="item.value" />
+        </el-select>
+      </el-form-item>
+      <el-form-item v-if="canEditReadStatus" :label="bt('assignedTo')" prop="assigneeId">
+        <el-select v-model="queryParams.assigneeId" :placeholder="bt('anyStatus')" clearable filterable @change="handleQuery">
+          <el-option v-for="user in staffOptions" :key="user.userId" :label="user.nickName" :value="user.userId" />
+        </el-select>
+      </el-form-item>
       <el-form-item class="bht-filter-span-2" :label="bt('createdAt')">
         <el-date-picker
           v-model="dateRange"
@@ -89,6 +99,37 @@
             {{ parseTime(scope.row.readTime) || '-' }}
           </template>
         </el-table-column>
+        <el-table-column :label="bt('handleStatus')" align="center" width="150">
+          <template #default="scope">
+            <el-select
+              v-if="canEditReadStatus"
+              :model-value="scope.row.handleStatus ?? 0"
+              size="small"
+              @change="value => handleHandleStatusChange(scope.row, Number(value))"
+            >
+              <el-option v-for="item in handleStatusOptions" :key="item.value" :label="item.label" :value="item.value" />
+            </el-select>
+            <el-tag v-else size="small" :type="handleStatusTagType(scope.row.handleStatus)" disable-transitions>
+              {{ handleStatusLabel(scope.row.handleStatus) }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column :label="bt('assignedTo')" align="center" width="160">
+          <template #default="scope">
+            <el-select
+              v-if="canEditReadStatus"
+              :model-value="scope.row.assigneeId"
+              size="small"
+              clearable
+              filterable
+              :placeholder="bt('unassigned')"
+              @change="value => handleAssigneeChange(scope.row, value)"
+            >
+              <el-option v-for="user in staffOptions" :key="user.userId" :label="user.nickName" :value="user.userId" />
+            </el-select>
+            <span v-else>{{ scope.row.assigneeName || bt('unassigned') }}</span>
+          </template>
+        </el-table-column>
         <el-table-column :label="bt('replyHistory')" align="center" width="120">
           <template #default="scope">
             <el-tag v-if="scope.row.lastRepliedAt" type="success" size="small">{{ bt('repliedAt') }}</el-tag>
@@ -128,7 +169,10 @@
                 <h3>{{ detail.fullName }}</h3>
                 <p>{{ detail.emailAddress }}</p>
               </div>
-              <el-tag :type="readStatusTagType(detail.readStatus)">{{ readStatusLabel(detail.readStatus) }}</el-tag>
+              <div class="detail-header-tags">
+                <el-tag :type="readStatusTagType(detail.readStatus)">{{ readStatusLabel(detail.readStatus) }}</el-tag>
+                <el-tag :type="handleStatusTagType(detail.handleStatus)">{{ handleStatusLabel(detail.handleStatus) }}</el-tag>
+              </div>
             </div>
           </template>
           <div class="reply-actions">
@@ -165,6 +209,43 @@
               <div class="message-box">{{ detail.message }}</div>
             </el-descriptions-item>
           </el-descriptions>
+
+          <div v-if="canEditReadStatus" class="workflow-panel">
+            <h4>{{ bt('workflow') }}</h4>
+            <div class="workflow-row">
+              <el-form-item :label="bt('handleStatus')" class="workflow-field">
+                <el-select
+                  :model-value="detail.handleStatus ?? 0"
+                  @change="value => handleHandleStatusChange(detail, Number(value))"
+                >
+                  <el-option v-for="item in handleStatusOptions" :key="item.value" :label="item.label" :value="item.value" />
+                </el-select>
+              </el-form-item>
+              <el-form-item :label="bt('assignedTo')" class="workflow-field">
+                <el-select
+                  :model-value="detail.assigneeId"
+                  clearable
+                  filterable
+                  :placeholder="bt('unassigned')"
+                  @change="value => handleAssigneeChange(detail, value)"
+                >
+                  <el-option v-for="user in staffOptions" :key="user.userId" :label="user.nickName" :value="user.userId" />
+                </el-select>
+              </el-form-item>
+            </div>
+            <h4>{{ bt('staffNote') }}</h4>
+            <el-input
+              v-model="staffNoteDraft"
+              type="textarea"
+              :rows="3"
+              :placeholder="bt('staffNotePlaceholder')"
+              maxlength="2000"
+              show-word-limit
+            />
+            <div class="reply-panel-actions">
+              <el-button type="primary" :loading="staffNoteSaving" @click="handleSaveStaffNote">{{ bt('saveStaffNote') }}</el-button>
+            </div>
+          </div>
 
           <div v-hasPermi="['boxhilltravel_manager:contact_us:reply']" class="reply-panel">
             <h4>{{ bt('replyFromAdmin') }}</h4>
@@ -220,14 +301,19 @@
 <script setup name="CustomerContactUs" lang="ts">
 import { activeFilterCount } from '@/components/BhtFilterPanel/activeFilters';
 import {
+  assignCustomerContactUs,
+  changeCustomerContactUsHandleStatus,
   changeCustomerContactUsStatus,
   delCustomerContactUs,
   getCustomerContactUs,
   listCustomerContactUs,
   listCustomerContactUsReplies,
-  replyCustomerContactUs
+  replyCustomerContactUs,
+  updateCustomerContactUsStaffNote
 } from '@/api/boxhilltravel_manager/contact_us';
 import type { CustomerContactUsQuery, CustomerContactUsVO, HolidaysContactUsReplyVO } from '@/api/boxhilltravel_manager/contact_us/types';
+import { listUser } from '@/api/system/user';
+import type { UserVO } from '@/api/system/user/types';
 import { useLoading } from '@/hooks/async/useLoading';
 import { useDateRangeQuery } from '@/hooks/form/useDateRangeQuery';
 import { useSearchReset } from '@/hooks/form/useSearchReset';
@@ -243,6 +329,9 @@ import { enquiryTypeKey, replyMailto } from './contactView';
 
 const { bt } = useBoxhillI18n();
 const canEditReadStatus = checkPermi(['boxhilltravel_manager:contact_us:edit']);
+const staffOptions = ref<UserVO[]>([]);
+const staffNoteDraft = ref('');
+const staffNoteSaving = ref(false);
 
 const contactUsList = ref<CustomerContactUsVO[]>([]);
 const detail = ref<CustomerContactUsVO>();
@@ -262,6 +351,12 @@ const readStatusOptions = computed(() => [
   { label: bt('read'), value: 1 }
 ]);
 
+const handleStatusOptions = computed(() => [
+  { label: bt('handleStatusNew'), value: 0 },
+  { label: bt('handleStatusInProgress'), value: 1 },
+  { label: bt('handleStatusResolved'), value: 2 }
+]);
+
 const queryParams = ref<CustomerContactUsQuery>({
   pageNum: 1,
   pageSize: 10,
@@ -270,6 +365,8 @@ const queryParams = ref<CustomerContactUsQuery>({
   phoneNumber: '',
   enquiryType: '',
   readStatus: undefined,
+  handleStatus: undefined,
+  assigneeId: undefined,
   params: {}
 });
 
@@ -279,6 +376,12 @@ const getList = async () => {
     contactUsList.value = res.data?.rows || [];
     total.value = res.data?.total || 0;
   });
+};
+
+const loadStaffOptions = async () => {
+  if (!canEditReadStatus) return;
+  const res = await listUser({ pageNum: 1, pageSize: 100, status: '0' });
+  staffOptions.value = res.data?.rows || [];
 };
 
 /** Filters in use: the empty table then offers "Clear filters" */
@@ -313,6 +416,7 @@ const handleView = async (row: CustomerContactUsVO) => {
   detail.value = res.data;
   detailVisible.value = true;
   replyBody.value = '';
+  staffNoteDraft.value = detail.value?.staffNote || '';
   await loadReplies(row.id);
 };
 
@@ -357,6 +461,46 @@ const handleReadStatusChange = async (row: CustomerContactUsVO, value: string | 
   }
 };
 
+const handleHandleStatusChange = async (row: CustomerContactUsVO, value: number) => {
+  const previous = row.handleStatus;
+  try {
+    await changeCustomerContactUsHandleStatus({ id: row.id, handleStatus: value });
+    modal.msgSuccess(bt('statusUpdateSuccess'));
+    if (detailVisible.value && detail.value?.id === row.id) detail.value.handleStatus = value;
+  } catch {
+    row.handleStatus = previous;
+  }
+};
+
+const handleAssigneeChange = async (row: CustomerContactUsVO, value: string | number | undefined) => {
+  const previous = row.assigneeId;
+  const previousName = row.assigneeName;
+  try {
+    await assignCustomerContactUs({ id: row.id, assigneeId: value || undefined });
+    row.assigneeName = staffOptions.value.find(user => String(user.userId) === String(value))?.nickName;
+    modal.msgSuccess(bt('statusUpdateSuccess'));
+    if (detailVisible.value && detail.value?.id === row.id) {
+      detail.value.assigneeId = row.assigneeId;
+      detail.value.assigneeName = row.assigneeName;
+    }
+  } catch {
+    row.assigneeId = previous;
+    row.assigneeName = previousName;
+  }
+};
+
+const handleSaveStaffNote = async () => {
+  if (!detail.value) return;
+  staffNoteSaving.value = true;
+  try {
+    await updateCustomerContactUsStaffNote({ id: detail.value.id, staffNote: staffNoteDraft.value });
+    detail.value.staffNote = staffNoteDraft.value;
+    modal.msgSuccess(bt('statusUpdateSuccess'));
+  } finally {
+    staffNoteSaving.value = false;
+  }
+};
+
 const handleDelete = async (row?: Partial<CustomerContactUsVO>) => {
   const contactUsIds = row?.id || ids.value;
   if (!contactUsIds || (Array.isArray(contactUsIds) && contactUsIds.length === 0)) {
@@ -391,8 +535,17 @@ const readStatusTagType = (status?: number) => {
   return 'warning';
 };
 
+const handleStatusLabel = (status?: number) => handleStatusOptions.value.find(item => item.value === (status ?? 0))?.label || '-';
+
+const handleStatusTagType = (status?: number) => {
+  if (status === 2) return 'success';
+  if (status === 1) return 'warning';
+  return 'info';
+};
+
 onMounted(() => {
   getList();
+  loadStaffOptions();
 });
 </script>
 
@@ -447,14 +600,35 @@ onMounted(() => {
 }
 
 .reply-panel,
-.reply-history {
+.reply-history,
+.workflow-panel {
   margin-top: 16px;
 }
 
 .reply-panel h4,
-.reply-history h4 {
+.reply-history h4,
+.workflow-panel h4 {
   margin: 0 0 8px;
   font-size: 14px;
+}
+
+.detail-header-tags {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.workflow-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 8px;
+}
+
+.workflow-field {
+  margin-bottom: 0;
+  min-width: 220px;
 }
 
 .reply-panel-actions {

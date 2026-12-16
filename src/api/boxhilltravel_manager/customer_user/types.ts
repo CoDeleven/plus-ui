@@ -36,6 +36,11 @@ export interface CustomerUserVO {
   loginDate?: string;
   createTime?: string;
   updateTime?: string;
+  /** How many bookings this customer has made, paid or not. */
+  orderCount?: number;
+  /** Amount paid per currency; a customer can have orders priced in different currencies. */
+  paidTotals?: Record<string, number | string>;
+  lastOrderTime?: string;
 }
 
 export interface CustomerUserDetailVO extends CustomerUserVO {

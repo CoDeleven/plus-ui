@@ -64,8 +64,8 @@
         </el-radio-group>
         <el-switch v-if="statusTab === 'all'" v-model="showAbandoned" :active-text="bt('showAllOrders')" />
       </div>
-      <p v-if="hiddenAbandonedCount > 0" class="muted list-note">
-        {{ bt('hiddenAbandoned', { count: hiddenAbandonedCount }) }}
+      <p v-if="hidingAbandoned" class="muted list-note" data-testid="orders-hiding-abandoned">
+        {{ bt('hiddenAbandoned') }}
       </p>
       <p v-if="queryParams.status === ORDER_STATUS_CONFIRMED" class="muted list-note">{{ bt('orderStatusNotice') }}</p>
       <p v-if="textSearch && statusTab === 'all'" class="muted list-note" data-testid="orders-all-statuses">{{ bt('ordersSearchAllStatuses') }}</p>
@@ -366,6 +366,9 @@
             <el-table-column :label="bt('refundReason')" prop="reason" min-width="180" show-overflow-tooltip>
               <template #default="scope">{{ refundReasonLabel(scope.row.reason) }}</template>
             </el-table-column>
+            <el-table-column :label="bt('refundProcessedBy')" min-width="140" show-overflow-tooltip>
+              <template #default="scope">{{ scope.row.createByName || '-' }}</template>
+            </el-table-column>
             <el-table-column :label="bt('created')" width="170">
               <template #default="scope">{{ parseTime(scope.row.createTime) }}</template>
             </el-table-column>
@@ -573,7 +576,6 @@ import {
   backFromTrip,
   extraTypeKey,
   fetchAllPages,
-  isAbandonedCheckout,
   markTraveledState,
   maskPassport,
   ORDER_STATUS_COMPLETED,
@@ -621,11 +623,9 @@ const visibleOrderList = computed(() => {
     const start = (queryParams.value.pageNum - 1) * queryParams.value.pageSize;
     return toMarkRows.value.slice(start, start + queryParams.value.pageSize);
   }
-  return hidingAbandoned.value ? orderList.value.filter(order => !isAbandonedCheckout(order)) : orderList.value;
+  // The backend already excludes abandoned checkouts from orderList/total when hidingAbandoned is set.
+  return orderList.value;
 });
-const hiddenAbandonedCount = computed(() =>
-  toMarkMode.value ? 0 : orderList.value.length - visibleOrderList.value.length
-);
 const shownTotal = computed(() => (toMarkMode.value ? toMarkRows.value.length : total.value));
 const revealedPassports = ref(new Set<string | number>());
 const detail = ref<OrderVO>();
@@ -719,7 +719,7 @@ const getList = async () => {
       toMarkPartial.value = !complete;
       return;
     }
-    const res = await listOrder(applyDateRange(queryParams.value));
+    const res = await listOrder(applyDateRange({ ...queryParams.value, excludeAbandoned: hidingAbandoned.value }));
     orderList.value = res.data?.rows || [];
     total.value = res.data?.total || 0;
   });
@@ -778,6 +778,8 @@ const handleStatusTab = (value: string | number | boolean | undefined) => {
   queryParams.value.status = value === 'all' || value === 'toMark' ? undefined : Number(value);
   handleQuery();
 };
+
+watch(showAbandoned, handleQuery);
 
 const clearCustomerFilter = () => {
   queryParams.value.customerKeyword = '';
