@@ -68,3 +68,14 @@ export const delDestination = (id: string | number | Array<string | number>) => 
 };
 
 
+
+/** Allowed values of the level-3 "Type" dropdown (Province, State, City, Area...) */
+export const listPlaceTypes = (): AxiosPromise<string[]> => {
+  return request({
+    url: '/boxhilltravel_manager/destination/place_types',
+    method: 'get'
+  });
+};
+
+/** Types that are tourist places and may have an "In province" link */
+export const TOURIST_PLACE_TYPES = ['City', 'Area'];

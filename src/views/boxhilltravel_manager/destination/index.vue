@@ -291,6 +291,8 @@ import modal from '@/plugins/modal';
 import tab from '@/plugins/tab';
 import { checkPermi } from '@/utils/permission';
 import { listDestinationPageContent } from '@/api/boxhilltravel_manager/destination_page_content';
+import { isHandledRequestError } from '@/utils/request';
+import { matchesText } from '@/utils/plainText';
 import type { DestinationPageContentVO } from '@/api/boxhilltravel_manager/destination_page_content/types';
 import { listDestinationTag } from '@/api/boxhilltravel_manager/destination_tag';
 import type { DestinationTagVO } from '@/api/boxhilltravel_manager/destination_tag/types';
@@ -569,7 +571,16 @@ const handleDelete = async (row: Partial<DestinationTableRow>) => {
   }
   await modal.confirm(bt('confirmDeleteDestination', { name: row.name || row.id }));
   setLoading(true);
-  await delDestination(row.id).finally(() => setLoading(false));
+  try {
+    await delDestination(row.id).finally(() => setLoading(false));
+  } catch (error) {
+    // Refused because tours, pages or places still use it: show the full reason and suggest hiding
+    if (isHandledRequestError(error)) {
+      modal.alertWarning(bt('deDeleteRefused', { reason: (error as Error).message }));
+      return;
+    }
+    throw error;
+  }
   modal.msgSuccess(bt('deleteSuccess'));
   await refreshCurrentView();
 };
@@ -638,7 +649,7 @@ const filteredCountries = computed(() => {
       (continentFilter.value === undefined || String(row.parentId) === String(continentFilter.value)) &&
       (statusFilter.value === undefined || statusFilter.value === null || Number(row.status) === statusFilter.value) &&
       (!pageContentFilter.value || pageContentStateOf(row) === pageContentFilter.value) &&
-      (!q || `${row.nameEn} ${row.name}`.toLowerCase().includes(q))
+      matchesText(q, row.nameEn, row.name)
   );
 });
 const pagedCountries = computed(() => filteredCountries.value.slice((countryPage.value - 1) * countryPageSize.value, countryPage.value * countryPageSize.value));

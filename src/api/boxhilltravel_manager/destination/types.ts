@@ -1,6 +1,8 @@
 export interface DestinationQuery {
   name?: string;
   nameEn?: string;
+  placeType?: string;
+  adminParentId?: string | number;
   parentId?: string | number;
   level?: number;
   status?: string | number;
@@ -60,6 +62,18 @@ export interface DestinationVO {
    * 状态 0禁用 1启用
    */
   status: number;
+  /**
+   * 地点类型（第3层）：Province、State、Region、City、Area...
+   */
+  placeType?: string | null;
+  /**
+   * 所属省/州/大区（"In province"），仅城市和景区使用
+   */
+  adminParentId?: string | number | null;
+  /**
+   * 固定网址片段（可选）
+   */
+  slug?: string | null;
 }
 
 export interface DestinationForm extends BaseEntity {
@@ -99,6 +113,18 @@ export interface DestinationForm extends BaseEntity {
    * 状态 0禁用 1启用
    */
   status?: string | number;
+  /**
+   * 地点类型（第3层）：Province、State、Region、City、Area...
+   */
+  placeType?: string | null;
+  /**
+   * 所属省/州/大区（"In province"），仅城市和景区使用
+   */
+  adminParentId?: string | number | null;
+  /**
+   * 固定网址片段（可选）
+   */
+  slug?: string | null;
 }
 
 export interface DestinationQuery extends PageQuery {
