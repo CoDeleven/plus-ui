@@ -1,7 +1,9 @@
 import type {
   CustomerContactUsChangeStatusForm,
   CustomerContactUsQuery,
-  CustomerContactUsVO
+  CustomerContactUsReplyForm,
+  CustomerContactUsVO,
+  HolidaysContactUsReplyVO
 } from '@/api/boxhilltravel_manager/contact_us/types';
 import type { PageResult } from '@/api/types';
 import type { AxiosPromise } from '@/utils/api-types';
@@ -34,5 +36,20 @@ export const delCustomerContactUs = (id: string | number | Array<string | number
   return request({
     url: '/boxhilltravel_manager/contact_us/' + id,
     method: 'delete'
+  });
+};
+
+export const replyCustomerContactUs = (id: string | number, data: CustomerContactUsReplyForm): AxiosPromise<void> => {
+  return request({
+    url: '/boxhilltravel_manager/contact_us/' + id + '/reply',
+    method: 'post',
+    data
+  });
+};
+
+export const listCustomerContactUsReplies = (id: string | number): AxiosPromise<HolidaysContactUsReplyVO[]> => {
+  return request({
+    url: '/boxhilltravel_manager/contact_us/' + id + '/replies',
+    method: 'get'
   });
 };

@@ -35,6 +35,14 @@ export interface Tour_itinerary_activityVO {
    * 是否在预览时展示：0不展示，1展示
    */
   showInPreview: number;
+  /**
+   * 是否自费活动
+   */
+  isOptional?: boolean;
+  /**
+   * 自费活动参考价格，自由文本，例如 "about 30 USD"
+   */
+  optionalPriceNote?: string;
 }
 
 export interface Tour_itinerary_activityForm extends BaseEntity {
@@ -74,6 +82,14 @@ export interface Tour_itinerary_activityForm extends BaseEntity {
    * 是否在预览时展示：0不展示，1展示
    */
   showInPreview?: number;
+  /**
+   * 是否自费活动
+   */
+  isOptional?: boolean;
+  /**
+   * 自费活动参考价格，自由文本，例如 "about 30 USD"
+   */
+  optionalPriceNote?: string;
 }
 
 export interface Tour_itinerary_activityQuery extends PageQuery {

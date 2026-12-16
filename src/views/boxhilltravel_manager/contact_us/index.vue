@@ -89,6 +89,12 @@
             {{ parseTime(scope.row.readTime) || '-' }}
           </template>
         </el-table-column>
+        <el-table-column :label="bt('replyHistory')" align="center" width="120">
+          <template #default="scope">
+            <el-tag v-if="scope.row.lastRepliedAt" type="success" size="small">{{ bt('repliedAt') }}</el-tag>
+            <span v-else>-</span>
+          </template>
+        </el-table-column>
         <el-table-column :label="bt('createdAt')" align="center" prop="createTime" width="170">
           <template #default="scope">
             {{ parseTime(scope.row.createTime) || '-' }}
@@ -159,6 +165,42 @@
               <div class="message-box">{{ detail.message }}</div>
             </el-descriptions-item>
           </el-descriptions>
+
+          <div v-hasPermi="['boxhilltravel_manager:contact_us:reply']" class="reply-panel">
+            <h4>{{ bt('replyFromAdmin') }}</h4>
+            <el-input
+              v-model="replyBody"
+              type="textarea"
+              :rows="4"
+              :placeholder="bt('replyMessagePlaceholder')"
+              maxlength="4000"
+              show-word-limit
+            />
+            <div class="reply-panel-actions">
+              <el-button type="primary" :loading="replySending" @click="handleSendReply">{{ bt('sendReply') }}</el-button>
+            </div>
+          </div>
+
+          <div class="reply-history">
+            <h4>{{ bt('replyHistory') }}</h4>
+            <el-timeline v-if="replies.length">
+              <el-timeline-item
+                v-for="item in replies"
+                :key="item.id"
+                :timestamp="parseTime(item.createTime) || ''"
+                :type="item.sendStatus === 'FAILED' ? 'danger' : 'primary'"
+              >
+                <div class="reply-history-body">{{ item.replyBody }}</div>
+                <div class="reply-history-meta">
+                  <span v-if="item.createByName">{{ item.createByName }} · </span>
+                  <span v-if="item.sendStatus === 'FAILED'" class="reply-failed">{{ bt('replySendFailed') }}<template v-if="item.errorMessage">: {{ item.errorMessage }}</template></span>
+                  <span v-else-if="item.sentAt">{{ bt('repliedAt') }} {{ parseTime(item.sentAt) }}</span>
+                </div>
+              </el-timeline-item>
+            </el-timeline>
+            <p v-else class="muted">{{ bt('noRepliesYet') }}</p>
+          </div>
+
           <!-- Technical fields staff rarely need: folded away -->
           <el-collapse class="tech-collapse">
             <el-collapse-item :title="bt('technicalDetails')" name="tech">
@@ -181,9 +223,11 @@ import {
   changeCustomerContactUsStatus,
   delCustomerContactUs,
   getCustomerContactUs,
-  listCustomerContactUs
+  listCustomerContactUs,
+  listCustomerContactUsReplies,
+  replyCustomerContactUs
 } from '@/api/boxhilltravel_manager/contact_us';
-import type { CustomerContactUsQuery, CustomerContactUsVO } from '@/api/boxhilltravel_manager/contact_us/types';
+import type { CustomerContactUsQuery, CustomerContactUsVO, HolidaysContactUsReplyVO } from '@/api/boxhilltravel_manager/contact_us/types';
 import { useLoading } from '@/hooks/async/useLoading';
 import { useDateRangeQuery } from '@/hooks/form/useDateRangeQuery';
 import { useSearchReset } from '@/hooks/form/useSearchReset';
@@ -203,6 +247,9 @@ const canEditReadStatus = checkPermi(['boxhilltravel_manager:contact_us:edit']);
 const contactUsList = ref<CustomerContactUsVO[]>([]);
 const detail = ref<CustomerContactUsVO>();
 const detailVisible = ref(false);
+const replyBody = ref('');
+const replySending = ref(false);
+const replies = ref<HolidaysContactUsReplyVO[]>([]);
 const total = ref(0);
 const queryFormRef = ref<ElFormInstance>();
 const { loading, withLoading } = useLoading(true);
@@ -265,6 +312,34 @@ const handleView = async (row: CustomerContactUsVO) => {
   const res = await getCustomerContactUs(row.id);
   detail.value = res.data;
   detailVisible.value = true;
+  replyBody.value = '';
+  await loadReplies(row.id);
+};
+
+const loadReplies = async (id: string | number) => {
+  const res = await listCustomerContactUsReplies(id);
+  replies.value = res.data || [];
+};
+
+const handleSendReply = async () => {
+  if (!detail.value) return;
+  const body = replyBody.value.trim();
+  if (!body) {
+    modal.msgWarning(bt('replyRequired'));
+    return;
+  }
+  replySending.value = true;
+  try {
+    await replyCustomerContactUs(detail.value.id, { replyBody: body });
+    modal.msgSuccess(bt('replySentSuccess'));
+    replyBody.value = '';
+    const res = await getCustomerContactUs(detail.value.id);
+    detail.value = res.data;
+    await loadReplies(detail.value.id);
+    await getList();
+  } finally {
+    replySending.value = false;
+  }
 };
 
 const handleReadStatusChange = async (row: CustomerContactUsVO, value: string | number | boolean) => {
@@ -369,5 +444,37 @@ onMounted(() => {
   white-space: pre-wrap;
   word-break: break-word;
   line-height: 1.7;
+}
+
+.reply-panel,
+.reply-history {
+  margin-top: 16px;
+}
+
+.reply-panel h4,
+.reply-history h4 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.reply-panel-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+.reply-history-body {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.reply-history-meta {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.reply-failed {
+  color: var(--el-color-danger);
 }
 </style>

@@ -57,6 +57,15 @@
             />
           </template>
         </el-table-column>
+        <el-table-column :label="bt('isOptional')" align="center" prop="isOptional" min-width="160">
+          <template #default="scope">
+            <template v-if="scope.row.isOptional">
+              <el-tag type="warning" size="small">{{ bt('isOptional') }}</el-tag>
+              <div v-if="scope.row.optionalPriceNote" class="optional-price-note">{{ scope.row.optionalPriceNote }}</div>
+            </template>
+            <span v-else>-</span>
+          </template>
+        </el-table-column>
         <el-table-column fixed="right" :label="bt('actions')" align="center" width="130">
           <template #default="scope">
             <div class="bht-row-actions">
@@ -109,6 +118,12 @@
             :active-value="1"
             :inactive-value="0"
           />
+        </el-form-item>
+        <el-form-item :label="bt('isOptional')" prop="isOptional">
+          <el-switch v-model="form.isOptional" />
+        </el-form-item>
+        <el-form-item v-if="form.isOptional" :label="bt('optionalPriceNote')" prop="optionalPriceNote">
+          <el-input v-model="form.optionalPriceNote" :placeholder="bt('optionalPriceNotePlaceholder')" maxlength="100" />
         </el-form-item>
       </el-form>
       <template #footer>
@@ -172,6 +187,8 @@ const initFormData: Tour_itinerary_activityForm = {
   subtitle: undefined,
   sortOrder: undefined,
   showInPreview: undefined,
+  isOptional: false,
+  optionalPriceNote: undefined,
 }
 const data = reactive<PageData<Tour_itinerary_activityForm, Tour_itinerary_activityQuery>>({
   form: { ...initFormData },
@@ -344,6 +361,9 @@ const submitForm = () => {
       buttonLoading.value = true;
       lockItineraryForm();
       form.value.subtitle = stringifySubtitleValues(selectedSubtitles.value);
+      if (!form.value.isOptional) {
+        form.value.optionalPriceNote = undefined;
+      }
       if (form.value.id) {
         await updateTour_itinerary_activity(form.value).finally(() => (buttonLoading.value = false));
       } else {
@@ -383,5 +403,11 @@ onMounted(() => {
 .activity-icon-cell--invalid {
   color: var(--el-color-warning);
   font-size: 12px;
+}
+
+.optional-price-note {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
 }
 </style>
