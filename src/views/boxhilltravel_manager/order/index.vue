@@ -7,7 +7,7 @@
       <el-form-item :label="bt('customer')" prop="customerKeyword">
         <el-input
           v-model="queryParams.customerKeyword"
-          :placeholder="bt('emailUsername')"
+          :placeholder="bt('customerOrTravellerSearch')"
           clearable
         />
       </el-form-item>
@@ -27,6 +27,17 @@
           :start-placeholder="bt('start')"
           :end-placeholder="bt('end')"
           :default-time="[new Date(2000, 1, 1, 0, 0, 0), new Date(2000, 1, 1, 23, 59, 59)]"
+          @change="handleQuery"
+        />
+      </el-form-item>
+      <el-form-item class="bht-filter-span-2" :label="bt('departure')">
+        <el-date-picker
+          v-model="departureDateRange"
+          value-format="YYYY-MM-DD"
+          type="daterange"
+          range-separator="-"
+          :start-placeholder="bt('start')"
+          :end-placeholder="bt('end')"
           @change="handleQuery"
         />
       </el-form-item>
@@ -136,6 +147,13 @@
           </template>
         </el-table-column>
         <el-table-column :label="bt('travellers')" align="center" prop="travelerCount" width="80" />
+        <el-table-column :label="bt('passports')" align="center" width="90">
+          <template #default="scope">
+            <el-tag v-if="scope.row.passportComplete === false" type="danger" size="small">{{ bt('passportMissing') }}</el-tag>
+            <el-tag v-else-if="scope.row.passportComplete === true" type="success" size="small">{{ bt('passportOk') }}</el-tag>
+            <span v-else>-</span>
+          </template>
+        </el-table-column>
         <el-table-column :label="bt('totalAmount')" align="right" width="125" class-name="amount-col">
           <template #default="scope">
             <span>{{ formatMoney(scope.row.totalAmount, scope.row.currency) }}</span>
@@ -163,6 +181,8 @@
                   <el-dropdown-menu>
                     <el-dropdown-item v-if="rowMoreActions(scope.row as OrderVO).includes('refund')" command="refund" icon="RefreshLeft" :disabled="refundOpening || refundSubmitting">{{ bt('refundOrder') }}</el-dropdown-item>
                     <el-dropdown-item v-if="rowMoreActions(scope.row as OrderVO).includes('markTraveled')" command="markTraveled" icon="CircleCheck">{{ bt('markTraveled') }}</el-dropdown-item>
+                    <el-dropdown-item v-if="rowMoreActions(scope.row as OrderVO).includes('confirm')" command="confirm" icon="CircleCheck">{{ bt('confirmOrderAction') }}</el-dropdown-item>
+                    <el-dropdown-item v-if="rowMoreActions(scope.row as OrderVO).includes('cancelOrder')" command="cancelOrder" icon="CircleClose">{{ bt('cancelOrderAction') }}</el-dropdown-item>
                   </el-dropdown-menu>
                 </template>
               </el-dropdown>
@@ -189,7 +209,35 @@
                 <h3>{{ detail.orderNo }}</h3>
                 <p>{{ detail.tourName }}</p>
               </div>
-              <el-tag :type="statusTagType(detail.status)">{{ orderStatusLabel(detail.status) }}</el-tag>
+              <div class="detail-header-actions">
+                <el-tag :type="statusTagType(detail.status)">{{ orderStatusLabel(detail.status) }}</el-tag>
+                <el-button
+                  v-if="canConfirm(detail)"
+                  v-hasPermi="['boxhilltravel_manager:order:confirm']"
+                  type="primary"
+                  :loading="confirmSubmitting"
+                  @click="handleConfirm(detail)"
+                >
+                  {{ bt('confirmOrderAction') }}
+                </el-button>
+                <el-button
+                  v-if="canResendConfirmation(detail)"
+                  v-hasPermi="['boxhilltravel_manager:order:confirm']"
+                  :loading="resendSubmitting"
+                  @click="handleResendConfirmation(detail)"
+                >
+                  {{ bt('resendConfirmation') }}
+                </el-button>
+                <el-button
+                  v-if="canCancel(detail)"
+                  v-hasPermi="['boxhilltravel_manager:order:cancel']"
+                  type="danger"
+                  plain
+                  @click="handleOpenCancel(detail)"
+                >
+                  {{ bt('cancelOrderAction') }}
+                </el-button>
+              </div>
             </div>
           </template>
           <el-descriptions :column="3" border>
@@ -412,6 +460,17 @@
               </button>
             </div>
             <div v-if="selectedTraveler" class="traveller-detail">
+              <div class="traveller-detail-actions">
+                <el-button
+                  v-hasPermi="['boxhilltravel_manager:order:edit']"
+                  link
+                  type="primary"
+                  icon="Edit"
+                  @click="handleOpenTravelerEdit(selectedTraveler)"
+                >
+                  {{ bt('editTraveller') }}
+                </el-button>
+              </div>
               <h4>{{ bt('basic') }}</h4>
               <el-descriptions :column="2" border>
                 <el-descriptions-item :label="bt('name')">{{ fullName(selectedTraveler) }}</el-descriptions-item>
@@ -477,6 +536,41 @@
             </div>
           </div>
         </el-card>
+
+        <el-card v-if="checkPermi(['boxhilltravel_manager:order:edit'])" shadow="never">
+          <template #header>
+            <h3>{{ bt('staffRemark') }}</h3>
+          </template>
+          <el-input
+            v-model="staffRemarkDraft"
+            type="textarea"
+            :rows="3"
+            :placeholder="bt('staffRemarkPlaceholder')"
+            maxlength="2000"
+            show-word-limit
+          />
+          <div class="reply-panel-actions">
+            <el-button type="primary" :loading="staffRemarkSaving" @click="handleSaveStaffRemark">{{ bt('saveStaffRemark') }}</el-button>
+          </div>
+        </el-card>
+
+        <el-card shadow="never">
+          <template #header>
+            <h3>{{ bt('orderHistory') }}</h3>
+          </template>
+          <el-timeline v-if="orderEvents.length">
+            <el-timeline-item
+              v-for="event in orderEvents"
+              :key="event.id"
+              :timestamp="parseTime(event.createTime) || ''"
+            >
+              <div>{{ eventSummary(event) }}</div>
+              <div v-if="event.note" class="muted">{{ event.note }}</div>
+              <div class="muted">{{ event.actorName || bt('system') }}</div>
+            </el-timeline-item>
+          </el-timeline>
+          <p v-else class="muted">{{ bt('noHistoryYet') }}</p>
+        </el-card>
       </div>
     </el-drawer>
 
@@ -537,6 +631,163 @@
         </el-button>
       </template>
     </el-dialog>
+
+    <el-dialog
+      v-model="cancelDialog.visible"
+      :title="cancelDialog.title"
+      width="560px"
+      append-to-body
+      destroy-on-close
+      :close-on-click-modal="!cancelSubmitting"
+      :close-on-press-escape="!cancelSubmitting"
+      :show-close="!cancelSubmitting"
+    >
+      <template v-if="cancelOrderDetail">
+        <el-descriptions :column="2" border class="mb-3">
+          <el-descriptions-item :label="bt('orderNo')">{{ cancelOrderDetail.orderNo }}</el-descriptions-item>
+          <el-descriptions-item :label="bt('paidAmount')">
+            {{ formatMoney(cancelOrderDetail.paidAmount, orderCurrency(cancelOrderDetail)) }}
+          </el-descriptions-item>
+        </el-descriptions>
+        <el-form :disabled="cancelSubmitting" label-position="top">
+          <el-form-item :label="bt('cancellationRequestDate')">
+            <el-date-picker v-model="cancelQuoteForm.requestReceivedDate" value-format="YYYY-MM-DD" type="date" />
+            <el-button class="ml-2" :loading="cancelPreviewLoading" @click="handlePreviewCancellation">
+              {{ bt('previewCancellationCharge') }}
+            </el-button>
+          </el-form-item>
+          <el-descriptions v-if="cancelQuote" :column="2" border class="mb-3">
+            <el-descriptions-item :label="bt('daysBeforeDeparture')">{{ cancelQuote.daysBeforeDeparture }}</el-descriptions-item>
+            <el-descriptions-item :label="bt('cancellationBandPercent')">{{ cancelQuote.bandPercent }}%</el-descriptions-item>
+            <el-descriptions-item :label="bt('cancellationCharge')">
+              {{ formatMoney(cancelQuote.totalCharge, orderCurrency(cancelOrderDetail)) }}
+            </el-descriptions-item>
+            <el-descriptions-item :label="bt('suggestedRefund')">
+              {{ formatMoney(cancelQuote.suggestedRefund, orderCurrency(cancelOrderDetail)) }}
+            </el-descriptions-item>
+          </el-descriptions>
+          <el-form-item :label="bt('cancellationReason')">
+            <el-input v-model="cancelForm.reason" type="textarea" :rows="3" maxlength="500" show-word-limit />
+          </el-form-item>
+          <el-form-item :label="bt('refundAmount')">
+            <el-input v-model="cancelForm.refundAmount" inputmode="decimal">
+              <template #append>{{ orderCurrency(cancelOrderDetail) }}</template>
+            </el-input>
+          </el-form-item>
+          <p class="muted">{{ bt('cancelRefundNotice') }}</p>
+        </el-form>
+      </template>
+      <template #footer>
+        <el-button :disabled="cancelSubmitting" @click="closeCancelDialog">{{ bt('close') }}</el-button>
+        <el-button type="danger" :loading="cancelSubmitting" @click="submitCancel">
+          {{ bt('cancelOrderAction') }}
+        </el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog
+      v-model="travelerEditDialog.visible"
+      :title="travelerEditDialog.title"
+      width="640px"
+      append-to-body
+      destroy-on-close
+      :close-on-click-modal="!travelerEditSubmitting"
+      :close-on-press-escape="!travelerEditSubmitting"
+      :show-close="!travelerEditSubmitting"
+    >
+      <el-form
+        ref="travelerEditFormRef"
+        :model="travelerEditForm"
+        :rules="travelerEditRules"
+        :disabled="travelerEditSubmitting"
+        label-position="top"
+      >
+        <el-row :gutter="12">
+          <el-col :span="8">
+            <el-form-item :label="bt('title')" prop="title">
+              <el-input v-model="travelerEditForm.title" maxlength="20" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item :label="bt('firstName')" prop="firstName">
+              <el-input v-model="travelerEditForm.firstName" maxlength="100" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item :label="bt('lastName')" prop="lastName">
+              <el-input v-model="travelerEditForm.lastName" maxlength="100" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <el-row :gutter="12">
+          <el-col :span="12">
+            <el-form-item :label="bt('birthDate')" prop="dateOfBirth">
+              <el-date-picker v-model="travelerEditForm.dateOfBirth" value-format="YYYY-MM-DD" type="date" class="w-full" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item :label="bt('nationality')" prop="nationality">
+              <el-input v-model="travelerEditForm.nationality" maxlength="100" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <el-row :gutter="12">
+          <el-col :span="12">
+            <el-form-item :label="bt('passportNo')" prop="passportNumber">
+              <el-input v-model="travelerEditForm.passportNumber" maxlength="30" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item :label="bt('expiry')" prop="passportExpiryDate">
+              <el-date-picker v-model="travelerEditForm.passportExpiryDate" value-format="YYYY-MM-DD" type="date" class="w-full" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <el-row :gutter="12">
+          <el-col :span="12">
+            <el-form-item :label="bt('email')" prop="email">
+              <el-input v-model="travelerEditForm.email" maxlength="100" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item :label="bt('phoneNumber')" prop="phone">
+              <el-input v-model="travelerEditForm.phone" maxlength="30" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <el-form-item :label="bt('address')" prop="address">
+          <el-input v-model="travelerEditForm.address" maxlength="255" />
+        </el-form-item>
+        <el-row :gutter="12">
+          <el-col :span="6">
+            <el-form-item :label="bt('city')" prop="city">
+              <el-input v-model="travelerEditForm.city" maxlength="100" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="6">
+            <el-form-item :label="bt('region')" prop="region">
+              <el-input v-model="travelerEditForm.region" maxlength="100" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="6">
+            <el-form-item :label="bt('postalCode')" prop="postalCode">
+              <el-input v-model="travelerEditForm.postalCode" maxlength="20" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="6">
+            <el-form-item :label="bt('country')" prop="country">
+              <el-input v-model="travelerEditForm.country" maxlength="100" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+      </el-form>
+      <template #footer>
+        <el-button :disabled="travelerEditSubmitting" @click="closeTravelerEditDialog">{{ bt('cancel') }}</el-button>
+        <el-button type="primary" :loading="travelerEditSubmitting" @click="submitTravelerEdit">
+          {{ bt('save') }}
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -545,20 +796,30 @@ import { activeFilterCount } from '@/components/BhtFilterPanel/activeFilters';
 import type { FormRules, TagProps } from 'element-plus';
 import { ElMessageBox } from 'element-plus';
 import type {
+  CancellationQuoteVO,
   OrderAmount,
+  OrderEventVO,
   OrderQuery,
   OrderRefundForm,
   OrderTravelerVO,
   OrderVO,
   PaymentStatus,
-  RefundStatus
+  RefundStatus,
+  StaffTravelerEditForm
 } from '@/api/boxhilltravel_manager/order/types';
 import {
+  cancelOrder,
+  confirmOrder,
   getOrder,
   listOrder,
+  listOrderEvents,
   listOrderRefunds,
   markOrderCompleted,
-  refundOrder
+  quoteCancellation,
+  refundOrder,
+  resendOrderConfirmation,
+  updateOrderStaffRemark,
+  updateOrderTraveler
 } from '@/api/boxhilltravel_manager/order';
 import { useLoading } from '@/hooks/async/useLoading';
 import { useFormDialog } from '@/hooks/dialog/useFormDialog';
@@ -681,9 +942,74 @@ const refundRules = computed<FormRules<OrderRefundForm>>(() => ({
     }
   ]
 }));
+
+// #134: confirm / resend confirmation
+const confirmSubmitting = ref(false);
+const resendSubmitting = ref(false);
+
+// #134: staff cancel, with a cancellation-charge preview (#158)
+const cancelOrderDetail = ref<OrderVO>();
+const cancelSubmitting = ref(false);
+const cancelPreviewLoading = ref(false);
+const cancelQuote = ref<CancellationQuoteVO>();
+const cancelQuoteForm = ref<{ requestReceivedDate: string }>({ requestReceivedDate: '' });
+const cancelForm = ref<{ reason: string; refundAmount: string }>({ reason: '', refundAmount: '' });
+const { dialog: cancelDialog, openDialog: openCancelDialog, closeDialog: closeCancelDialog } = useFormDialog({
+  form: cancelForm,
+  initialFormData: { reason: '', refundAmount: '' }
+});
+
+// #134: staff traveller edit
+const travelerEditFormRef = ref<ElFormInstance>();
+const travelerEditSubmitting = ref(false);
+const travelerEditOrderId = ref<string | number>();
+const travelerEditTravelerId = ref<string | number>();
+const travelerEditForm = ref<StaffTravelerEditForm>({
+  firstName: '',
+  lastName: '',
+  dateOfBirth: '',
+  nationality: '',
+  passportNumber: '',
+  passportExpiryDate: ''
+});
+const travelerEditRules: FormRules<StaffTravelerEditForm> = {
+  firstName: [{ required: true, message: bt('fieldRequired'), trigger: 'blur' }],
+  lastName: [{ required: true, message: bt('fieldRequired'), trigger: 'blur' }],
+  dateOfBirth: [{ required: true, message: bt('fieldRequired'), trigger: 'change' }],
+  nationality: [{ required: true, message: bt('fieldRequired'), trigger: 'blur' }],
+  passportNumber: [{ required: true, message: bt('fieldRequired'), trigger: 'blur' }],
+  passportExpiryDate: [{ required: true, message: bt('fieldRequired'), trigger: 'change' }]
+};
+const { dialog: travelerEditDialog, openDialog: openTravelerEditDialog, closeDialog: closeTravelerEditDialog } = useFormDialog({
+  form: travelerEditForm,
+  formRef: travelerEditFormRef,
+  initialFormData: {
+    firstName: '',
+    lastName: '',
+    dateOfBirth: '',
+    nationality: '',
+    passportNumber: '',
+    passportExpiryDate: ''
+  }
+});
+
+// #134: internal staff note
+const staffRemarkDraft = ref('');
+const staffRemarkSaving = ref(false);
+
+// #134: order history
+const orderEvents = ref<OrderEventVO[]>([]);
 const { loading, withLoading } = useLoading(true);
 const { showSearch } = useSearchToggle();
 const { dateRange, applyDateRange, resetDateRange } = useDateRangeQuery('CreateTime');
+const departureDateRange = ref<[string, string] | null>(null);
+/** Merges the departure-date range (a plain query param, not nested under `params` like the
+ * created-date range) into a query object. */
+const withDepartureRange = <T extends Record<string, any>>(query: T): T => ({
+  ...query,
+  fromDepartureDate: departureDateRange.value?.[0],
+  toDepartureDate: departureDateRange.value?.[1]
+});
 
 const queryParams = ref<OrderQuery>({
   pageNum: 1,
@@ -719,26 +1045,30 @@ const getList = async () => {
       toMarkPartial.value = !complete;
       return;
     }
-    const res = await listOrder(applyDateRange({ ...queryParams.value, excludeAbandoned: hidingAbandoned.value }));
+    const res = await listOrder(withDepartureRange(applyDateRange({ ...queryParams.value, excludeAbandoned: hidingAbandoned.value })));
     orderList.value = res.data?.rows || [];
     total.value = res.data?.total || 0;
   });
 };
 
-/** Row actions under "More" (refund, mark as traveled) that this order and this user allow */
+/** Row actions under "More" (refund, mark as traveled, confirm, cancel) that this order and this user allow */
 const rowMoreActions = (order: OrderVO): string[] => {
   const actions: string[] = [];
   if (canRefund(order) && checkPermi(['boxhilltravel_manager:order:refund'])) actions.push('refund');
   if (markTraveledState(order, today) !== 'hidden' && checkPermi(['boxhilltravel_manager:order:edit'])) actions.push('markTraveled');
+  if (canConfirm(order) && checkPermi(['boxhilltravel_manager:order:confirm'])) actions.push('confirm');
+  if (canCancel(order) && checkPermi(['boxhilltravel_manager:order:cancel'])) actions.push('cancelOrder');
   return actions;
 };
 const handleRowMore = (command: string, order: OrderVO) => {
-  if (command === 'refund') handleRefund(order);
+  if (command === 'confirm') handleConfirm(order);
+  else if (command === 'cancelOrder') handleOpenCancel(order);
+  else if (command === 'refund') handleRefund(order);
   else if (command === 'markTraveled') handleMarkCompleted(order);
 };
 
 /** Filters in use: the empty table then offers "Clear filters" */
-const filtersInUse = computed(() => activeFilterCount(queryParams.value, ['status'], [dateRange.value]) > 0);
+const filtersInUse = computed(() => activeFilterCount(queryParams.value, ['status'], [dateRange.value, departureDateRange.value]) > 0);
 
 const handleQuery = () => {
   queryParams.value.pageNum = 1;
@@ -793,6 +1123,7 @@ const { resetQuery } = useSearchReset({
   pageNumKey: 'pageNum',
   resetExtras: () => {
     resetDateRange();
+    departureDateRange.value = null;
     toMarkMode.value = false;
     routeCustomer.value = false;
     queryParams.value.status = DEFAULT_STATUS;
@@ -805,7 +1136,166 @@ const handleView = async (row: OrderVO | any) => {
   detail.value = res.data;
   selectedTraveler.value = detail.value.travelers?.[0];
   revealedPassports.value = new Set();
+  staffRemarkDraft.value = detail.value.staffRemark || '';
+  orderEvents.value = [];
   detailVisible.value = true;
+  loadOrderEvents(row.id);
+};
+
+const loadOrderEvents = async (id: string | number) => {
+  const res = await listOrderEvents(id);
+  orderEvents.value = res.data || [];
+};
+
+// #134: confirm / resend confirmation
+const canConfirm = (order?: OrderVO) => order?.status === ORDER_STATUS_PAID;
+const canResendConfirmation = (order?: OrderVO) => order?.status === ORDER_STATUS_CONFIRMED || order?.status === ORDER_STATUS_COMPLETED;
+
+const handleConfirm = async (order: OrderVO) => {
+  await modal.confirm(bt('confirmOrderConfirm', { orderNo: order.orderNo }));
+  confirmSubmitting.value = true;
+  try {
+    await confirmOrder(order.id);
+    modal.msgSuccess(bt('confirmOrderSuccess'));
+    // `order` may be a list row without the nested travellers/extras/payment/refunds (when this
+    // was triggered from the row "More" menu rather than the open detail drawer), so re-fetch
+    // rather than merge a partial object into `detail`.
+    if (detailVisible.value && detail.value?.id === order.id) {
+      updateOpenDetail((await getOrder(order.id)).data);
+      await loadOrderEvents(order.id);
+    }
+    await getList();
+  } finally {
+    confirmSubmitting.value = false;
+  }
+};
+
+const handleResendConfirmation = async (order: OrderVO) => {
+  resendSubmitting.value = true;
+  try {
+    await resendOrderConfirmation(order.id);
+    modal.msgSuccess(bt('resendConfirmationSuccess'));
+  } finally {
+    resendSubmitting.value = false;
+  }
+};
+
+// #134: staff cancel
+const canCancel = (order?: OrderVO) => order != null && ![3, 4, 5].includes(Number(order.status));
+
+const handleOpenCancel = (order: OrderVO) => {
+  cancelOrderDetail.value = order;
+  cancelQuote.value = undefined;
+  cancelQuoteForm.value = { requestReceivedDate: parseTime(new Date(), '{y}-{m}-{d}') || '' };
+  openCancelDialog(bt('cancelOrderAction'));
+};
+
+const handlePreviewCancellation = async () => {
+  if (!cancelOrderDetail.value) return;
+  cancelPreviewLoading.value = true;
+  try {
+    const res = await quoteCancellation(cancelOrderDetail.value.id, {
+      cancellingTravelerCount: cancelOrderDetail.value.travelerCount,
+      requestReceivedDate: cancelQuoteForm.value.requestReceivedDate || undefined
+    });
+    cancelQuote.value = res.data;
+    cancelForm.value.refundAmount = String(res.data.suggestedRefund ?? '');
+  } finally {
+    cancelPreviewLoading.value = false;
+  }
+};
+
+const submitCancel = async () => {
+  if (!cancelOrderDetail.value) return;
+  if (!cancelForm.value.reason.trim()) {
+    modal.msgWarning(bt('cancellationReasonRequired'));
+    return;
+  }
+  cancelSubmitting.value = true;
+  try {
+    await cancelOrder(cancelOrderDetail.value.id, {
+      reason: cancelForm.value.reason.trim(),
+      refundAmount: cancelForm.value.refundAmount || undefined
+    });
+    modal.msgSuccess(bt('cancelOrderSuccess'));
+    closeCancelDialog();
+    const cancelledId = cancelOrderDetail.value.id;
+    if (detailVisible.value && detail.value?.id === cancelledId) {
+      updateOpenDetail((await getOrder(cancelledId)).data);
+      await loadOrderEvents(cancelledId);
+    }
+    await getList();
+  } finally {
+    cancelSubmitting.value = false;
+  }
+};
+
+// #134: staff traveller edit
+const handleOpenTravelerEdit = (traveler: OrderTravelerVO) => {
+  if (!detail.value) return;
+  travelerEditOrderId.value = detail.value.id;
+  travelerEditTravelerId.value = traveler.id;
+  openTravelerEditDialog(bt('editTraveller'));
+  travelerEditForm.value = {
+    primaryTraveler: traveler.primaryTraveler,
+    title: traveler.title,
+    firstName: traveler.firstName,
+    middleName: traveler.middleName,
+    lastName: traveler.lastName,
+    noMiddleName: traveler.noMiddleName,
+    dateOfBirth: traveler.dateOfBirth || '',
+    email: traveler.email,
+    phone: traveler.phone,
+    placeOfBirth: traveler.placeOfBirth,
+    nationality: traveler.nationality || '',
+    passportNumber: traveler.passportNumber || '',
+    passportExpiryDate: traveler.passportExpiryDate || '',
+    address: traveler.address,
+    city: traveler.city,
+    region: traveler.region,
+    postalCode: traveler.postalCode,
+    country: traveler.country
+  };
+};
+
+const submitTravelerEdit = async () => {
+  if (!travelerEditFormRef.value || !travelerEditOrderId.value || !travelerEditTravelerId.value) return;
+  await travelerEditFormRef.value.validate();
+  travelerEditSubmitting.value = true;
+  try {
+    await updateOrderTraveler(travelerEditOrderId.value, travelerEditTravelerId.value, travelerEditForm.value);
+    modal.msgSuccess(bt('travellerSaved'));
+    closeTravelerEditDialog();
+    if (detail.value) {
+      const res = await getOrder(detail.value.id);
+      updateOpenDetail(res.data);
+    }
+    await loadOrderEvents(travelerEditOrderId.value);
+  } finally {
+    travelerEditSubmitting.value = false;
+  }
+};
+
+// #134: internal staff note
+const handleSaveStaffRemark = async () => {
+  if (!detail.value) return;
+  staffRemarkSaving.value = true;
+  try {
+    await updateOrderStaffRemark(detail.value.id, staffRemarkDraft.value);
+    detail.value.staffRemark = staffRemarkDraft.value;
+    modal.msgSuccess(bt('saveStaffRemarkSuccess'));
+  } finally {
+    staffRemarkSaving.value = false;
+  }
+};
+
+// #134: order history
+const eventSummary = (event: OrderEventVO) => {
+  if (event.eventType === 'TRAVELER_EDITED') return bt('eventTravelerEdited');
+  if (event.statusFrom != null && event.statusTo != null) {
+    return bt('eventStatusChange', { from: orderStatusLabel(event.statusFrom), to: orderStatusLabel(event.statusTo) });
+  }
+  return event.eventType;
 };
 
 const customerName = (order: OrderVO) => order.contactName || order.customerUsername || '-';
@@ -851,7 +1341,7 @@ const extraTypeLabel = (extra: { extraType?: string; title?: string }) => {
 const handleExport = () => {
   requestDownload(
     'boxhilltravel_manager/order/export',
-    applyDateRange(queryParams.value),
+    withDepartureRange(applyDateRange(queryParams.value)),
     `orders_${parseTime(new Date(), '{y}{m}{d}_{h}{i}')}.xlsx`
   );
 };
@@ -1113,6 +1603,26 @@ onMounted(() => {
 .detail-header p {
   margin: 4px 0 0;
   color: var(--el-text-color-secondary);
+}
+
+.detail-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.traveller-detail-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+
+.reply-panel-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
 }
 
 .traveller-layout {
