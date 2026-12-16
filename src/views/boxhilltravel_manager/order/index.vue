@@ -39,7 +39,16 @@
             <h3>{{ bt('orders') }}</h3>
           </div>
           <div class="toolbar-actions">
-            <el-button type="info" plain icon="Download" :disabled="loading" :loading="exporting" @click="handleExport">{{ bt('exportList') }}</el-button>
+            <el-button
+              v-hasPermi="['boxhilltravel_manager:order:export']"
+              type="info"
+              plain
+              icon="Download"
+              :disabled="loading"
+              @click="handleExport"
+            >
+              {{ bt('exportList') }}
+            </el-button>
             <right-toolbar v-model:show-search="showSearch" :search="false" @query-table="getList"></right-toolbar>
           </div>
         </div>
@@ -558,10 +567,10 @@ import { useDict } from '@/utils/dict';
 import { parseTime } from '@/utils/ruoyi';
 import { useBoxhillI18n } from '../useBoxhillI18n';
 import { checkPermi } from '@/utils/permission';
+import { download as requestDownload } from '@/utils/request';
 import { queryInt, queryText, useRouteFilter } from '../useRouteFilter';
 import {
   backFromTrip,
-  buildCsv,
   extraTypeKey,
   fetchAllPages,
   isAbandonedCheckout,
@@ -601,7 +610,6 @@ const toMarkMode = ref(false);
 const toMarkRows = ref<OrderVO[]>([]);
 const toMarkPartial = ref(false);
 const routeCustomer = ref(false);
-const exporting = ref(false);
 const statusTab = computed<'all' | 'toMark' | number>(() =>
   toMarkMode.value ? 'toMark' : (queryParams.value.status ?? 'all')
 );
@@ -832,71 +840,18 @@ const extraTypeLabel = (extra: { extraType?: string; title?: string }) => {
   return key ? bt(key) : extra.title || extra.extraType || '-';
 };
 
-/** Every order matching the current tab and search (not only the page on screen). */
-const exportRows = async (): Promise<OrderVO[]> => {
-  if (toMarkMode.value) return toMarkRows.value;
-  const { rows, complete } = await loadAllMatching([queryParams.value.status], 20000);
-  if (!complete) modal.msgWarning(bt('exportTruncated', { n: rows.length }));
-  return hidingAbandoned.value ? rows.filter(order => !isAbandonedCheckout(order)) : rows;
-};
-
-const handleExport = async () => {
-  if (exporting.value) return;
-  exporting.value = true;
-  let rows: OrderVO[];
-  try {
-    rows = await exportRows();
-  } finally {
-    exporting.value = false;
-  }
-  if (!rows.length) {
-    modal.msgWarning(bt('exportEmpty'));
-    return;
-  }
-  const header = [
-    bt('orderNo'),
-    bt('tour'),
-    bt('departure'),
-    bt('return'),
-    bt('email'),
-    bt('username'),
-    bt('contact'),
-    bt('contactPhone'),
-    bt('travellers'),
-    bt('currencyShort'),
-    bt('totalAmount'),
-    bt('paid'),
-    bt('refundedShort'),
-    bt('status'),
-    bt('created')
-  ];
-  const data = rows.map(order => [
-    order.orderNo,
-    order.tourName,
-    parseTime(order.departureDate, '{y}-{m}-{d}'),
-    parseTime(order.returnDate, '{y}-{m}-{d}'),
-    order.customerEmail,
-    order.customerUsername,
-    order.contactName,
-    order.contactPhone,
-    order.travelerCount,
-    resolveCurrencyCode(order.currency) || order.currency,
-    order.totalAmount,
-    order.paidAmount,
-    order.refundedAmount ?? 0,
-    orderStatusLabel(order.status),
-    parseTime(order.createTime)
-  ]);
-  const blob = new Blob([buildCsv(header, data)], { type: 'text/csv;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `orders_${parseTime(new Date(), '{y}{m}{d}_{h}{i}')}.csv`;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
-  modal.msgSuccess(bt('exportDone', { n: rows.length }));
+/**
+ * Export list: this used to page through every matching order in the browser and build a CSV
+ * client-side off of the `:list` permission alone. It's now a dedicated backend endpoint, gated by
+ * its own `boxhilltravel_manager:order:export` permission, so viewing orders and bulk-exporting
+ * customer PII (email, phone, contact details) can be granted separately to staff.
+ */
+const handleExport = () => {
+  requestDownload(
+    'boxhilltravel_manager/order/export',
+    applyDateRange(queryParams.value),
+    `orders_${parseTime(new Date(), '{y}{m}{d}_{h}{i}')}.xlsx`
+  );
 };
 
 const fetchOrderWithRefunds = async (id: string | number): Promise<OrderVO> => {
