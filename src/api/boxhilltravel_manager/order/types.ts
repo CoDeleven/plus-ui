@@ -114,7 +114,12 @@ export interface OrderVO {
   contactCountry?: string;
   termsAccepted?: boolean;
   remark?: string;
+  /** Internal note for staff only; never shown to the customer. */
+  staffRemark?: string;
   createTime?: string;
+  /** True when every traveller has a passport number and expiry date on file. Only set on the
+   * list view; undefined on the single-order detail view. */
+  passportComplete?: boolean;
   travelers?: OrderTravelerVO[];
   extras?: OrderExtraVO[];
   payment?: OrderPaymentVO;
@@ -128,5 +133,75 @@ export interface OrderQuery extends PageQuery {
   status?: number;
   /** When true and status is not set, excludes cancelled/abandoned (checkout never paid) orders. */
   excludeAbandoned?: boolean;
+  /** Departure-date range filter, inclusive. */
+  fromDepartureDate?: string;
+  toDepartureDate?: string;
   params?: any;
+}
+
+export interface OrderCancelForm {
+  reason: string;
+  /** Omit or 0 for no refund. */
+  refundAmount?: string | number;
+}
+
+export interface StaffTravelerEditForm {
+  primaryTraveler?: boolean;
+  title?: string;
+  firstName: string;
+  middleName?: string;
+  lastName: string;
+  noMiddleName?: boolean;
+  dateOfBirth: string;
+  email?: string;
+  phone?: string;
+  placeOfBirth?: string;
+  nationality: string;
+  passportNumber: string;
+  passportExpiryDate: string;
+  address?: string;
+  city?: string;
+  region?: string;
+  postalCode?: string;
+  country?: string;
+}
+
+export interface OrderEventVO {
+  id: string | number;
+  orderId: string | number;
+  statusFrom?: number;
+  statusTo?: number;
+  eventType: string;
+  note?: string;
+  actorUserId?: string | number;
+  actorName?: string;
+  createTime?: string;
+}
+
+export interface NonRefundableItemForm {
+  label: string;
+  amount: string | number;
+}
+
+export interface CancellationQuoteForm {
+  cancellingTravelerCount: number;
+  requestReceivedDate?: string;
+  nonRefundableItems?: NonRefundableItemForm[];
+}
+
+export interface CancellationQuoteVO {
+  cancellingTravelerCount: number;
+  requestReceivedDate: string;
+  departureDate: string;
+  daysBeforeDeparture: number;
+  bandPercent: number;
+  appliedPolicyCode?: string;
+  bandCharge: OrderAmount;
+  nonRefundableTotal: OrderAmount;
+  totalChargeBeforeCap: OrderAmount;
+  totalCharge: OrderAmount;
+  capApplied: boolean;
+  chargeBase: OrderAmount;
+  amountConsidered: OrderAmount;
+  suggestedRefund: OrderAmount;
 }
