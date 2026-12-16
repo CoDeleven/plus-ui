@@ -313,6 +313,15 @@
                 <el-button
                   v-if="canRefund(detail)"
                   v-hasPermi="['boxhilltravel_manager:order:refund']"
+                  icon="Calculator"
+                  :disabled="refundOpening || refundSubmitting"
+                  @click="openCancellationDialog(detail)"
+                >
+                  {{ bt('cancellationCalculator') }}
+                </el-button>
+                <el-button
+                  v-if="canRefund(detail)"
+                  v-hasPermi="['boxhilltravel_manager:order:refund']"
                   type="warning"
                   icon="RefreshLeft"
                   :disabled="refundOpening || refundSubmitting || detailRefundBalance.available <= 0"
@@ -534,6 +543,103 @@
         </el-button>
       </template>
     </el-dialog>
+
+    <el-dialog
+      v-model="cancellationDialogVisible"
+      :title="bt('cancellationCalculator')"
+      width="640px"
+      append-to-body
+      destroy-on-close
+    >
+      <template v-if="cancellationOrder">
+        <el-descriptions :column="2" border class="mb-3">
+          <el-descriptions-item :label="bt('orderNo')">{{ cancellationOrder.orderNo }}</el-descriptions-item>
+          <el-descriptions-item :label="bt('departureDate')">
+            {{ parseTime(cancellationOrder.departureDate, '{y}-{m}-{d}') }}
+          </el-descriptions-item>
+          <el-descriptions-item :label="bt('travellers')">{{ cancellationOrder.travelerCount }}</el-descriptions-item>
+          <el-descriptions-item :label="bt('paidAmount')">
+            {{ formatMoney(cancellationOrder.paidAmount, orderCurrency(cancellationOrder)) }}
+          </el-descriptions-item>
+        </el-descriptions>
+        <el-form label-position="top">
+          <el-form-item :label="bt('cancellingTravelerCount')">
+            <el-input-number
+              v-model="cancellationForm.cancellingTravelerCount"
+              :min="1"
+              :max="cancellationOrder.travelerCount || 1"
+            />
+          </el-form-item>
+          <el-form-item :label="bt('requestReceivedDate')">
+            <el-date-picker
+              v-model="cancellationForm.requestReceivedDate"
+              type="date"
+              value-format="YYYY-MM-DD"
+              :placeholder="bt('requestReceivedDateDefault')"
+            />
+          </el-form-item>
+          <el-form-item :label="bt('nonRefundableItems')">
+            <div v-for="(item, index) in cancellationForm.nonRefundableItems" :key="index" class="non-refundable-row">
+              <el-input v-model="item.label" :placeholder="bt('nonRefundableLabelPlaceholder')" />
+              <el-input v-model="item.amount" inputmode="decimal" :placeholder="bt('amount')">
+                <template #append>{{ orderCurrency(cancellationOrder) }}</template>
+              </el-input>
+              <el-button link type="danger" icon="Delete" @click="removeNonRefundableItem(index)" />
+            </div>
+            <el-button link type="primary" icon="Plus" @click="addNonRefundableItem">
+              {{ bt('addNonRefundableItem') }}
+            </el-button>
+          </el-form-item>
+        </el-form>
+        <el-button type="primary" :loading="cancellationCalculating" @click="calculateCancellation">
+          {{ bt('calculate') }}
+        </el-button>
+
+        <el-descriptions v-if="cancellationResult" :column="2" border class="mt-3">
+          <el-descriptions-item :label="bt('daysBeforeDeparture')">
+            {{ cancellationResult.daysBeforeDeparture }}
+          </el-descriptions-item>
+          <el-descriptions-item :label="bt('bandPercent')">{{ cancellationResult.bandPercent }}%</el-descriptions-item>
+          <el-descriptions-item :label="bt('chargeBase')">
+            {{ formatMoney(cancellationResult.chargeBase, orderCurrency(cancellationOrder)) }}
+          </el-descriptions-item>
+          <el-descriptions-item :label="bt('bandCharge')">
+            {{ formatMoney(cancellationResult.bandCharge, orderCurrency(cancellationOrder)) }}
+          </el-descriptions-item>
+          <el-descriptions-item :label="bt('nonRefundableTotal')">
+            {{ formatMoney(cancellationResult.nonRefundableTotal, orderCurrency(cancellationOrder)) }}
+          </el-descriptions-item>
+          <el-descriptions-item :label="bt('totalCharge')">
+            {{ formatMoney(cancellationResult.totalCharge, orderCurrency(cancellationOrder)) }}
+            <el-tag v-if="cancellationResult.capApplied" size="small" type="warning" class="ml-2">
+              {{ bt('capApplied') }}
+            </el-tag>
+          </el-descriptions-item>
+          <el-descriptions-item :label="bt('suggestedRefund')" :span="2">
+            <strong>{{ formatMoney(cancellationResult.suggestedRefund, orderCurrency(cancellationOrder)) }}</strong>
+          </el-descriptions-item>
+        </el-descriptions>
+        <el-alert
+          v-if="cancellationResult"
+          type="info"
+          :closable="false"
+          show-icon
+          class="mt-3"
+          :title="bt('cancellationApproximationNotice')"
+        />
+      </template>
+      <template #footer>
+        <el-button @click="closeCancellationDialog">{{ bt('cancel') }}</el-button>
+        <el-button
+          v-if="cancellationResult"
+          v-hasPermi="['boxhilltravel_manager:order:refund']"
+          type="warning"
+          @click="useCancellationResultForRefund"
+        >
+          {{ bt('useForRefund') }}
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -542,6 +648,8 @@ import { activeFilterCount } from '@/components/BhtFilterPanel/activeFilters';
 import type { FormRules, TagProps } from 'element-plus';
 import { ElMessageBox } from 'element-plus';
 import type {
+  CancellationQuoteForm,
+  CancellationQuoteVO,
   OrderAmount,
   OrderQuery,
   OrderRefundForm,
@@ -555,6 +663,7 @@ import {
   listOrder,
   listOrderRefunds,
   markOrderCompleted,
+  quoteCancellation,
   refundOrder
 } from '@/api/boxhilltravel_manager/order';
 import { useLoading } from '@/hooks/async/useLoading';
@@ -908,6 +1017,76 @@ watch(refundMode, mode => {
   refundFormRef.value?.clearValidate('amount');
 });
 
+const cancellationDialogVisible = ref(false);
+const cancellationOrder = ref<OrderVO>();
+const cancellationCalculating = ref(false);
+const cancellationForm = ref<CancellationQuoteForm>({
+  cancellingTravelerCount: 1,
+  requestReceivedDate: '',
+  nonRefundableItems: []
+});
+const cancellationResult = ref<CancellationQuoteVO>();
+
+const openCancellationDialog = (row: OrderVO) => {
+  cancellationOrder.value = row;
+  cancellationResult.value = undefined;
+  cancellationForm.value = {
+    cancellingTravelerCount: row.travelerCount || 1,
+    requestReceivedDate: '',
+    nonRefundableItems: []
+  };
+  cancellationDialogVisible.value = true;
+};
+
+const closeCancellationDialog = () => {
+  cancellationDialogVisible.value = false;
+};
+
+const addNonRefundableItem = () => {
+  cancellationForm.value.nonRefundableItems.push({ label: '', amount: '' });
+};
+
+const removeNonRefundableItem = (index: number) => {
+  cancellationForm.value.nonRefundableItems.splice(index, 1);
+};
+
+const calculateCancellation = async () => {
+  if (!cancellationOrder.value || cancellationCalculating.value) return;
+  cancellationCalculating.value = true;
+  try {
+    const nonRefundableItems = cancellationForm.value.nonRefundableItems.filter(
+      item => item.amount && Number(item.amount) > 0
+    );
+    const response = await quoteCancellation(cancellationOrder.value.id, {
+      cancellingTravelerCount: cancellationForm.value.cancellingTravelerCount,
+      requestReceivedDate: cancellationForm.value.requestReceivedDate || undefined,
+      nonRefundableItems
+    });
+    cancellationResult.value = response.data;
+  } finally {
+    cancellationCalculating.value = false;
+  }
+};
+
+const useCancellationResultForRefund = async () => {
+  if (!cancellationResult.value || !cancellationOrder.value) return;
+  const order = cancellationOrder.value;
+  const result = cancellationResult.value;
+  closeCancellationDialog();
+  await handleRefund(order);
+  if (!refundDialog.visible) return;
+  refundMode.value = 'partial';
+  // The refundMode watcher clears the amount on the next tick; wait for it before setting ours.
+  await nextTick();
+  refundForm.value.amount = String(result.suggestedRefund);
+  refundForm.value.reason = bt('cancellationReasonTemplate', {
+    policy: result.appliedPolicyCode,
+    days: result.daysBeforeDeparture,
+    percent: result.bandPercent
+  });
+  refundFormRef.value?.clearValidate();
+};
+
 const submitRefund = async () => {
   if (refundSubmitting.value || !refundDetail.value) return;
   const valid = await refundFormRef.value?.validate().catch(() => false);
@@ -1089,6 +1268,21 @@ onMounted(() => {
 .muted {
   color: var(--el-text-color-secondary);
   font-size: 12px;
+}
+
+.non-refundable-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.non-refundable-row .el-input:first-child {
+  flex: 1;
+}
+
+.non-refundable-row .el-input:nth-child(2) {
+  flex: 1;
 }
 
 .order-detail {

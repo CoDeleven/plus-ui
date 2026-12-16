@@ -1,4 +1,11 @@
-import type { OrderQuery, OrderRefundForm, OrderRefundVO, OrderVO } from '@/api/boxhilltravel_manager/order/types';
+import type {
+  CancellationQuoteForm,
+  CancellationQuoteVO,
+  OrderQuery,
+  OrderRefundForm,
+  OrderRefundVO,
+  OrderVO
+} from '@/api/boxhilltravel_manager/order/types';
 import type { PageResult } from '@/api/types';
 import type { AxiosPromise } from '@/utils/api-types';
 import request from '@/utils/request';
@@ -37,5 +44,13 @@ export const listOrderRefunds = (id: string | number): AxiosPromise<OrderRefundV
   return request({
     url: '/boxhilltravel_manager/order/' + id + '/refunds',
     method: 'get'
+  });
+};
+
+export const quoteCancellation = (id: string | number, data: CancellationQuoteForm): AxiosPromise<CancellationQuoteVO> => {
+  return request({
+    url: '/boxhilltravel_manager/order/' + id + '/cancellationQuote',
+    method: 'post',
+    data
   });
 };

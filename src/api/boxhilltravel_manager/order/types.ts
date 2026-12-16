@@ -28,6 +28,34 @@ export interface OrderRefundVO {
   createTime?: string;
 }
 
+export interface CancellationNonRefundableItemForm {
+  label: string;
+  amount: string;
+}
+
+export interface CancellationQuoteForm {
+  cancellingTravelerCount: number;
+  requestReceivedDate?: string;
+  nonRefundableItems: CancellationNonRefundableItemForm[];
+}
+
+export interface CancellationQuoteVO {
+  cancellingTravelerCount: number;
+  requestReceivedDate: string;
+  departureDate: string;
+  daysBeforeDeparture: number;
+  bandPercent: number;
+  appliedPolicyCode: string;
+  bandCharge: OrderAmount;
+  nonRefundableTotal: OrderAmount;
+  totalChargeBeforeCap: OrderAmount;
+  totalCharge: OrderAmount;
+  capApplied: boolean;
+  chargeBase: OrderAmount;
+  amountConsidered: OrderAmount;
+  suggestedRefund: OrderAmount;
+}
+
 export interface OrderTravelerVO {
   id: string | number;
   orderId: string | number;
