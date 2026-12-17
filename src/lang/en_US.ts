@@ -31,6 +31,10 @@ export default {
     login: "Login",
     logging: "Signing in…",
     code: "Verification Code",
+    codeHint: "Type the characters or the answer shown in the picture. Tap the picture for a new one.",
+    codeRefresh: "Get a new verification code",
+    codeRefreshShort: "New code",
+    codeLoadFailed: "Couldn't load the code. Tap to try again.",
     rememberPassword: "Remember me",
     switchRegisterPage: "Sign up now",
     rule: {
