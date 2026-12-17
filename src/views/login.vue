@@ -36,7 +36,7 @@
           </el-input>
         </el-form-item>
 
-        <el-form-item v-if="captchaEnabled" prop="code" class="captcha-row" :class="`captcha-row--${captchaLayout}`">
+        <el-form-item v-if="captchaEnabled" prop="code" class="captcha-row">
           <el-input
             v-model="loginForm.code"
             class="captcha-input"
@@ -172,8 +172,6 @@ const loading = ref(false);
 const captchaEnabled = ref(true);
 const captchaLoading = ref(true);
 const captchaError = ref(false);
-// 'inline': input and framed image side by side; 'stacked': image panel above the input
-const captchaLayout: 'inline' | 'stacked' = 'inline';
 // The backend keeps each captcha for 2 minutes (Constants.CAPTCHA_EXPIRATION) and answers
 // "Captcha invalid" after that. Fetch a new one a little before it expires so a stale image
 // is never submitted.
@@ -480,16 +478,16 @@ onMounted(() => {
   margin-left: 0;
 }
 
+// Captcha: the picture sits on its own row above the input, with a labelled "New code" button
 .captcha-row {
   :deep(.el-form-item__content) {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 156px;
+    grid-template-columns: 1fr;
     grid-template-areas:
-      'input frame'
-      'hint hint';
-    column-gap: 10px;
-    row-gap: 6px;
-    align-items: stretch;
+      'frame'
+      'input'
+      'hint';
+    row-gap: 10px;
   }
 
   .captcha-input {
@@ -499,7 +497,6 @@ onMounted(() => {
   // keep the validation message under the hint instead of overlapping it
   :deep(.el-form-item__error) {
     position: static;
-    grid-column: 1 / -1;
     padding-top: 0;
   }
 }
@@ -509,12 +506,14 @@ onMounted(() => {
   position: relative;
   display: flex;
   align-items: center;
-  height: 48px;
+  justify-content: flex-start;
+  height: 76px;
+  padding: 8px 120px 8px 8px;
   box-sizing: border-box;
   border-radius: 16px;
   overflow: hidden;
   cursor: pointer;
-  background: var(--el-bg-color);
+  background: var(--app-elevated-soft-bg, #f5f7fb);
   border: 1px solid var(--app-surface-border);
   transition:
     border-color 0.2s ease,
@@ -530,11 +529,13 @@ onMounted(() => {
 
 .captcha-img {
   display: block;
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
-  height: 100%;
-  padding: 3px 0 3px 6px;
-  box-sizing: border-box;
+  width: 160px;
+  height: 60px;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
   // never crop: the code (often a sum like "4 - 8 = ?") must stay fully visible
   object-fit: contain;
   user-select: none;
@@ -542,10 +543,9 @@ onMounted(() => {
 }
 
 .captcha-skeleton {
-  flex: 1;
-  align-self: stretch;
-  margin: 8px 0 8px 10px;
-  border-radius: 10px;
+  flex: 0 1 160px;
+  height: 60px;
+  border-radius: 12px;
   background: linear-gradient(
     90deg,
     var(--app-elevated-soft-bg, rgba(148, 163, 184, 0.14)) 25%,
@@ -558,21 +558,29 @@ onMounted(() => {
 
 .captcha-error {
   flex: 1;
-  padding: 0 4px 0 12px;
+  padding: 0 0 0 8px;
   color: var(--el-color-danger);
   font-size: 12px;
   line-height: 1.3;
 }
 
 .captcha-refresh {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  transform: translateY(-50%);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  flex: 0 0 34px;
-  align-self: stretch;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--app-surface-border);
+  border-radius: 999px;
+  background: var(--el-bg-color);
   color: var(--app-text-muted);
-  border-left: 1px solid var(--app-surface-border);
+  font-size: 12px;
+  font-weight: 600;
   transition: color 0.2s ease;
 
   .el-icon {
@@ -582,10 +590,6 @@ onMounted(() => {
   .is-spinning {
     animation: captcha-spin 0.8s linear infinite;
   }
-}
-
-.captcha-refresh-label {
-  display: none;
 }
 
 .captcha-frame:hover .captcha-refresh {
@@ -599,66 +603,6 @@ onMounted(() => {
   color: var(--app-text-muted);
   font-size: 12px;
   line-height: 1.5;
-}
-
-// Option B: image panel above the input, full width, with a labelled refresh pill
-.captcha-row--stacked {
-  :deep(.el-form-item__content) {
-    grid-template-columns: 1fr;
-    grid-template-areas:
-      'frame'
-      'input'
-      'hint';
-    row-gap: 10px;
-  }
-
-  .captcha-frame {
-    height: 76px;
-    padding: 8px 120px 8px 8px;
-    justify-content: flex-start;
-    background: var(--app-elevated-soft-bg, #f5f7fb);
-  }
-
-  .captcha-img {
-    flex: 0 1 auto;
-    height: 60px;
-    width: 160px;
-    padding: 0;
-    border-radius: 12px;
-    background: #fff;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
-  }
-
-  .captcha-skeleton {
-    flex: 0 0 160px;
-    margin: 0;
-    height: 60px;
-    align-self: center;
-    border-radius: 12px;
-  }
-
-  .captcha-error {
-    flex: 1;
-    padding: 0 0 0 8px;
-  }
-
-  .captcha-refresh {
-    position: absolute;
-    top: 50%;
-    right: 10px;
-    transform: translateY(-50%);
-    height: 32px;
-    padding: 0 12px;
-    border: 1px solid var(--app-surface-border);
-    border-radius: 999px;
-    background: var(--el-bg-color);
-    font-size: 12px;
-    font-weight: 600;
-  }
-
-  .captcha-refresh-label {
-    display: inline;
-  }
 }
 
 @keyframes captcha-shimmer {
@@ -805,10 +749,6 @@ onMounted(() => {
 
   .social-actions {
     justify-content: flex-start;
-  }
-
-  .captcha-row--inline :deep(.el-form-item__content) {
-    grid-template-columns: minmax(0, 1fr) 140px;
   }
 }
 </style>
