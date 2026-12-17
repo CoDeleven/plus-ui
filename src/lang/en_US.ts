@@ -780,6 +780,11 @@ export default {
       profile: "Profile",
       collectionTag: "CollectionTag",
       singleSupplement: "Single Supplement",
+      cancellationPolicy: "Cancellation policy",
+      cancellationPolicyDefault: "Current standard policy (default)",
+      cancellationPolicyCurrent: "Current standard policy",
+      cancellationPolicyLegacy: "Legacy policy (5 Dec 2026)",
+      cancellationPolicyHint: "Only change this if the owner has confirmed this tour uses a different, already-agreed cancellation policy. Leave blank for the current standard policy.",
       selectCollectionTag: "Select CollectionTag",
       noTag: "No tag",
       notes: "Notes",
@@ -1167,7 +1172,18 @@ export default {
       mwOpenOnDesktop: "Open on desktop",
       mwNoAccess: "You do not have access to this section.",
       mwDepartureRange: "{from} – {to}",
-      mwTravellersCount: "{n} travellers"
+      mwTravellersCount: "{n} travellers",
+      preferredContact: "Preferred contact",
+      messagingApp: "Messaging app",
+      contactMethodEmail: "Email",
+      contactMethodPhone: "Phone call",
+      appWhatsApp: "WhatsApp",
+      appWeChat: "WeChat",
+      appTelegram: "Telegram",
+      appLine: "LINE",
+      appViber: "Viber",
+      appOther: "Other app",
+      prefersContact: "Prefers {method}"
     }
   }
 };

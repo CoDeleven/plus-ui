@@ -780,6 +780,11 @@ export default {
       profile: "个人资料",
       collectionTag: "集合标签",
       singleSupplement: "单房差",
+      cancellationPolicy: "取消政策",
+      cancellationPolicyDefault: "当前标准政策（默认）",
+      cancellationPolicyCurrent: "当前标准政策",
+      cancellationPolicyLegacy: "历史政策（2026年12月5日）",
+      cancellationPolicyHint: "仅在老板已确认该线路使用其他已约定的取消政策时才修改此项，留空则使用当前标准政策。",
       selectCollectionTag: "选择集合标签",
       noTag: "无标签",
       notes: "备注",
@@ -1167,7 +1172,18 @@ export default {
       mwOpenOnDesktop: "在电脑版打开",
       mwNoAccess: "您没有权限查看此内容。",
       mwDepartureRange: "{from} 至 {to}",
-      mwTravellersCount: "{n} 位出行人"
+      mwTravellersCount: "{n} 位出行人",
+      preferredContact: "首选联系方式",
+      messagingApp: "即时通讯",
+      contactMethodEmail: "邮件",
+      contactMethodPhone: "电话",
+      appWhatsApp: "WhatsApp",
+      appWeChat: "微信",
+      appTelegram: "Telegram",
+      appLine: "LINE",
+      appViber: "Viber",
+      appOther: "其他应用",
+      prefersContact: "首选：{method}"
     }
   }
 };

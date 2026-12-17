@@ -191,3 +191,54 @@ export const bookingsByDeparture = (orders: OrderVO[]): Map<string, DepartureBoo
   }
   return result;
 };
+
+type ContactPreference = Pick<
+  OrderVO,
+  'contactMessagingApp' | 'contactMessagingAppName' | 'contactMessagingId' | 'contactPreferredMethod'
+>;
+
+const MESSAGING_APP_KEYS: Record<string, string> = {
+  WHATSAPP: 'appWhatsApp',
+  WECHAT: 'appWeChat',
+  TELEGRAM: 'appTelegram',
+  LINE: 'appLine',
+  VIBER: 'appViber',
+  OTHER: 'appOther'
+};
+
+const PREFERRED_METHOD_KEYS: Record<string, string> = {
+  EMAIL: 'contactMethodEmail',
+  PHONE: 'contactMethodPhone',
+  WHATSAPP: 'appWhatsApp',
+  WECHAT: 'appWeChat'
+};
+
+const upper = (value?: string) => String(value || '').trim().toUpperCase();
+
+/** Display name of the customer's messaging app ('' when none). For OTHER, the name the customer typed. */
+export const messagingAppLabel = (order: ContactPreference, bt: (key: string) => string) => {
+  const app = upper(order.contactMessagingApp);
+  if (!app) return '';
+  const customName = String(order.contactMessagingAppName || '').trim();
+  if (app === 'OTHER' && customName) return customName;
+  const key = MESSAGING_APP_KEYS[app];
+  return key ? bt(key) : customName || app;
+};
+
+/** Messaging app label + ID, or undefined when the customer gave no messaging contact. */
+export const messagingContact = (order: ContactPreference, bt: (key: string) => string) => {
+  const id = String(order.contactMessagingId || '').trim();
+  const label = messagingAppLabel(order, bt);
+  if (!id || !label) return undefined;
+  const link = upper(order.contactMessagingApp) === 'WHATSAPP' ? whatsappLink(id) : '';
+  return { label, id, link };
+};
+
+/** "WhatsApp" / "Email" / "Phone call"…; '' when the order has no preference stored. */
+export const preferredContactLabel = (order: ContactPreference, bt: (key: string) => string) => {
+  const method = upper(order.contactPreferredMethod);
+  if (!method) return '';
+  if (method === 'OTHER_APP') return messagingAppLabel(order, bt) || bt('appOther');
+  const key = PREFERRED_METHOD_KEYS[method];
+  return key ? bt(key) : method;
+};
