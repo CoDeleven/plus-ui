@@ -141,7 +141,13 @@
               <el-form-item :label="bt('singleSupplement')" prop="singleSupplement">
                 <el-input-number v-model="form.singleSupplement" :min="0" :precision="2" :step="0.01" controls-position="right" style="width: 100%" />
               </el-form-item>
+              <el-form-item :label="bt('cancellationPolicy')" prop="cancellationPolicyCode">
+                <el-select v-model="form.cancellationPolicyCode" clearable :placeholder="bt('cancellationPolicyDefault')" style="width: 100%">
+                  <el-option v-for="item in cancellationPolicyOptions" :key="item.value" :label="item.label" :value="item.value" />
+                </el-select>
+              </el-form-item>
             </div>
+            <p class="te-hint">{{ bt('cancellationPolicyHint') }}</p>
             <div v-if="!isNew" class="te-callout">
               <span>{{ bt('tePriceDeparturesNote') }}</span>
               <el-button link type="primary" @click="goSection('departures')">{{ bt('teGoToDepartures') }} →</el-button>
@@ -279,6 +285,13 @@ const {
   )
 );
 
+/** Known CancellationPolicy codes (boxhilltravel-core). Blank means "use the current standard
+ * policy" - the same behaviour every tour already has today. */
+const cancellationPolicyOptions = computed(() => [
+  { label: bt('cancellationPolicyCurrent'), value: 'STD-2026-12-10' },
+  { label: bt('cancellationPolicyLegacy'), value: 'STD-2025-12-05' }
+]);
+
 /* Tour detail fields and the section each one lives in */
 const SECTION_FIELDS: Record<'basic' | 'price' | 'photos' | 'seo', (keyof TourForm)[]> = {
   basic: [
@@ -296,7 +309,7 @@ const SECTION_FIELDS: Record<'basic' | 'price' | 'photos' | 'seo', (keyof TourFo
     'earliestDepartureTime',
     'notes'
   ],
-  price: ['currency', 'basePrice', 'salePrice', 'singleSupplement'],
+  price: ['currency', 'basePrice', 'salePrice', 'singleSupplement', 'cancellationPolicyCode'],
   photos: ['coverImage', 'mapImage', 'images'],
   seo: ['status', 'sortOrder', 'seoTitle', 'seoDescription', 'seoKeywords', 'deletedAt']
 };

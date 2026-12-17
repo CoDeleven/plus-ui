@@ -60,6 +60,10 @@ export interface TourVO {
    */
   singleSupplement?: number;
   /**
+   * Cancellation policy override, e.g. "STD-2026-12-10"; blank = current standard policy
+   */
+  cancellationPolicyCode?: string;
+  /**
    * 货币
    */
   currency: string;
@@ -186,6 +190,10 @@ export interface TourForm extends BaseEntity {
    * Single Supplement
    */
   singleSupplement?: number;
+  /**
+   * Cancellation policy override, e.g. "STD-2026-12-10"; blank = current standard policy
+   */
+  cancellationPolicyCode?: string;
   /**
    * 货币
    */
