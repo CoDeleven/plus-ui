@@ -1163,7 +1163,18 @@ export default {
       mwOpenOnDesktop: "Open on desktop",
       mwNoAccess: "You do not have access to this section.",
       mwDepartureRange: "{from} – {to}",
-      mwTravellersCount: "{n} travellers"
+      mwTravellersCount: "{n} travellers",
+      preferredContact: "Preferred contact",
+      messagingApp: "Messaging app",
+      contactMethodEmail: "Email",
+      contactMethodPhone: "Phone call",
+      appWhatsApp: "WhatsApp",
+      appWeChat: "WeChat",
+      appTelegram: "Telegram",
+      appLine: "LINE",
+      appViber: "Viber",
+      appOther: "Other app",
+      prefersContact: "Prefers {method}"
     }
   }
 };

@@ -11,7 +11,10 @@ import {
   markTraveledState,
   refundReasonKey,
   maskPassport,
+  messagingAppLabel,
+  messagingContact,
   parseExtraDates,
+  preferredContactLabel,
   passportExpiryState,
   whatsappLink
 } from '../orderView';
@@ -146,5 +149,43 @@ describe('booking review helpers', () => {
     const map = bookingsByDeparture(rows);
     expect(map.get('7')).toEqual({ orders: 2, travellers: 3, pending: 1 });
     expect(map.get('8')).toEqual({ orders: 1, travellers: 4, pending: 0 });
+  });
+});
+
+describe('contact preference (holidays#78)', () => {
+  const bt = (key: string) => `[${key}]`;
+
+  it('labels the messaging app, using the typed name for OTHER', () => {
+    expect(messagingAppLabel({ contactMessagingApp: 'WHATSAPP' }, bt)).toBe('[appWhatsApp]');
+    expect(messagingAppLabel({ contactMessagingApp: 'wechat' }, bt)).toBe('[appWeChat]');
+    expect(messagingAppLabel({ contactMessagingApp: 'OTHER', contactMessagingAppName: ' Zalo ' }, bt)).toBe('Zalo');
+    expect(messagingAppLabel({ contactMessagingApp: 'OTHER' }, bt)).toBe('[appOther]');
+    expect(messagingAppLabel({}, bt)).toBe('');
+  });
+
+  it('returns the messaging contact only when an ID is stored', () => {
+    expect(messagingContact({ contactMessagingApp: 'WHATSAPP' }, bt)).toBeUndefined();
+    expect(messagingContact({ contactMessagingId: '+61 400 000 000' }, bt)).toBeUndefined();
+    expect(messagingContact({ contactMessagingApp: 'WHATSAPP', contactMessagingId: '+61 400 000 000' }, bt)).toEqual({
+      label: '[appWhatsApp]',
+      id: '+61 400 000 000',
+      link: 'https://wa.me/61400000000'
+    });
+    expect(messagingContact({ contactMessagingApp: 'WECHAT', contactMessagingId: 'wx_amy' }, bt)).toEqual({
+      label: '[appWeChat]',
+      id: 'wx_amy',
+      link: ''
+    });
+  });
+
+  it('labels the preferred contact method', () => {
+    expect(preferredContactLabel({ contactPreferredMethod: 'EMAIL' }, bt)).toBe('[contactMethodEmail]');
+    expect(preferredContactLabel({ contactPreferredMethod: 'PHONE' }, bt)).toBe('[contactMethodPhone]');
+    expect(preferredContactLabel({ contactPreferredMethod: 'WHATSAPP' }, bt)).toBe('[appWhatsApp]');
+    expect(
+      preferredContactLabel({ contactPreferredMethod: 'OTHER_APP', contactMessagingApp: 'TELEGRAM' }, bt)
+    ).toBe('[appTelegram]');
+    expect(preferredContactLabel({ contactPreferredMethod: 'OTHER_APP' }, bt)).toBe('[appOther]');
+    expect(preferredContactLabel({}, bt)).toBe('');
   });
 });
