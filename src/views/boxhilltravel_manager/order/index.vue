@@ -120,7 +120,17 @@
                 <div v-for="line in customerLines(scope.row as OrderVO)" :key="line">{{ line }}</div>
               </template>
               <div class="customer-cell">
-                <div class="bht-cell-main cell-line">{{ customerName(scope.row as OrderVO) }}</div>
+                <div class="customer-name-line">
+                  <span class="bht-cell-main cell-line">{{ customerName(scope.row as OrderVO) }}</span>
+                  <el-icon
+                    v-if="contactPreferenceIcon(scope.row as OrderVO)"
+                    class="contact-pref-icon"
+                    :aria-label="contactPreferenceHint(scope.row as OrderVO)"
+                    data-testid="order-contact-pref-icon"
+                  >
+                    <component :is="contactPreferenceIcon(scope.row as OrderVO)" />
+                  </el-icon>
+                </div>
                 <div class="bht-cell-sub cell-line">{{ scope.row.contactEmail || scope.row.customerEmail || '-' }}</div>
               </div>
             </el-tooltip>
@@ -304,6 +314,22 @@
                   detail.contactCountry
                 ])
               }}
+            </el-descriptions-item>
+            <el-descriptions-item v-if="detailPreferredContact" :label="bt('preferredContact')">
+              <span data-testid="order-preferred-contact">{{ detailPreferredContact }}</span>
+            </el-descriptions-item>
+            <el-descriptions-item v-if="detailMessaging" :label="detailMessaging.label">
+              <span data-testid="order-messaging-id">{{ detailMessaging.id }}</span>
+              <el-link
+                v-if="detailMessaging.link"
+                class="ml-2"
+                type="success"
+                :href="detailMessaging.link"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {{ bt('openWhatsApp') }}
+              </el-link>
             </el-descriptions-item>
           </el-descriptions>
         </el-card>
@@ -839,11 +865,13 @@ import {
   fetchAllPages,
   markTraveledState,
   maskPassport,
+  messagingContact,
   ORDER_STATUS_COMPLETED,
   ORDER_STATUS_CONFIRMED,
   ORDER_STATUS_PAID,
   parseExtraDates,
   passportExpiryState,
+  preferredContactLabel,
   refundReasonKey,
   whatsappLink
 } from './orderView';
@@ -1300,14 +1328,33 @@ const eventSummary = (event: OrderEventVO) => {
 
 const customerName = (order: OrderVO) => order.contactName || order.customerUsername || '-';
 
-const customerLines = (order: OrderVO) =>
-  [
+const contactPreferenceHint = (order: OrderVO) => {
+  const preferred = preferredContactLabel(order, bt);
+  return preferred ? bt('prefersContact', { method: preferred }) : '';
+};
+
+const customerLines = (order: OrderVO) => {
+  const messaging = messagingContact(order, bt);
+  return [
     order.contactName,
     order.contactEmail,
     order.customerEmail && order.customerEmail !== order.contactEmail ? order.customerEmail : undefined,
     order.customerUsername ? `${bt('username')}: ${order.customerUsername}` : undefined,
-    order.contactPhone
+    order.contactPhone,
+    messaging ? `${messaging.label}: ${messaging.id}` : undefined,
+    contactPreferenceHint(order) || undefined
   ].filter((line): line is string => Boolean(line));
+};
+
+/** Small icon next to the customer name when they would rather not be emailed (holidays#78). */
+const contactPreferenceIcon = (order: OrderVO) => {
+  const method = String(order.contactPreferredMethod || '').toUpperCase();
+  if (!method || method === 'EMAIL') return '';
+  return method === 'PHONE' ? 'Phone' : 'ChatDotRound';
+};
+
+const detailPreferredContact = computed(() => (detail.value ? preferredContactLabel(detail.value, bt) : ''));
+const detailMessaging = computed(() => (detail.value ? messagingContact(detail.value, bt) : undefined));
 
 const togglePassport = (id: string | number) => {
   const next = new Set(revealedPassports.value);
@@ -1708,6 +1755,23 @@ onMounted(() => {
 
 .customer-cell {
   min-width: 0;
+}
+
+.customer-name-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.customer-name-line .bht-cell-main {
+  min-width: 0;
+}
+
+.contact-pref-icon {
+  flex: none;
+  color: var(--el-color-success);
+  font-size: 14px;
 }
 
 .phone-link.cell-line {

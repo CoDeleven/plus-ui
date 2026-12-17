@@ -1168,7 +1168,18 @@ export default {
       mwOpenOnDesktop: "在电脑版打开",
       mwNoAccess: "您没有权限查看此内容。",
       mwDepartureRange: "{from} 至 {to}",
-      mwTravellersCount: "{n} 位出行人"
+      mwTravellersCount: "{n} 位出行人",
+      preferredContact: "首选联系方式",
+      messagingApp: "即时通讯",
+      contactMethodEmail: "邮件",
+      contactMethodPhone: "电话",
+      appWhatsApp: "WhatsApp",
+      appWeChat: "微信",
+      appTelegram: "Telegram",
+      appLine: "LINE",
+      appViber: "Viber",
+      appOther: "其他应用",
+      prefersContact: "首选：{method}"
     }
   }
 };

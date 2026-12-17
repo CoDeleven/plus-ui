@@ -54,6 +54,14 @@
             <dt>{{ bt('phone') }}</dt>
             <dd>{{ order.contactPhone }}</dd>
           </div>
+          <div v-if="messaging">
+            <dt>{{ messaging.label }}</dt>
+            <dd data-testid="wb-messaging-id">{{ messaging.id }}</dd>
+          </div>
+          <div v-if="preferredContact">
+            <dt>{{ bt('preferredContact') }}</dt>
+            <dd data-testid="wb-preferred-contact">{{ preferredContact }}</dd>
+          </div>
           <div v-if="address">
             <dt>{{ bt('address') }}</dt>
             <dd>{{ address }}</dd>
@@ -198,8 +206,10 @@ import {
   extraTypeKey,
   markTraveledState,
   maskPassport,
+  messagingContact,
   parseExtraDates,
   passportExpiryState,
+  preferredContactLabel,
   refundReasonKey,
   whatsappLink
 } from '@/views/boxhilltravel_manager/order/orderView';
@@ -242,7 +252,10 @@ const address = computed(() =>
     .join(', ')
 );
 const callHref = computed(() => telLink(order.value?.contactPhone));
-const whatsHref = computed(() => whatsappLink(order.value?.contactPhone));
+const messaging = computed(() => (order.value ? messagingContact(order.value, bt) : undefined));
+const preferredContact = computed(() => (order.value ? preferredContactLabel(order.value, bt) : ''));
+// The customer's WhatsApp ID wins over the phone number when they gave one (holidays#78).
+const whatsHref = computed(() => messaging.value?.link || whatsappLink(order.value?.contactPhone));
 const mailHref = computed(() =>
   replyMailto(email.value, order.value ? `${order.value.orderNo} – ${order.value.tourName} – BoxHillTravel` : undefined)
 );

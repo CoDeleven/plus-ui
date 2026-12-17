@@ -112,6 +112,14 @@ export interface OrderVO {
   contactRegion?: string;
   contactPostalCode?: string;
   contactCountry?: string;
+  /** WHATSAPP, WECHAT, TELEGRAM, LINE, VIBER or OTHER (holidays#78). */
+  contactMessagingApp?: string;
+  /** App name typed by the customer; only set when contactMessagingApp is OTHER. */
+  contactMessagingAppName?: string;
+  /** Number or ID on the messaging app. */
+  contactMessagingId?: string;
+  /** EMAIL, PHONE, WHATSAPP, WECHAT or OTHER_APP. */
+  contactPreferredMethod?: string;
   termsAccepted?: boolean;
   remark?: string;
   /** Internal note for staff only; never shown to the customer. */
