@@ -31,6 +31,10 @@ export default {
     login: "登 录",
     logging: "登录中…",
     code: "验证码",
+    codeHint: "请输入图中的字符或算式结果，点击图片可换一张。",
+    codeRefresh: "换一张验证码",
+    codeRefreshShort: "换一张",
+    codeLoadFailed: "验证码加载失败，点击重试",
     rememberPassword: "记住我",
     switchRegisterPage: "立即注册",
     rule: {
