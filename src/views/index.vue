@@ -138,21 +138,105 @@
       </div>
     </section>
 
-    <!-- Business overview: filled when the statistics API exists. No numbers until then. -->
-    <section class="home-section overview-placeholder" aria-labelledby="home-overview" data-testid="business-overview">
+    <!-- Business overview: real figures once the statistics API answers; a placeholder otherwise
+         (no permission, or the request failed) so the page never shows broken numbers. -->
+    <section v-if="overview.state === 'ok'" class="home-section panel overview-panel" aria-labelledby="home-overview" data-testid="business-overview">
       <div class="panel-head">
         <h2 id="home-overview">{{ bt('homeOverview') }}</h2>
-        <el-tag type="info" effect="plain" size="small">{{ bt('homeOverviewSoon') }}</el-tag>
+        <span class="muted small">{{ bt('homeOverviewGenerated', { time: relativeTime(overview.data.generatedAt) }) }}</span>
       </div>
-      <p class="muted">{{ bt('homeOverviewText') }}</p>
-      <ul class="overview-list">
-        <li>{{ bt('homeOverviewOrders') }}</li>
-        <li>{{ bt('homeOverviewRevenue') }}</li>
-        <li>{{ bt('homeOverviewTrend') }}</li>
-        <li>{{ bt('homeOverviewTopTours') }}</li>
-        <li>{{ bt('homeOverviewDepartures') }}</li>
-        <li>{{ bt('homeOverviewPassports') }}</li>
-      </ul>
+
+      <div class="overview-tiles">
+        <div class="overview-tile">
+          <span class="overview-tile-label">{{ bt('homeOverviewThisMonth') }}</span>
+          <span class="overview-tile-value">{{ overview.data.thisMonth.orders }}</span>
+          <span class="overview-tile-sub">{{ bt('homeOverviewTravellers', { n: overview.data.thisMonth.travellers }) }}</span>
+        </div>
+        <div class="overview-tile">
+          <span class="overview-tile-label">{{ bt('homeOverviewRevenueThisMonth') }}</span>
+          <span class="overview-tile-value">{{ overviewFormatMoneyList(overview.data.thisMonth.revenue) }}</span>
+          <span class="overview-tile-sub">{{ bt('homeOverviewRefunds') }}: {{ overviewFormatMoneyList(overview.data.thisMonth.refunds) }}</span>
+        </div>
+        <div class="overview-tile">
+          <span class="overview-tile-label">{{ bt('homeOverviewLastMonth') }}</span>
+          <span class="overview-tile-value">{{ overview.data.lastMonth.orders }}</span>
+          <span class="overview-tile-sub">{{ overviewFormatMoneyList(overview.data.lastMonth.revenue) }}</span>
+        </div>
+        <div class="overview-tile">
+          <span class="overview-tile-label">{{ bt('homeOverviewCancellations') }}</span>
+          <span class="overview-tile-value">{{ overview.data.thisMonth.cancellations }}</span>
+        </div>
+        <div v-if="overview.data.todos.balanceDue !== null" class="overview-tile">
+          <span class="overview-tile-label">{{ bt('homeOverviewBalanceDue') }}</span>
+          <span class="overview-tile-value">{{ overview.data.todos.balanceDue }}</span>
+          <span v-if="overview.data.todos.balanceOverdue" class="overview-tile-sub overview-tile-warn">
+            {{ bt('homeOverviewBalanceOverdue', { n: overview.data.todos.balanceOverdue }) }}
+          </span>
+        </div>
+        <div class="overview-tile">
+          <span class="overview-tile-label">{{ bt('homeOverviewPassportsSoon') }}</span>
+          <span class="overview-tile-value">{{ overview.data.todos.passportsIncompleteDeparting60 }}</span>
+          <span class="overview-tile-sub">{{ bt('homeOverviewPassportsTotal', { n: overview.data.todos.passportsIncomplete }) }}</span>
+        </div>
+      </div>
+
+      <div class="overview-grid">
+        <div class="panel overview-chart-panel">
+          <h3>{{ bt('homeOverviewTrend') }}</h3>
+          <div ref="trendChartEl" class="overview-chart" data-testid="overview-trend-chart"></div>
+        </div>
+
+        <div class="panel">
+          <h3>{{ bt('homeOverviewTopTours') }}</h3>
+          <el-empty v-if="!overview.data.topTours.length" :image-size="50" :description="bt('homeOverviewNoData')" />
+          <ul v-else class="row-list">
+            <li v-for="tour in overview.data.topTours" :key="tour.tourId">
+              <div class="row-item overview-static-row">
+                <span class="row-main">
+                  <span class="row-title">{{ tour.tourName }}</span>
+                  <span class="row-sub">{{ bt('homeOverviewTourOrders', { orders: tour.orders, travellers: tour.travellers }) }}</span>
+                </span>
+                <span class="row-meta">{{ overviewFormatMoneyList(tour.revenue) }}</span>
+              </div>
+            </li>
+          </ul>
+        </div>
+
+        <div class="panel overview-departures-panel">
+          <h3>{{ bt('homeOverviewDepartures') }}</h3>
+          <el-empty v-if="!overview.data.upcomingDepartures.length" :image-size="50" :description="bt('homeOverviewNoData')" />
+          <ul v-else class="row-list">
+            <li v-for="departure in overview.data.upcomingDepartures" :key="departure.departureId">
+              <div class="row-item overview-static-row">
+                <span class="date-chip">
+                  <strong>{{ shortDate(departure.departureDate) }}</strong>
+                </span>
+                <span class="row-main">
+                  <span class="row-title">{{ departure.tourName }}</span>
+                  <span class="row-sub">
+                    {{ bt('homeOverviewSeats', { booked: departure.bookedCount, max: departure.maxCapacity, left: departure.availableCount }) }}
+                  </span>
+                </span>
+                <span class="row-side overview-flags">
+                  <el-tag v-for="flag in departureFlags(departure)" :key="flag.key" :type="flag.tone" size="small">
+                    {{ flag.key === 'passportsIncomplete' ? bt('homeOverviewFlagPassports', { n: flag.count }) : bt(`homeOverviewFlag${flag.key}`) }}
+                  </el-tag>
+                </span>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section v-else-if="overview.state !== 'hidden'" class="home-section overview-placeholder" aria-labelledby="home-overview" data-testid="business-overview">
+      <div class="panel-head">
+        <h2 id="home-overview">{{ bt('homeOverview') }}</h2>
+        <el-tag v-if="overview.state === 'loading'" type="info" effect="plain" size="small">{{ bt('homeOverviewLoading') }}</el-tag>
+        <el-tag v-else type="danger" effect="plain" size="small">{{ bt('homeLoadFailed') }}</el-tag>
+      </div>
+      <el-skeleton v-if="overview.state === 'loading'" animated :rows="4" />
+      <p v-else class="muted">{{ bt('homeOverviewText') }}</p>
     </section>
 
     <!-- One customer message, opened from the card above (no page change, no menu needed) -->
@@ -169,10 +253,13 @@
 import type { Component } from 'vue';
 import type { TagProps } from 'element-plus';
 import { ArrowRight, ChatLineRound, Finished, Location, Promotion, Refresh, ShoppingCart, Star, Tickets, Van } from '@element-plus/icons-vue';
-import { computed, nextTick, onMounted, ref, toRefs } from 'vue';
+import * as echarts from 'echarts';
+import { computed, nextTick, onMounted, onUnmounted, ref, toRefs } from 'vue';
 import { useRouter } from 'vue-router';
 import { listCustomerContactUs } from '@/api/boxhilltravel_manager/contact_us';
 import type { CustomerContactUsVO } from '@/api/boxhilltravel_manager/contact_us/types';
+import { getDashboardSummary } from '@/api/boxhilltravel_manager/dashboard';
+import type { DashboardSummaryVO, MoneyAmount } from '@/api/boxhilltravel_manager/dashboard/types';
 import { listOrder } from '@/api/boxhilltravel_manager/order';
 import type { OrderAmount, OrderVO } from '@/api/boxhilltravel_manager/order/types';
 import { listReview } from '@/api/boxhilltravel_manager/review';
@@ -206,6 +293,7 @@ import {
 } from './dashboard/homeData';
 import type { CountResult } from './dashboard/homeData';
 import MessageDetailDialog from './dashboard/MessageDetailDialog.vue';
+import { departureFlags, formatMoneyList, monthLabel, trendSeries } from './dashboard/overviewData';
 
 type TodoResult = CountResult | { state: 'loading' };
 
@@ -398,10 +486,54 @@ const loadLatestEnquiries = async () => {
   }
 };
 
+// ---- Business overview ----
+type OverviewState = { state: 'loading' } | { state: 'hidden' } | { state: 'error' } | { state: 'ok'; data: DashboardSummaryVO };
+const canOverview = checkPermi(['boxhilltravel_manager:dashboard:summary']);
+const overview = ref<OverviewState>(canOverview ? { state: 'loading' } : { state: 'hidden' });
+const trendChartEl = ref<HTMLElement>();
+let trendChartInstance: echarts.ECharts | undefined;
+
+const overviewFormatMoneyList = (list: MoneyAmount[]) => formatMoneyList(list, isZh.value ? 'zh-CN' : 'en-AU');
+
+const renderTrendChart = (data: DashboardSummaryVO) => {
+  if (!trendChartEl.value) return;
+  trendChartInstance?.dispose();
+  trendChartInstance = echarts.init(trendChartEl.value, 'macarons');
+  const series = trendSeries(data.monthly);
+  trendChartInstance.setOption({
+    tooltip: { trigger: 'axis' },
+    legend: { data: [bt('homeOverviewOrders'), bt('homeOverviewRevenueShort')] },
+    grid: { left: 48, right: 20, top: 40, bottom: 30 },
+    xAxis: { type: 'category', data: series.labels.map(m => monthLabel(m, isZh.value)) },
+    yAxis: [{ type: 'value' }, { type: 'value', splitLine: { show: false } }],
+    series: [
+      { name: bt('homeOverviewOrders'), type: 'bar', data: series.orders },
+      { name: bt('homeOverviewRevenueShort'), type: 'line', yAxisIndex: 1, smooth: true, data: series.revenue }
+    ]
+  });
+};
+
+const handleTrendResize = () => trendChartInstance?.resize();
+
+const loadOverview = async () => {
+  if (!canOverview) return;
+  overview.value = { state: 'loading' };
+  try {
+    const res = await getDashboardSummary();
+    if (!res.data) throw new Error('No dashboard data');
+    overview.value = { state: 'ok', data: res.data };
+    await nextTick();
+    renderTrendChart(res.data);
+  } catch (error) {
+    overview.value = isForbidden(error) ? { state: 'hidden' } : { state: 'error' };
+  }
+};
+
 const loading = ref(false);
 const loadAll = async () => {
   loading.value = true;
   const jobs: Promise<unknown>[] = [];
+  if (canOverview) jobs.push(loadOverview());
   if (canOrders) {
     paidUnconfirmed.value = { state: 'loading' };
     jobs.push(
@@ -551,7 +683,15 @@ const formatMoney = (amount?: OrderAmount, currency?: string) => {
   return new Intl.NumberFormat('en-AU', { style: 'currency', currency: code }).format(Number(amount || 0));
 };
 
-onMounted(loadAll);
+onMounted(() => {
+  loadAll();
+  window.addEventListener('resize', handleTrendResize);
+});
+
+onUnmounted(() => {
+  window.removeEventListener('resize', handleTrendResize);
+  trendChartInstance?.dispose();
+});
 </script>
 
 <style lang="scss" scoped>
@@ -892,7 +1032,7 @@ onMounted(loadAll);
   }
 }
 
-/* Business overview placeholder */
+/* Business overview placeholder (no permission / loading / failed) */
 .overview-placeholder {
   padding: 16px;
   border-radius: var(--app-radius-lg);
@@ -907,6 +1047,81 @@ onMounted(loadAll);
     columns: 2 240px;
     line-height: 1.8;
   }
+}
+
+/* Business overview, with real numbers */
+.overview-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.overview-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+}
+
+.overview-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: var(--app-radius-md);
+  border: 1px solid var(--app-surface-border);
+  background: var(--app-elevated-soft-bg);
+}
+
+.overview-tile-label {
+  font-size: 12px;
+  color: var(--app-text-muted);
+}
+
+.overview-tile-value {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--app-text-title);
+  font-variant-numeric: tabular-nums;
+}
+
+.overview-tile-sub {
+  font-size: 12px;
+  color: var(--app-text-muted);
+}
+
+.overview-tile-warn {
+  color: var(--el-color-warning);
+}
+
+.overview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.overview-chart-panel {
+  grid-column: span 1;
+}
+
+.overview-chart {
+  width: 100%;
+  height: 220px;
+}
+
+.overview-static-row {
+  cursor: default;
+
+  &:hover,
+  &:focus-visible {
+    background: none;
+  }
+}
+
+.overview-flags {
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
 }
 
 @media (max-width: 600px) {
