@@ -522,7 +522,8 @@ const hasSentVersion = computed(() => sortedVersions.value.some(v => v.status ==
 const canNewVersion = computed(
   () => !!proposal.value && !['ACCEPTED', 'WITHDRAWN'].includes(proposal.value.status) && !sortedVersions.value.some(v => v.status === 'DRAFT')
 );
-const canExtend = computed(() => ['SENT', 'EXPIRED'].includes(version.value?.status || '') && proposal.value?.status !== 'WITHDRAWN' && !proposal.value?.orderId);
+/** The API extends SENT versions only; an EXPIRED one needs a new version */
+const canExtend = computed(() => version.value?.status === 'SENT' && proposal.value?.status !== 'WITHDRAWN' && !proposal.value?.orderId);
 const canWithdraw = computed(() => !!proposal.value && !['ACCEPTED', 'WITHDRAWN'].includes(proposal.value.status));
 const link = computed(() => (proposal.value ? proposalLink(proposal.value) : undefined));
 const sendValidUntil = computed(() => addDaysText(todayText(), form.value.validDays || DEFAULT_VALID_DAYS));

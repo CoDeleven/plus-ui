@@ -275,14 +275,11 @@ const send = (versionId: unknown) => {
 
 const extend = (versionId: unknown, body: any) => {
   const version = findVersion(versionId);
-  if (!['SENT', 'EXPIRED'].includes(version.status)) fail('Only a sent version can be extended');
+  if (version.status !== 'SENT') fail('Only a sent version can be extended');
   if (!String(body.note || '').trim()) fail('A note is required when extending a proposal');
   const base = version.validUntil ? new Date(version.validUntil.replace(' ', 'T')) : new Date();
-  const from = base.getTime() < Date.now() ? new Date() : base;
-  version.validUntil = isoDateTime(new Date(from.getTime() + Number(body.days) * 86400000));
-  version.status = 'SENT';
+  version.validUntil = isoDateTime(new Date(base.getTime() + Number(body.days) * 86400000));
   const proposal = findProposal(version.proposalId);
-  proposal.status = 'SENT';
   record(proposal.enquiryId, 'SYSTEM', `Proposal ${proposal.proposalNo} extended by ${body.days} days: ${body.note}`);
 };
 
