@@ -110,6 +110,7 @@
               </template>
               <template v-else>{{ bt('mwPassportNone') }}</template>
               <template v-if="traveller.nationality">· {{ traveller.nationality }}</template>
+              <template v-if="traveller.gender">· {{ genderLabel(traveller.gender) }}</template>
             </div>
             <el-tag v-if="passportState(traveller) === 'missing'" size="small" type="danger" class="wb-person-flag">
               {{ bt('passportMissing') }}
@@ -204,6 +205,7 @@ import modal from '@/plugins/modal';
 import { replyMailto } from '@/views/boxhilltravel_manager/contact_us/contactView';
 import {
   extraTypeKey,
+  genderLabel as genderText,
   markTraveledState,
   maskPassport,
   messagingContact,
@@ -252,6 +254,7 @@ const address = computed(() =>
     .join(', ')
 );
 const callHref = computed(() => telLink(order.value?.contactPhone));
+const genderLabel = (value?: string) => genderText(value, bt);
 const messaging = computed(() => (order.value ? messagingContact(order.value, bt) : undefined));
 const preferredContact = computed(() => (order.value ? preferredContactLabel(order.value, bt) : ''));
 // The customer's WhatsApp ID wins over the phone number when they gave one (holidays#78).

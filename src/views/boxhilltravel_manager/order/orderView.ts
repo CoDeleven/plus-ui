@@ -54,6 +54,14 @@ export const passportExpiryState = (expiry?: string, returnDate?: string, depart
   return expiryDate < limit ? 'expiresSoon' : 'ok';
 };
 
+const GENDER_KEYS: Record<string, string> = { MALE: 'genderMale', FEMALE: 'genderFemale', OTHER: 'genderOther' };
+
+/** Traveller gender (MALE / FEMALE / OTHER) in the admin language; '-' when the booking has none. */
+export const genderLabel = (value: string | undefined, bt: (key: string) => string) => {
+  const key = GENDER_KEYS[String(value || '').trim().toUpperCase()];
+  return key ? bt(key) : value || '-';
+};
+
 export const maskPassport = (value?: string) => {
   const text = String(value || '').trim();
   if (!text) return '';
