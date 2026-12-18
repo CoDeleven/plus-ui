@@ -122,7 +122,7 @@
             </div>
           </el-form>
           <div class="te-inline-actions">
-            <el-button type="primary" :loading="savingKey === rowKey(row)" @click="saveRow(row)">{{ row.id ? bt('teSaveDeparture') : bt('addDeparture') }}</el-button>
+            <el-button v-if="checkPermi([row.id ? 'boxhilltravel_manager:departure:edit' : 'boxhilltravel_manager:departure:add'])" type="primary" :loading="savingKey === rowKey(row)" @click="saveRow(row)">{{ row.id ? bt('teSaveDeparture') : bt('addDeparture') }}</el-button>
             <el-button @click="cancelRow(row)">{{ bt('cancel') }}</el-button>
           </div>
         </div>
@@ -137,6 +137,7 @@ import { addDeparture, delDeparture, listDeparture, updateDeparture } from '@/ap
 import type { DepartureForm, DepartureVO } from '@/api/boxhilltravel_manager/departure/types';
 import { addDays, discountRateOf, formatDay, normalizeDateValue, snapshotOf } from '../editorUtils';
 import modal from '@/plugins/modal';
+import { checkPermi } from '@/utils/permission';
 import { DEPARTURE_STATUS_CANCELLED, departureErrors, salePriceAboveBase, tripDays } from '../../departure/departureView';
 import { useDepartureGuard } from '../../departure/useDepartureGuard';
 

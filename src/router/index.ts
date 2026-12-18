@@ -172,7 +172,7 @@ export const dynamicRoutes: RouteRecordRaw[] = [
     path: '/boxhilltravel_manager/tour_editor',
     component: Layout,
     hidden: true,
-    permissions: ['boxhilltravel_manager:tour:edit'],
+    permissions: ['boxhilltravel_manager:tour:edit', 'boxhilltravel_manager:tour:add'],
     children: [
       {
         path: '',

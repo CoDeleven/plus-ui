@@ -136,7 +136,7 @@
 
       <template #footer>
         <div class="dialog-footer">
-          <el-button :loading="tourAddLoading" type="primary" @click="confirmAddTours">{{ bt('addSelected') }}</el-button>
+          <el-button v-hasPermi="['boxhilltravel_manager:featured_tour:add']" :loading="tourAddLoading" type="primary" @click="confirmAddTours">{{ bt('addSelected') }}</el-button>
           <el-button @click="tourSelectVisible = false">{{ bt('cancel') }}</el-button>
         </div>
       </template>
@@ -156,7 +156,7 @@
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button :loading="buttonLoading" type="primary" @click="submitForm">{{ bt('confirm') }}</el-button>
+          <el-button v-hasPermi="['boxhilltravel_manager:featured_tour:edit']" :loading="buttonLoading" type="primary" @click="submitForm">{{ bt('confirm') }}</el-button>
           <el-button @click="cancel">{{ bt('cancel') }}</el-button>
         </div>
       </template>

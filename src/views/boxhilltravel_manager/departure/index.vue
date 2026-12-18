@@ -136,7 +136,7 @@
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button :loading="buttonLoading" type="primary" @click="submitForm">{{ bt('confirm') }}</el-button>
+          <el-button v-if="checkPermi([form.id ? 'boxhilltravel_manager:departure:edit' : 'boxhilltravel_manager:departure:add'])" :loading="buttonLoading" type="primary" @click="submitForm">{{ bt('confirm') }}</el-button>
           <el-button @click="cancel">{{ bt('cancel') }}</el-button>
         </div>
       </template>
@@ -145,6 +145,7 @@
 </template>
 
 <script setup name="Departure" lang="ts">
+import { checkPermi } from '@/utils/permission';
 import { activeFilterCount } from '@/components/BhtFilterPanel/activeFilters';
 import { useBoxhillI18n } from '../useBoxhillI18n';
 import { useDepartureGuard } from './useDepartureGuard';

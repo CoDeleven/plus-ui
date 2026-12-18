@@ -21,7 +21,7 @@
       </el-table-column>
       <el-table-column width="140" align="center">
         <template #default="{ row }">
-          <el-button link type="primary" icon="EditPen" @click="openTour(row)">{{ bt('deOpenTourEditor') }}</el-button>
+          <el-button v-hasPermi="['boxhilltravel_manager:tour:edit']" link type="primary" icon="EditPen" @click="openTour(row)">{{ bt('deOpenTourEditor') }}</el-button>
         </template>
       </el-table-column>
     </el-table>

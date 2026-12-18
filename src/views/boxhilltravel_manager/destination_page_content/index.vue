@@ -189,9 +189,11 @@
       <template #footer>
         <div class="dialog-footer">
           <!-- Editing a published page: "Save" keeps it published. "Save draft" used to unpublish it silently (holidays #97). -->
+            <template v-if="checkPermi([form.id ? 'boxhilltravel_manager:destination_page_content:edit' : 'boxhilltravel_manager:destination_page_content:add'])">
             <el-button v-if="!form.id || Number(form.status) !== 1" :loading="buttonLoading" @click="submitForm(0)">{{ bt('saveDraft') }}</el-button>
             <el-button v-if="form.id && Number(form.status) === 1" :loading="buttonLoading" type="primary" @click="submitForm(1)">{{ bt('teSave') }}</el-button>
             <el-button v-else :loading="buttonLoading" type="primary" @click="submitForm(1)">{{ bt('publish') }}</el-button>
+            </template>
             <el-button @click="cancel">{{ bt('cancel') }}</el-button>
         </div>
       </template>
@@ -200,6 +202,7 @@
 </template>
 
 <script setup name="DestinationPageContent" lang="ts">
+import { checkPermi } from '@/utils/permission';
 import { ElButton, ElTooltip } from 'element-plus';
 import { defineComponent, h } from 'vue';
 import {

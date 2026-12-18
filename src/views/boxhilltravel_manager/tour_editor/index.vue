@@ -28,7 +28,7 @@
               </el-dropdown-menu>
             </template>
           </el-dropdown>
-          <el-button type="primary" :disabled="!detailsDirty" :loading="saving" @click="saveDetails" v-hasPermi="['boxhilltravel_manager:tour:edit']">
+          <el-button type="primary" :disabled="!detailsDirty" :loading="saving" @click="saveDetails" v-if="canSaveDetails">
             {{ isNew ? bt('teCreateTour') : bt('teSaveDetails') }}
           </el-button>
         </div>
@@ -175,7 +175,8 @@
             <template #header><div class="te-section-head"><h3>{{ bt('teVisibilitySeo') }}</h3><span class="te-muted te-small">{{ bt('teSavedWithDetails') }}</span></div></template>
             <div class="te-grid te-grid--3">
               <el-form-item :label="bt('publishStatus')" prop="status">
-                <el-switch v-model="form.status" :active-value="1" :inactive-value="0" :active-text="bt('published')" :inactive-text="bt('draft')" inline-prompt style="--el-switch-on-color: var(--el-color-success)" />
+                <el-switch v-if="canSaveDetails" v-model="form.status" :active-value="1" :inactive-value="0" :active-text="bt('published')" :inactive-text="bt('draft')" inline-prompt style="--el-switch-on-color: var(--el-color-success)" />
+                <el-tag v-else size="small" :type="form.status === 1 ? 'success' : 'info'" disable-transitions>{{ form.status === 1 ? bt('published') : bt('draft') }}</el-tag>
               </el-form-item>
               <el-form-item :label="bt('sortOrder')" prop="sortOrder" class="te-span-2">
                 <div class="te-inline">
@@ -237,7 +238,7 @@
         <span>{{ bt('teUnsavedIn', { sections: dirtyDetailLabels.join(', ') }) }}</span>
         <span class="te-savebar-actions">
           <el-button @click="discardDetails">{{ bt('teDiscard') }}</el-button>
-          <el-button type="primary" :loading="saving" @click="saveDetails">{{ isNew ? bt('teCreateTour') : bt('teSaveDetails') }}</el-button>
+          <el-button v-if="canSaveDetails" type="primary" :loading="saving" @click="saveDetails">{{ isNew ? bt('teCreateTour') : bt('teSaveDetails') }}</el-button>
         </span>
       </div>
     </transition>
@@ -255,6 +256,7 @@ import ItinerarySection from './components/ItinerarySection.vue';
 import DepartureSection from './components/DepartureSection.vue';
 import ServiceItemSection from './components/ServiceItemSection.vue';
 import { snapshotOf } from './editorUtils';
+import { checkPermi } from '@/utils/permission';
 import { useDict } from '@/utils/dict';
 import modal from '@/plugins/modal';
 import tab from '@/plugins/tab';
@@ -317,6 +319,8 @@ const ALL_FIELDS = Object.values(SECTION_FIELDS).flat();
 
 const tourId = ref<string | number | undefined>((route.query.tourId as string) || undefined);
 const isNew = computed(() => !tourId.value);
+/** Creating a tour needs tour:add, saving an existing one needs tour:edit (same strings as the backend) */
+const canSaveDetails = computed(() => checkPermi([isNew.value ? 'boxhilltravel_manager:tour:add' : 'boxhilltravel_manager:tour:edit']));
 const loading = ref(false);
 const saving = ref(false);
 const tourFormRef = ref<ElFormInstance>();

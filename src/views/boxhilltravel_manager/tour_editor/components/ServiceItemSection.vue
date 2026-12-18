@@ -27,12 +27,12 @@
             <span class="te-service-text">{{ item.content }}</span>
             <span class="te-row-tools">
               <el-button link type="primary" @click="editItem(item)" v-hasPermi="['boxhilltravel_manager:tour_service_item:edit']">{{ bt('edit') }}</el-button>
-              <el-dropdown trigger="click" @command="(cmd: string) => onMore(cmd, item)">
+              <el-dropdown v-if="canEditItem || canRemoveItem" trigger="click" @command="(cmd: string) => onMore(cmd, item)">
                 <el-button link type="primary"><el-icon><MoreFilled /></el-icon></el-button>
                 <template #dropdown>
                   <el-dropdown-menu>
-                    <el-dropdown-item command="move">{{ col.type === 1 ? bt('teMoveToExcluded') : bt('teMoveToIncluded') }}</el-dropdown-item>
-                    <el-dropdown-item command="delete" divided>{{ bt('delete') }}</el-dropdown-item>
+                    <el-dropdown-item v-if="canEditItem" command="move">{{ col.type === 1 ? bt('teMoveToExcluded') : bt('teMoveToIncluded') }}</el-dropdown-item>
+                    <el-dropdown-item v-if="canRemoveItem" command="delete" :divided="canEditItem">{{ bt('delete') }}</el-dropdown-item>
                   </el-dropdown-menu>
                 </template>
               </el-dropdown>
@@ -46,7 +46,7 @@
               :placeholder="bt('enterServiceItemContent')"
             />
             <div class="te-inline-actions">
-              <el-button type="primary" size="small" :loading="savingKey === itemKey(item)" @click="saveItem(item)">{{ bt('teSave') }}</el-button>
+              <el-button v-if="checkPermi([item.id ? 'boxhilltravel_manager:tour_service_item:edit' : 'boxhilltravel_manager:tour_service_item:add'])" type="primary" size="small" :loading="savingKey === itemKey(item)" @click="saveItem(item)">{{ bt('teSave') }}</el-button>
               <el-button size="small" @click="cancelItem(item)">{{ bt('cancel') }}</el-button>
             </div>
           </div>
@@ -58,7 +58,7 @@
       <p class="te-muted te-small">{{ bt('tePasteTip') }}</p>
       <el-input v-model="bulk.text" type="textarea" :rows="10" />
       <template #footer>
-        <el-button type="primary" :loading="bulk.saving" :disabled="!bulkLines.length" @click="saveBulk">{{ bt('teAddNItems', { n: bulkLines.length }) }}</el-button>
+        <el-button v-hasPermi="['boxhilltravel_manager:tour_service_item:add']" type="primary" :loading="bulk.saving" :disabled="!bulkLines.length" @click="saveBulk">{{ bt('teAddNItems', { n: bulkLines.length }) }}</el-button>
         <el-button @click="bulk.visible = false">{{ bt('cancel') }}</el-button>
       </template>
     </el-dialog>
@@ -71,7 +71,11 @@ import { addTour_service_item, delTour_service_item, listTour_service_item, upda
 import type { Tour_service_itemVO } from '@/api/boxhilltravel_manager/tour_service_item/types';
 import { useDragSort } from '../useDragSort';
 import { moveItem } from '../editorUtils';
+import { checkPermi } from '@/utils/permission';
 import modal from '@/plugins/modal';
+
+const canEditItem = checkPermi(['boxhilltravel_manager:tour_service_item:edit']);
+const canRemoveItem = checkPermi(['boxhilltravel_manager:tour_service_item:remove']);
 
 type Item = Partial<Tour_service_itemVO> & { tmpKey?: string };
 type ItemType = 1 | 2;
