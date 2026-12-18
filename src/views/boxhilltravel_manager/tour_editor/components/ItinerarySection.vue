@@ -76,7 +76,7 @@
             </div>
           </el-form>
           <div class="te-inline-actions">
-            <el-button type="primary" :loading="savingKey === dayKey(day)" @click="saveDay(day)">{{ day.id ? bt('teSaveDay') : bt('teAddThisDay') }}</el-button>
+            <el-button v-if="checkPermi([day.id ? 'boxhilltravel_manager:tour_itinerary:edit' : 'boxhilltravel_manager:tour_itinerary:add'])" type="primary" :loading="savingKey === dayKey(day)" @click="saveDay(day)">{{ day.id ? bt('teSaveDay') : bt('teAddThisDay') }}</el-button>
             <el-button @click="cancelDay(day)">{{ bt('cancel') }}</el-button>
           </div>
         </div>
@@ -150,7 +150,12 @@
                 </div>
               </el-form>
               <div class="te-inline-actions">
-                <el-button type="primary" :loading="savingKey === activityKey(act)" @click="saveActivity(day, act)">{{ act.id ? bt('teSaveActivity') : bt('addActivity') }}</el-button>
+                <el-button
+                  v-if="checkPermi([act.id ? 'boxhilltravel_manager:tour_itinerary_activity:edit' : 'boxhilltravel_manager:tour_itinerary_activity:add'])"
+                  type="primary"
+                  :loading="savingKey === activityKey(act)"
+                  @click="saveActivity(day, act)"
+                >{{ act.id ? bt('teSaveActivity') : bt('addActivity') }}</el-button>
                 <el-button @click="cancelActivity(day, act)">{{ bt('cancel') }}</el-button>
               </div>
             </div>
@@ -181,6 +186,7 @@ import { useDragSort } from '../useDragSort';
 import { moveItem, parseMealValues, parseSubtitleValues, snapshotOf, stringifyMealValues, stringifySubtitleValues } from '../editorUtils';
 import { useDict } from '@/utils/dict';
 import modal from '@/plugins/modal';
+import { checkPermi } from '@/utils/permission';
 
 type DayRow = Partial<Tour_itineraryVO> & { fromDestination?: string; toDestination?: string; tmpKey?: string };
 type ActivityRow = Partial<Tour_itinerary_activityVO> & { tmpKey?: string };

@@ -239,11 +239,12 @@
               type="textarea"
               :rows="3"
               :placeholder="bt('staffNotePlaceholder')"
+              :readonly="!canEditReadStatus"
               maxlength="2000"
               show-word-limit
             />
             <div class="reply-panel-actions">
-              <el-button type="primary" :loading="staffNoteSaving" @click="handleSaveStaffNote">{{ bt('saveStaffNote') }}</el-button>
+              <el-button v-hasPermi="['boxhilltravel_manager:contact_us:edit']" type="primary" :loading="staffNoteSaving" @click="handleSaveStaffNote">{{ bt('saveStaffNote') }}</el-button>
             </div>
           </div>
 

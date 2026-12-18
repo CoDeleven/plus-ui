@@ -157,7 +157,7 @@
                 <template #dropdown>
                   <el-dropdown-menu>
                     <el-dropdown-item command="detail" icon="View">{{ bt('details') }}</el-dropdown-item>
-                    <el-dropdown-item command="quickEdit" icon="EditPen" divided>{{ bt('teQuickEdit') }}</el-dropdown-item>
+                    <el-dropdown-item v-if="canEditTour" command="quickEdit" icon="EditPen" divided>{{ bt('teQuickEdit') }}</el-dropdown-item>
                     <el-dropdown-item command="itinerary" icon="MapLocation">{{ bt('teOldItineraryPage') }}</el-dropdown-item>
                     <el-dropdown-item command="departure" icon="Calendar">{{ bt('teOldDeparturePage') }}</el-dropdown-item>
                     <el-dropdown-item command="serviceItem" icon="Tickets">{{ bt('teOldServicePage') }}</el-dropdown-item>
@@ -320,7 +320,7 @@
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button :loading="buttonLoading" type="primary" @click="submitForm">{{ bt('confirm') }}</el-button>
+          <el-button v-if="checkPermi([form.id ? 'boxhilltravel_manager:tour:edit' : 'boxhilltravel_manager:tour:add'])" :loading="buttonLoading" type="primary" @click="submitForm">{{ bt('confirm') }}</el-button>
           <el-button @click="cancel">{{ bt('cancel') }}</el-button>
         </div>
       </template>

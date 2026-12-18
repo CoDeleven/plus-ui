@@ -73,6 +73,12 @@ export const MENU_GROUPS: MenuGroup[] = [
   }
 ];
 
+/**
+ * Pages kept out of the side menu even when the backend menu (sys_menu) still lists them.
+ * Featured destinations has no backend API yet, so its page could only show errors.
+ */
+export const HIDDEN_MENU_PAGES = new Set<string>(['boxhilltravel_manager/featured_destination']);
+
 const pageGroup = new Map<string, { group: MenuGroup; order: number }>();
 MENU_GROUPS.forEach(group => group.pages.forEach((page, order) => pageGroup.set(page, { group, order })));
 
@@ -122,7 +128,12 @@ export const regroupMenus = (routes: RouteRecordRaw[]): RouteRecordRaw[] => {
       if (key) {
         const { group, order } = pageGroup.get(key)!;
         // Absolute path: the side menu links to the page's real URL, unchanged
-        const page: RouteRecordRaw = { ...route, path: fullPath, meta: { ...route.meta, title: key } } as RouteRecordRaw;
+        const page: RouteRecordRaw = {
+          ...route,
+          path: fullPath,
+          meta: { ...route.meta, title: key },
+          ...(HIDDEN_MENU_PAGES.has(key) ? { hidden: true } : {})
+        } as RouteRecordRaw;
         if (!moved.has(group)) moved.set(group, []);
         moved.get(group)!.push({ order, route: page });
         list.splice(i, 1);

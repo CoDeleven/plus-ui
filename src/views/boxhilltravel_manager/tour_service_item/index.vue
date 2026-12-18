@@ -69,7 +69,7 @@
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button :loading="buttonLoading" type="primary" @click="submitForm">{{ bt('confirm') }}</el-button>
+          <el-button v-if="checkPermi([form.id ? 'boxhilltravel_manager:tour_service_item:edit' : 'boxhilltravel_manager:tour_service_item:add'])" :loading="buttonLoading" type="primary" @click="submitForm">{{ bt('confirm') }}</el-button>
           <el-button @click="cancel">{{ bt('cancel') }}</el-button>
         </div>
       </template>
@@ -78,6 +78,7 @@
 </template>
 
 <script setup name="Tour_service_item" lang="ts">
+import { checkPermi } from '@/utils/permission';
 
 import { useBoxhillI18n } from '../useBoxhillI18n';
 import {

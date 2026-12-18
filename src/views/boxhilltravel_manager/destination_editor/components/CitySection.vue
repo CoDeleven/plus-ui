@@ -106,7 +106,7 @@
       </el-form>
       <template #footer>
         <el-button @click="dialogOpen = false">{{ bt('cancel') }}</el-button>
-        <el-button type="primary" :loading="saving" @click="save">{{ bt('teSave') }}</el-button>
+        <el-button v-if="form.id ? canEdit : canAdd" type="primary" :loading="saving" @click="save">{{ bt('teSave') }}</el-button>
       </template>
     </el-dialog>
   </div>

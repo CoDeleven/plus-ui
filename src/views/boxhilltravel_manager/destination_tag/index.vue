@@ -103,7 +103,7 @@
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-            <el-button :loading="buttonLoading" type="primary" @click="submitForm">{{ bt('confirm') }}</el-button>
+            <el-button v-if="checkPermi([form.id ? 'boxhilltravel_manager:destination_tag:edit' : 'boxhilltravel_manager:destination_tag:add'])" :loading="buttonLoading" type="primary" @click="submitForm">{{ bt('confirm') }}</el-button>
             <el-button @click="cancel">{{ bt('cancel') }}</el-button>
         </div>
       </template>
@@ -112,6 +112,7 @@
 </template>
 
 <script setup name="DestinationTag" lang="ts">
+import { checkPermi } from '@/utils/permission';
 
 import { useBoxhillI18n } from '../useBoxhillI18n';
 import {

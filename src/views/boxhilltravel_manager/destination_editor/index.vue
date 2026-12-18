@@ -117,6 +117,7 @@
             <div class="te-grid te-grid--3">
               <el-form-item :label="bt('deOnWebsite')" prop="status">
                 <el-switch
+                  v-if="canEditDestination"
                   v-model="form.status"
                   :active-value="1"
                   :inactive-value="0"
@@ -125,6 +126,7 @@
                   inline-prompt
                   style="--el-switch-on-color: var(--el-color-success)"
                 />
+                <el-tag v-else size="small" :type="form.status === 1 ? 'success' : 'info'" disable-transitions>{{ form.status === 1 ? bt('deShown') : bt('deHidden') }}</el-tag>
               </el-form-item>
               <el-form-item :label="bt('sortOrder')" prop="sort" class="te-span-2">
                 <div class="te-inline">
@@ -171,7 +173,7 @@
         <span>{{ bt('teUnsavedIn', { sections: dirtyLabels.join(', ') }) }}</span>
         <span class="te-savebar-actions">
           <el-button @click="discard">{{ bt('teDiscard') }}</el-button>
-          <el-button type="primary" :loading="saving" @click="saveDetails">{{ bt('deSaveDetails') }}</el-button>
+          <el-button v-hasPermi="['boxhilltravel_manager:destination:edit']" type="primary" :loading="saving" @click="saveDetails">{{ bt('deSaveDetails') }}</el-button>
         </span>
       </div>
     </transition>
@@ -188,6 +190,7 @@ import TagSection from './components/TagSection.vue';
 import CitySection from './components/CitySection.vue';
 import TourSection from './components/TourSection.vue';
 import { snapshotOf } from '../tour_editor/editorUtils';
+import { checkPermi } from '@/utils/permission';
 import { countryFlagsOf } from '../tour/countryFlag';
 import modal from '@/plugins/modal';
 import { isNavigationFailure, onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router';
@@ -204,6 +207,8 @@ type SectionKey = 'basic' | 'photo' | 'visibility' | 'pageContent' | 'tags' | 'c
 type DetailSection = 'basic' | 'photo' | 'visibility';
 
 const { bt } = useBoxhillI18n();
+/** Staff without destination:edit see the status as a label, not a switch */
+const canEditDestination = checkPermi(['boxhilltravel_manager:destination:edit']);
 const route = useRoute();
 const router = useRouter();
 
