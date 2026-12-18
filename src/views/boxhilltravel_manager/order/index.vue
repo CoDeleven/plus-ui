@@ -475,6 +475,7 @@
                   <el-tag v-if="traveller.primaryTraveler" size="small" type="primary">
                     {{ bt('primaryTraveller') }}
                   </el-tag>
+                  <el-tag v-if="traveller.gender" size="small" type="info">{{ genderLabel(traveller.gender) }}</el-tag>
                   <el-tag v-if="passportState(traveller) === 'missing'" size="small" type="danger">
                     {{ bt('passportMissing') }}
                   </el-tag>
@@ -500,6 +501,7 @@
               <h4>{{ bt('basic') }}</h4>
               <el-descriptions :column="2" border>
                 <el-descriptions-item :label="bt('name')">{{ fullName(selectedTraveler) }}</el-descriptions-item>
+                <el-descriptions-item :label="bt('gender')">{{ genderLabel(selectedTraveler.gender) }}</el-descriptions-item>
                 <el-descriptions-item :label="bt('birthDate')">
                   {{ parseTime(selectedTraveler.dateOfBirth, '{y}-{m}-{d}') }}
                 </el-descriptions-item>
@@ -863,6 +865,7 @@ import {
   backFromTrip,
   extraTypeKey,
   fetchAllPages,
+  genderLabel as genderText,
   markTraveledState,
   maskPassport,
   messagingContact,
@@ -878,6 +881,7 @@ import {
 import { getRefundBalance, minorToAmount, moneyToMinor, refundAmountError } from './refund';
 
 const { bt } = useBoxhillI18n();
+const genderLabel = (value?: string) => genderText(value, bt);
 const { holidays_currency_unit } = toRefs<any>(useDict('holidays_currency_unit'));
 
 /** The page opens on the Paid tab: the "All" tab hides abandoned checkouts per page, so its pages can be half empty. */

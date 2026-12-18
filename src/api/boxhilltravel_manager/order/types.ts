@@ -37,6 +37,8 @@ export interface OrderTravelerVO {
   travelerNo: number;
   primaryTraveler: boolean;
   title?: string;
+  /** MALE / FEMALE / OTHER; used for the same-gender twin-share pairing */
+  gender?: string;
   firstName: string;
   middleName?: string;
   lastName: string;
