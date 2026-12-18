@@ -254,9 +254,6 @@ const send = (versionId: unknown) => {
   const enquiry = findEnquiry(proposal.enquiryId);
   if (!version.days?.length) fail('Add at least one day before sending');
   if (!(Number(version.totalPrice) > 0)) fail('Total price must be greater than zero');
-  if (Number(version.nonRefundableAmount || 0) > Number(version.totalPrice)) fail('Non-refundable amount cannot exceed the total price');
-  const itemSum = (version.nonRefundableItems || []).reduce((sum, item) => sum + Number(item.amount || 0), 0);
-  if (Math.abs(itemSum - Number(version.nonRefundableAmount || 0)) > 0.001) fail('Non-refundable amount must equal the sum of the non-refundable items');
   if (!version.hotelLevel) fail('Hotel level is required before sending');
   if (version.startDate && version.startDate < isoDate(new Date())) fail('Start date must be today or later');
   if (!enquiry.emailAddress && !enquiry.customerUserId) fail('This enquiry has no email address and no linked customer account');

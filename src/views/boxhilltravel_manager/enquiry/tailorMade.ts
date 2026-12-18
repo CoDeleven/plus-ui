@@ -4,7 +4,7 @@
  * TailorMadeDepositCalculator) so the screens show the same thing the server will enforce.
  */
 import type { EnquiryStatus } from '@/api/boxhilltravel_manager/enquiry/types';
-import type { TmDay, TmNonRefundableItem, TmVersionStatus } from '@/api/boxhilltravel_manager/tm_proposal/types';
+import type { TmDay, TmVersionStatus } from '@/api/boxhilltravel_manager/tm_proposal/types';
 
 type TagType = 'primary' | 'success' | 'info' | 'warning' | 'danger';
 
@@ -107,8 +107,6 @@ export const renumberDays = <T extends Pick<TmDay, 'dayNumber' | 'dayDate' | 'so
 /** Two-decimal rounding for money */
 export const roundMoney = (value: number) => Math.round((Number(value) || 0) * 100) / 100;
 
-export const sumItems = (items?: TmNonRefundableItem[]) => roundMoney((items || []).reduce((sum, item) => sum + (Number(item.amount) || 0), 0));
-
 export const perPerson = (total?: number, adults?: number, children?: number) => {
   const travellers = (Number(adults) || 0) + (Number(children) || 0);
   if (!travellers || !Number(total)) return undefined;
@@ -117,7 +115,7 @@ export const perPerson = (total?: number, adults?: number, children?: number) =>
 
 export interface DepositPreview {
   depositAllowed: boolean;
-  /** Amount due now: deposit + non-refundable items, or the full price */
+  /** Amount due now: the deposit, or the full price */
   dueNow: number;
   balance?: number;
   balanceDueDate?: string;
@@ -126,14 +124,13 @@ export interface DepositPreview {
 }
 
 /**
- * Same maths as TailorMadeDepositCalculator: deposit = perPerson × travellers + non-refundable
- * items, capped at the total. Full payment only when the trip starts within the balance window
- * (60 days) or the deposit would cover the whole price. The server recalculates on accept.
+ * Owner decision 2026-12-18: the tailor-made deposit is always USD 500 per traveller and there are
+ * no non-refundable items. Full payment only when the trip starts within the balance window
+ * (60 days, #136) or the deposit would cover the whole price. The server recalculates on accept.
  */
 export const depositPreview = (input: {
   travellers: number;
   total: number;
-  nonRefundable: number;
   depositPerPerson?: number;
   startDate?: string;
   today?: string;
@@ -148,8 +145,7 @@ export const depositPreview = (input: {
   const base = roundMoney(perPersonAmount * Math.max(input.travellers, 0));
   if (!(balanceDueDate > today)) return { depositAllowed: false, dueNow: total, reason: 'tooClose' };
   if (!(base > 0) || base >= total) return { depositAllowed: false, dueNow: total, reason: 'coversTotal' };
-  const dueNow = Math.min(roundMoney(base + (Number(input.nonRefundable) || 0)), total);
-  if (dueNow >= total) return { depositAllowed: false, dueNow: total, reason: 'coversTotal' };
+  const dueNow = base;
   return { depositAllowed: true, dueNow, balance: roundMoney(total - dueNow), balanceDueDate };
 };
 
@@ -166,8 +162,6 @@ export const formatMoney = (value?: number | string | null, currency = 'USD') =>
 export const sendProblems = (input: {
   dayCount: number;
   total?: number;
-  nonRefundable?: number;
-  items?: TmNonRefundableItem[];
   hotelLevel?: string;
   startDate?: string;
   hasContact: boolean;
@@ -177,8 +171,6 @@ export const sendProblems = (input: {
   const today = input.today ?? todayText();
   if (input.dayCount < 1) problems.push('tmProblemNoDays');
   if (!(Number(input.total) > 0)) problems.push('tmProblemNoPrice');
-  if ((Number(input.nonRefundable) || 0) > (Number(input.total) || 0)) problems.push('tmProblemNonRefundableTooHigh');
-  if (Math.abs(sumItems(input.items) - roundMoney(Number(input.nonRefundable) || 0)) > 0.001) problems.push('tmProblemNonRefundableSum');
   if (!input.hotelLevel) problems.push('tmProblemNoHotelLevel');
   if (input.startDate && input.startDate < today) problems.push('tmProblemStartInPast');
   if (!input.hasContact) problems.push('tmProblemNoContact');

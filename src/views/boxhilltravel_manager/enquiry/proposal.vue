@@ -140,19 +140,6 @@
               </div>
             </el-form>
 
-            <h4 class="tm-subtitle">{{ bt('tmNonRefundableItems') }}</h4>
-            <p class="bht-cell-sub">{{ bt('tmNonRefundableHint') }}</p>
-            <div v-for="(item, index) in form.nonRefundableItems" :key="index" class="tm-item-row">
-              <el-input v-model="item.label" :disabled="!editable" :placeholder="bt('tmItemLabelPlaceholder')" />
-              <el-input-number v-model="item.amount" :disabled="!editable" :min="0" :precision="2" :controls="false" class="tm-amount" :placeholder="bt('tmAmount')" />
-              <el-button v-if="editable" link type="danger" icon="Delete" @click="form.nonRefundableItems?.splice(index, 1)" />
-            </div>
-            <el-button v-if="editable" link type="primary" icon="Plus" @click="addNonRefundable">{{ bt('tmAddNonRefundable') }}</el-button>
-            <div class="tm-price-sum" :class="{ 'is-error': nonRefundableTooHigh }">
-              <span>{{ bt('tmNonRefundableTotal') }}: <strong>{{ formatMoney(nonRefundableSum, form.currency) }}</strong></span>
-              <span v-if="nonRefundableTooHigh">{{ bt('tmNonRefundableTooHigh') }}</span>
-            </div>
-
             <div class="tm-deposit">
               <div>
                 <span class="tm-deposit-label">{{ deposit.depositAllowed ? bt('tmDepositNow') : bt('tmFullNow') }}</span>
@@ -394,7 +381,7 @@ import {
   updateProposalVersion,
   withdrawProposal
 } from '@/api/boxhilltravel_manager/tm_proposal';
-import type { TmNonRefundableItem, TmProposalWithVersionsVO, TmVersionDetailVO, TmVersionHeaderForm } from '@/api/boxhilltravel_manager/tm_proposal/types';
+import type { TmProposalWithVersionsVO, TmVersionDetailVO, TmVersionHeaderForm } from '@/api/boxhilltravel_manager/tm_proposal/types';
 import modal from '@/plugins/modal';
 import { checkPermi } from '@/utils/permission';
 import { parseTime } from '@/utils/ruoyi';
@@ -405,6 +392,7 @@ import EditableList from './components/EditableList.vue';
 import ProposalDays from './components/ProposalDays.vue';
 import ProposalPreview from './components/ProposalPreview.vue';
 import {
+  DEFAULT_DEPOSIT_PER_PERSON,
   DEFAULT_POLICY_CODE,
   DEFAULT_VALID_DAYS,
   type EditorDay,
@@ -418,19 +406,17 @@ import {
   proposalLink,
   roundMoney,
   sendProblems,
-  sumItems,
   todayText,
   tripDates
 } from './tailorMade';
 import { useTailorMadeLabels } from './useTailorMadeLabels';
 
-type HeaderModel = Omit<TmVersionHeaderForm, 'totalPrice' | 'adults' | 'hotelLevel' | 'inclusions' | 'exclusions' | 'nonRefundableItems'> & {
+type HeaderModel = Omit<TmVersionHeaderForm, 'totalPrice' | 'adults' | 'hotelLevel' | 'inclusions' | 'exclusions' | 'nonRefundableItems' | 'nonRefundableAmount'> & {
   totalPrice?: number;
   adults: number;
   hotelLevel?: string;
   inclusions: string[];
   exclusions: string[];
-  nonRefundableItems: TmNonRefundableItem[];
 };
 
 const CURRENCIES = ['USD', 'AUD', 'EUR', 'GBP', 'CAD', 'NZD'];
@@ -470,8 +456,6 @@ const emptyForm = (): HeaderModel => ({
   exclusions: [],
   currency: 'USD',
   totalPrice: undefined,
-  nonRefundableAmount: 0,
-  nonRefundableItems: [],
   cancellationPolicyCode: DEFAULT_POLICY_CODE,
   validDays: DEFAULT_VALID_DAYS,
   customerMessage: '',
@@ -499,19 +483,15 @@ const headerRules = computed(() => ({
 /* ---------- derived values ---------- */
 const trip = computed(() => tripDates(form.value.startDate, days.value.length));
 const pricePerPerson = computed(() => perPerson(form.value.totalPrice, form.value.adults, form.value.children));
-const nonRefundableSum = computed(() => sumItems(form.value.nonRefundableItems));
-const nonRefundableTooHigh = computed(() => nonRefundableSum.value > (Number(form.value.totalPrice) || 0));
 const deposit = computed(() =>
   depositPreview({
     travellers: (form.value.adults || 0) + (form.value.children || 0),
     total: Number(form.value.totalPrice) || 0,
-    nonRefundable: nonRefundableSum.value,
-    depositPerPerson: version.value?.depositPerPerson,
     startDate: form.value.startDate
   })
 );
 const depositExplanation = computed(() => {
-  const pp = version.value?.depositPerPerson ?? 500;
+  const pp = DEFAULT_DEPOSIT_PER_PERSON;
   if (deposit.value.depositAllowed) return bt('tmDepositRule', { amount: formatMoney(pp, form.value.currency) });
   if (deposit.value.reason === 'tooClose') return bt('tmFullTooClose');
   if (deposit.value.reason === 'noDate') return bt('tmFullNoDate');
@@ -531,8 +511,6 @@ const problems = computed(() =>
   sendProblems({
     dayCount: days.value.length,
     total: form.value.totalPrice,
-    nonRefundable: nonRefundableSum.value,
-    items: form.value.nonRefundableItems,
     hotelLevel: form.value.hotelLevel,
     startDate: form.value.startDate,
     hasContact: !!(enquiry.value?.emailAddress || enquiry.value?.customerUserId)
@@ -574,8 +552,6 @@ const applyVersion = (data: TmVersionDetailVO) => {
     exclusions: [...(data.exclusions || [])],
     currency: data.currency || 'USD',
     totalPrice: Number(data.totalPrice) > 0 ? Number(data.totalPrice) : undefined,
-    nonRefundableAmount: Number(data.nonRefundableAmount) || 0,
-    nonRefundableItems: (data.nonRefundableItems || []).map(item => ({ label: item.label, amount: item.amount === undefined ? undefined : Number(item.amount) })),
     cancellationPolicyCode: data.cancellationPolicyCode || DEFAULT_POLICY_CODE,
     validDays: data.validDays || DEFAULT_VALID_DAYS,
     customerMessage: data.customerMessage || '',
@@ -713,10 +689,9 @@ const headerPayload = (): TmVersionHeaderForm => ({
   exclusions: form.value.exclusions.map(s => s.trim()).filter(Boolean),
   currency: form.value.currency || 'USD',
   totalPrice: roundMoney(Number(form.value.totalPrice) || 0),
-  nonRefundableAmount: nonRefundableSum.value,
-  nonRefundableItems: form.value.nonRefundableItems
-    .filter(item => item.label?.trim() || Number(item.amount))
-    .map(item => ({ label: item.label.trim(), amount: roundMoney(Number(item.amount) || 0) })),
+  // No non-refundable items for tailor-made (owner decision 2026-12-18); the API still has the fields
+  nonRefundableAmount: 0,
+  nonRefundableItems: [],
   cancellationPolicyCode: form.value.cancellationPolicyCode || DEFAULT_POLICY_CODE,
   validDays: form.value.validDays || DEFAULT_VALID_DAYS,
   customerMessage: form.value.customerMessage || undefined,
@@ -740,14 +715,6 @@ const saveDraft = async (silent = false): Promise<boolean> => {
     modal.msgWarning(bt('tmSaveNeeds'));
     return false;
   }
-  if (nonRefundableTooHigh.value) {
-    modal.msgWarning(bt('tmNonRefundableTooHigh'));
-    return false;
-  }
-  if (form.value.nonRefundableItems.some(item => !item.label?.trim() && Number(item.amount))) {
-    modal.msgWarning(bt('tmItemLabelRequired'));
-    return false;
-  }
   if (days.value.some(day => !day.title?.trim() || day.activities?.some(act => !act.title?.trim() && act.description?.trim()))) {
     daysRef.value?.openFirstInvalid();
     modal.msgWarning(bt('tmDayTitleRequired'));
@@ -768,8 +735,6 @@ const saveDraft = async (silent = false): Promise<boolean> => {
     saving.value = false;
   }
 };
-
-const addNonRefundable = () => form.value.nonRefundableItems.push({ label: '', amount: undefined });
 
 /* ---------- preview ---------- */
 const previewVisible = ref(false);
@@ -1087,26 +1052,6 @@ const backToEnquiries = () => router.push({ path: '/boxhilltravel_manager/enquir
   white-space: pre-wrap;
 }
 
-.tm-item-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 6px;
-}
-
-.tm-amount {
-  width: 160px;
-  flex: 0 0 160px;
-}
-
-.tm-price-sum {
-  display: flex;
-  gap: 12px;
-  margin: 8px 0 14px;
-  font-size: 13px;
-}
-
-.tm-price-sum.is-error,
 .is-error {
   color: var(--el-color-danger);
 }

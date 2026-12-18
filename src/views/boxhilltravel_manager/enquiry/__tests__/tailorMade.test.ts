@@ -8,7 +8,6 @@ import {
   proposalLink,
   renumberDays,
   sendProblems,
-  sumItems,
   tripDates
 } from '../tailorMade';
 
@@ -45,36 +44,35 @@ describe('dates', () => {
 });
 
 describe('money', () => {
-  it('sums non-refundable items and splits per person', () => {
-    expect(sumItems([{ label: 'a', amount: 420.1 }, { label: 'b', amount: 79.9 }])).toBe(500);
+  it('splits the price per person', () => {
     expect(perPerson(9800, 2, 0)).toBe(4900);
     expect(perPerson(1000, 0, 0)).toBeUndefined();
   });
 });
 
 describe('depositPreview (TailorMadeDepositCalculator)', () => {
-  const base = { travellers: 2, total: 9800, nonRefundable: 1200, startDate: '2027-10-04', today: '2026-12-18' };
-  it('takes USD 500 per person plus the non-refundable items', () => {
-    expect(depositPreview(base)).toEqual({ depositAllowed: true, dueNow: 2200, balance: 7600, balanceDueDate: '2027-08-05' });
+  const base = { travellers: 2, total: 9800, startDate: '2027-10-04', today: '2026-12-18' };
+  it('takes USD 500 per traveller, nothing else', () => {
+    expect(depositPreview(base)).toEqual({ depositAllowed: true, dueNow: 1000, balance: 8800, balanceDueDate: '2027-08-05' });
+    expect(depositPreview({ ...base, travellers: 3 })).toMatchObject({ dueNow: 1500, balance: 8300 });
   });
   it('asks for the full price within 60 days of departure', () => {
     expect(depositPreview({ ...base, startDate: '2027-02-10' })).toMatchObject({ depositAllowed: false, dueNow: 9800, reason: 'tooClose' });
   });
   it('asks for the full price when the deposit covers it', () => {
-    expect(depositPreview({ ...base, total: 1000, nonRefundable: 0 })).toMatchObject({ depositAllowed: false, dueNow: 1000, reason: 'coversTotal' });
-    expect(depositPreview({ ...base, total: 2000, nonRefundable: 1500 })).toMatchObject({ depositAllowed: false, dueNow: 2000 });
+    expect(depositPreview({ ...base, total: 1000 })).toMatchObject({ depositAllowed: false, dueNow: 1000, reason: 'coversTotal' });
   });
 });
 
 describe('sendProblems (TmProposalServiceImpl.validateBeforeSend)', () => {
   it('lists every reason the server would refuse to send', () => {
     expect(
-      sendProblems({ dayCount: 0, total: 0, nonRefundable: 10, items: [], hotelLevel: '', startDate: '2026-01-01', hasContact: false, today: '2026-12-18' })
-    ).toEqual(['tmProblemNoDays', 'tmProblemNoPrice', 'tmProblemNonRefundableTooHigh', 'tmProblemNonRefundableSum', 'tmProblemNoHotelLevel', 'tmProblemStartInPast', 'tmProblemNoContact']);
+      sendProblems({ dayCount: 0, total: 0, hotelLevel: '', startDate: '2026-01-01', hasContact: false, today: '2026-12-18' })
+    ).toEqual(['tmProblemNoDays', 'tmProblemNoPrice', 'tmProblemNoHotelLevel', 'tmProblemStartInPast', 'tmProblemNoContact']);
   });
   it('passes a complete version', () => {
     expect(
-      sendProblems({ dayCount: 3, total: 9800, nonRefundable: 420, items: [{ label: 'x', amount: 420 }], hotelLevel: 'MIXED', startDate: '2027-10-04', hasContact: true, today: '2026-12-18' })
+      sendProblems({ dayCount: 3, total: 9800, hotelLevel: 'MIXED', startDate: '2027-10-04', hasContact: true, today: '2026-12-18' })
     ).toEqual([]);
   });
 });

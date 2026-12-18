@@ -99,10 +99,6 @@
         <tbody>
           <tr><td>{{ T.tripPrice }} ({{ travellers }})</td><td>{{ money(version.totalPrice) }}</td></tr>
           <tr v-if="pp"><td>{{ T.perPersonLong }}</td><td>{{ money(pp) }}</td></tr>
-          <tr v-for="(item, i) in version.nonRefundableItems" :key="i" class="pp-nonref">
-            <td>{{ item.label }} <em>({{ T.nonRefundable }})</em></td>
-            <td>{{ money(item.amount) }}</td>
-          </tr>
           <tr class="pp-total"><td>{{ T.total }}</td><td>{{ money(version.totalPrice) }}</td></tr>
           <tr>
             <td>{{ deposit.depositAllowed ? T.depositNow : T.payInFull }}</td>
@@ -144,7 +140,7 @@
           <tr v-for="band in CANCELLATION_BANDS" :key="band[0]"><td>{{ band[0] }}</td><td>{{ band[1] }}</td></tr>
         </tbody>
       </table>
-      <p class="pp-muted pp-small">{{ T.cancellationNonRef }} {{ T.policyRef }} {{ version.cancellationPolicyCode || DEFAULT_POLICY_CODE }}.</p>
+      <p class="pp-muted pp-small">{{ T.policyRef }} {{ version.cancellationPolicyCode || DEFAULT_POLICY_CODE }}.</p>
     </section>
 
     <footer class="pp-actions">
@@ -170,7 +166,7 @@ import { getDestination } from '@/api/boxhilltravel_manager/destination';
 import type { TmVersionDetailVO } from '@/api/boxhilltravel_manager/tm_proposal/types';
 import { useDict } from '@/utils/dict';
 import { parseMealValues } from '../../tour_editor/editorUtils';
-import { DEFAULT_POLICY_CODE, depositPreview, formatMoney, perPerson, sumItems } from '../tailorMade';
+import { DEFAULT_POLICY_CODE, depositPreview, formatMoney, perPerson } from '../tailorMade';
 
 const props = defineProps<{
   version: Partial<TmVersionDetailVO>;
@@ -208,9 +204,8 @@ const T = {
   standard: 'Standard',
   price: 'Price',
   tripPrice: 'Trip price',
-  nonRefundable: 'non-refundable, paid with the deposit',
   total: 'Total',
-  depositNow: 'Deposit to confirm (USD 500 per person plus non-refundable items)',
+  depositNow: 'Deposit to confirm (USD 500 per person)',
   payInFull: 'Payment to confirm (full amount)',
   balanceDue: 'Balance due by',
   priceNote: 'The amount due is worked out again when you accept, with the same rules.',
@@ -218,7 +213,6 @@ const T = {
   notIncluded: 'Not included',
   cancellation: 'Cancellation terms',
   cancellationIntro: 'If you cancel, these charges apply to the trip price (days before departure, US Eastern Time):',
-  cancellationNonRef: 'Items marked non-refundable are not refunded in any case.',
   policyRef: 'Policy',
   accept: 'Accept this proposal',
   requestChanges: 'Request changes',
@@ -264,8 +258,6 @@ const deposit = computed(() =>
   depositPreview({
     travellers: (Number(props.version.adults) || 0) + (Number(props.version.children) || 0),
     total: Number(props.version.totalPrice) || 0,
-    nonRefundable: props.version.nonRefundableAmount ?? sumItems(props.version.nonRefundableItems),
-    depositPerPerson: props.version.depositPerPerson,
     startDate: props.version.startDate
   })
 );
@@ -561,11 +553,6 @@ watch(
   white-space: nowrap;
 }
 
-.pp-nonref em {
-  color: #b45309;
-  font-style: normal;
-  font-size: 12px;
-}
 
 .pp-total td {
   font-weight: 700;
