@@ -57,6 +57,24 @@ export const FALLBACK_PAGES: FallbackPage[] = [
     title: '联系我们',
     icon: 'email',
     permission: 'boxhilltravel_manager:contact_us:list'
+  },
+  {
+    // #142 tailor-made: the backend migration adds this menu row; until it runs, this one is used
+    component: 'boxhilltravel_manager/enquiry',
+    path: '/boxhilltravel_manager/enquiry',
+    name: 'BhtFallbackEnquiry',
+    title: 'Enquiries',
+    icon: 'message',
+    permission: 'boxhilltravel_manager:enquiry:list'
+  },
+  {
+    // #142 tailor-made: no backend menu row yet (SQL in the plus-ui PR description)
+    component: 'boxhilltravel_manager/tm_proposal',
+    path: '/boxhilltravel_manager/tm_proposal',
+    name: 'BhtFallbackTmProposal',
+    title: 'Proposals',
+    icon: 'documentation',
+    permission: 'boxhilltravel_manager:tm_proposal:query'
   }
 ];
 
