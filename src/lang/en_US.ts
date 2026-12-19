@@ -65,6 +65,11 @@ export default {
     registerSuccess: "Congratulations, your {username} account has been registered!",
     code: "Verification Code",
     switchLoginPage: "Log in with an existing account",
+    brandTitle: "Enterprise Admin System",
+    brandDesc: "A true enterprise-grade application framework: componentized, modularized, loosely coupled, highly extensible, built for enterprise pain points with an industry-leading tech stack.",
+    brandDesc2: "Rewrites all RuoYi-Vue features and integrates Sa-Token, Mybatis-Plus, WarmFlow, SpringDoc, Hutool and OSS with regular syncs.",
+    subtitle: "Create a new business workbench account to access the current system's permissions and login system.",
+    tip: "You'll return to the login page to finish authentication after registering",
     rule: {
       username: {
         required: "Please enter your account",
@@ -2081,6 +2086,14 @@ export default {
     pageNotFound: "Page not found!",
     notFoundDesc: "Sorry, the page you're looking for doesn't exist. Try checking the URL for errors, then press the refresh button in your browser, or try finding other content in our application.",
     returnHome: "Back to Home"
+  },
+  ai: {
+    chat: {
+      tokenMissing: "Login credential not found, please log in again and retry",
+      userIdentityFailed: "Failed to get AI user identity",
+      loadFailed: "Failed to load AI chat, please try again later",
+      reload: "Reload"
+    }
   },
   workflow: {
     processDefinition: {

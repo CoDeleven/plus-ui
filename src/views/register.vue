@@ -3,11 +3,11 @@
     <div class="register-shell">
       <section class="register-brand">
         <span class="brand-pill">Plus UI Workspace</span>
-        <h1 class="brand-title">企业级后台管理系统</h1>
+        <h1 class="brand-title">{{ $t('register.brandTitle') }}</h1>
         <p class="brand-desc">
-          真正面向企业级的应用框架 组件化 模块化 轻耦合 高扩展 针对企业痛点 业界一流技术栈
+          {{ $t('register.brandDesc') }}
           <br />
-          重写 RuoYi-Vue 所有功能 集成 Sa-Token、Mybatis-Plus、WarmFlow、SpringDoc、Hutool、OSS 定期同步。
+          {{ $t('register.brandDesc2') }}
         </p>
         <div class="brand-highlights">
           <span v-for="item in highlights" :key="item" class="highlight-chip">{{ item }}</span>
@@ -25,7 +25,7 @@
           <div>
             <p class="eyebrow">Workspace Register</p>
             <h3 class="title">{{ title }}</h3>
-            <p class="subtitle">创建新的业务工作台账号，接入当前系统权限与登录体系。</p>
+            <p class="subtitle">{{ $t('register.subtitle') }}</p>
           </div>
           <lang-select />
         </div>
@@ -81,7 +81,7 @@
         </el-form-item>
 
         <div class="form-meta">
-          <span class="register-tip">注册后将返回登录页继续完成认证</span>
+          <span class="register-tip">{{ $t('register.tip') }}</span>
           <router-link class="link-type" :to="'/login'">{{ $t('register.switchLoginPage') }}</router-link>
         </div>
 
@@ -115,11 +115,11 @@ import { RegisterForm } from '@/api/types';
 const title = import.meta.env.VITE_APP_TITLE;
 const currentYear = new Date().getFullYear();
 const quickStats = [
-  { label: '细粒度权限管理', value: '动态权限控制' },
-  { label: '主流技术栈', value: '全栈技术集成' },
-  { label: 'UI样式', value: '卡片式' }
+  { label: 'Fine-grained Permissions', value: 'Dynamic Access Control' },
+  { label: 'Mainstream Tech Stack', value: 'Full-stack Integration' },
+  { label: 'UI Style', value: 'Card-based' }
 ];
-const highlights = ['技术栈全面升级', '动态菜单', '多主题布局', '深浅色主题'];
+const highlights = ['Fully Upgraded Tech Stack', 'Dynamic Menus', 'Multi-theme Layout', 'Light/Dark Theme'];
 const router = useRouter();
 
 const { t } = useI18n();

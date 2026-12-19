@@ -65,6 +65,11 @@ export default {
     registerSuccess: "恭喜你，您的账号 {username} 注册成功！",
     code: "验证码",
     switchLoginPage: "使用已有账户登录",
+    brandTitle: "企业级后台管理系统",
+    brandDesc: "真正面向企业级的应用框架 组件化 模块化 轻耦合 高扩展 针对企业痛点 业界一流技术栈",
+    brandDesc2: "重写 RuoYi-Vue 所有功能 集成 Sa-Token、Mybatis-Plus、WarmFlow、SpringDoc、Hutool、OSS 定期同步。",
+    subtitle: "创建新的业务工作台账号，接入当前系统权限与登录体系。",
+    tip: "注册后将返回登录页继续完成认证",
     rule: {
       username: {
         required: "请输入您的账号",
@@ -2081,6 +2086,14 @@ export default {
     pageNotFound: "找不到网页！",
     notFoundDesc: "对不起，您正在寻找的页面不存在。尝试检查URL的错误，然后按浏览器上的刷新按钮或尝试在我们的应用程序中找到其他内容。",
     returnHome: "返回首页"
+  },
+  ai: {
+    chat: {
+      tokenMissing: "登录凭证不存在，请重新登录后再试",
+      userIdentityFailed: "获取 AI 用户身份失败",
+      loadFailed: "加载 AI 聊天失败，请稍后重试",
+      reload: "重新加载"
+    }
   },
   workflow: {
     processDefinition: {

@@ -78,7 +78,7 @@
         </div>
 
         <!-- <div class="social-panel">
-          <span class="social-label">第三方登录</span>
+          <span class="social-label">Third-party Login</span>
           <div class="social-actions">
             <el-button circle :title="$t('login.social.wechat')" @click="doSocialLogin('wechat')">
               <svg-icon icon-class="wechat" />
@@ -126,11 +126,11 @@ import logoFull from '@/assets/logo/logo-full.png';
 const title = import.meta.env.VITE_APP_TITLE;
 const currentYear = new Date().getFullYear();
 const quickStats = [
-  { label: '细粒度权限管理', value: '动态权限控制' },
-  { label: '主流技术栈', value: '全栈技术集成' },
-  { label: 'UI样式', value: '卡片式' }
+  { label: 'Fine-grained Permissions', value: 'Dynamic Access Control' },
+  { label: 'Mainstream Tech Stack', value: 'Full-stack Integration' },
+  { label: 'UI Style', value: 'Card-based' }
 ];
-const highlights = ['技术栈全面升级', '动态菜单', '多主题布局', '深浅色主题'];
+const highlights = ['Fully Upgraded Tech Stack', 'Dynamic Menus', 'Multi-theme Layout', 'Light/Dark Theme'];
 const userStore = useUserStore();
 const router = useRouter();
 const { t } = useI18n();
