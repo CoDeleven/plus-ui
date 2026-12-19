@@ -10,6 +10,8 @@ export type PaymentStatus =
   | 'PARTIALLY_REFUNDED'
   | 'REFUNDED';
 
+export type BalanceFilter = 'DUE_SOON' | 'OVERDUE';
+
 export type RefundStatus = 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'CANCELED';
 
 export interface OrderRefundForm {
@@ -74,6 +76,8 @@ export interface OrderPaymentVO {
   orderId: string | number;
   paymentNo: string;
   paymentMethod: string;
+  /** FULL, DEPOSIT, BALANCE or AMENDMENT (holidays#136/#137). */
+  paymentType?: string;
   amount: OrderAmount;
   currency: string;
   status: PaymentStatus;
@@ -126,13 +130,26 @@ export interface OrderVO {
   remark?: string;
   /** Internal note for staff only; never shown to the customer. */
   staffRemark?: string;
+  /** FULL or DEPOSIT (holidays#136). Older orders have no value and were paid in full. */
+  paymentPlan?: string;
+  /** Deposit taken at checkout; only set on DEPOSIT-plan orders. */
+  depositAmount?: OrderAmount;
+  /** Amount still to pay after the deposit; only set on DEPOSIT-plan orders. */
+  balanceAmount?: OrderAmount;
+  /** Date the balance must be paid by (YYYY-MM-DD); only set on DEPOSIT-plan orders. */
+  balanceDueDate?: string;
+  /** When staff were told the balance is overdue (set by the nightly job). */
+  balanceOverdueNotifiedAt?: string;
   createTime?: string;
   /** True when every traveller has a passport number and expiry date on file. Only set on the
    * list view; undefined on the single-order detail view. */
   passportComplete?: boolean;
   travelers?: OrderTravelerVO[];
   extras?: OrderExtraVO[];
+  /** The order's first payment row (the deposit on a DEPOSIT-plan order). */
   payment?: OrderPaymentVO;
+  /** Every payment row; not filled by the admin detail API yet. */
+  payments?: OrderPaymentVO[];
   refunds?: OrderRefundVO[];
 }
 
@@ -146,6 +163,8 @@ export interface OrderQuery extends PageQuery {
   /** Departure-date range filter, inclusive. */
   fromDepartureDate?: string;
   toDepartureDate?: string;
+  /** DUE_SOON or OVERDUE: deposit-paid orders whose balance is due soon or already overdue (holidays#136). */
+  balanceFilter?: BalanceFilter | '';
   params?: any;
 }
 
