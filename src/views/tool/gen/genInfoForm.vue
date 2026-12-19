@@ -3,10 +3,10 @@
     <el-row>
       <el-col :span="12">
         <el-form-item prop="tplCategory">
-          <template #label>生成模板</template>
+          <template #label>{{ $t('tool.gen.genTemplate') }}</template>
           <el-select v-model="infoForm.tplCategory">
-            <el-option label="单表（增删改查）" value="crud" />
-            <el-option label="树表（增删改查）" value="tree" />
+            <el-option :label="$t('tool.gen.singleTable')" value="crud" />
+            <el-option :label="$t('tool.gen.treeTable')" value="tree" />
           </el-select>
         </el-form-item>
       </el-col>
@@ -14,8 +14,8 @@
       <el-col :span="12">
         <el-form-item prop="packageName">
           <template #label>
-            生成包路径
-            <el-tooltip content="生成在哪个java包下，例如 com.ruoyi.system" placement="top">
+            {{ $t('tool.gen.genPackagePath') }}
+            <el-tooltip :content="$t('tool.gen.genPackagePathHint')" placement="top">
               <el-icon><question-filled /></el-icon>
             </el-tooltip>
           </template>
@@ -26,8 +26,8 @@
       <el-col :span="12">
         <el-form-item prop="moduleName">
           <template #label>
-            生成模块名
-            <el-tooltip content="可理解为子系统名，例如 system" placement="top">
+            {{ $t('tool.gen.genModuleName') }}
+            <el-tooltip :content="$t('tool.gen.genModuleNameHint')" placement="top">
               <el-icon><question-filled /></el-icon>
             </el-tooltip>
           </template>
@@ -38,8 +38,8 @@
       <el-col :span="12">
         <el-form-item prop="businessName">
           <template #label>
-            生成业务名
-            <el-tooltip content="可理解为功能英文名，例如 user" placement="top">
+            {{ $t('tool.gen.genBusinessName') }}
+            <el-tooltip :content="$t('tool.gen.genBusinessNameHint')" placement="top">
               <el-icon><question-filled /></el-icon>
             </el-tooltip>
           </template>
@@ -50,8 +50,8 @@
       <el-col :span="12">
         <el-form-item prop="functionName">
           <template #label>
-            生成功能名
-            <el-tooltip content="用作类描述，例如 用户" placement="top">
+            {{ $t('tool.gen.genFunctionName') }}
+            <el-tooltip :content="$t('tool.gen.genFunctionNameHint')" placement="top">
               <el-icon><question-filled /></el-icon>
             </el-tooltip>
           </template>
@@ -62,8 +62,8 @@
       <el-col :span="12">
         <el-form-item>
           <template #label>
-            上级菜单
-            <el-tooltip content="分配到指定菜单下，例如 系统管理" placement="top">
+            {{ $t('tool.gen.parentMenu') }}
+            <el-tooltip :content="$t('tool.gen.parentMenuHint')" placement="top">
               <el-icon><question-filled /></el-icon>
             </el-tooltip>
           </template>
@@ -73,7 +73,7 @@
             :props="{ value: 'menuId', label: 'menuName', children: 'children' } as any"
             value-key="menuId"
             node-key="menuId"
-            placeholder="选择上级菜单"
+            :placeholder="$t('tool.gen.selectParentMenu')"
             check-strictly
             filterable
             clearable
@@ -85,8 +85,8 @@
       <el-col :span="12">
         <el-form-item prop="frontendType">
           <template #label>
-            前端模板
-            <el-tooltip content="对应后端 resources/vm 下的模板目录，例如 vue、react" placement="top">
+            {{ $t('tool.gen.frontendTemplate') }}
+            <el-tooltip :content="$t('tool.gen.frontendTemplateHint')" placement="top">
               <el-icon><question-filled /></el-icon>
             </el-tooltip>
           </template>
@@ -100,15 +100,15 @@
 
     </el-row>
 
-    <h4 class="form-header">增强选项</h4>
+    <h4 class="form-header">{{ $t('tool.gen.enhancedOptions') }}</h4>
     <el-row class="enhance-options" :gutter="20">
       <el-col :span="24">
         <el-row :gutter="20" class="enhance-option-row">
           <el-col :span="8">
             <el-form-item prop="enableExport" class="enhance-toggle-item">
               <template #label>
-                导出能力
-                <el-tooltip content="关闭后将不生成 export 接口与前端导出按钮" placement="top">
+                {{ $t('tool.gen.exportCapability') }}
+                <el-tooltip :content="$t('tool.gen.exportCapabilityHint')" placement="top">
                   <el-icon><question-filled /></el-icon>
                 </el-tooltip>
               </template>
@@ -123,8 +123,8 @@
           <el-col :span="8">
             <el-form-item prop="enableStatus" class="enhance-toggle-item">
               <template #label>
-                状态切换
-                <el-tooltip content="开启后生成 changeStatus 接口与列表状态开关列" placement="top">
+                {{ $t('tool.gen.statusToggle') }}
+                <el-tooltip :content="$t('tool.gen.statusToggleHint')" placement="top">
                   <el-icon><question-filled /></el-icon>
                 </el-tooltip>
               </template>
@@ -133,7 +133,7 @@
           </el-col>
           <el-col v-if="infoForm.enableStatus" :span="16">
             <el-form-item prop="statusField">
-              <el-select v-model="infoForm.statusField" placeholder="请选择状态字段">
+              <el-select v-model="infoForm.statusField" :placeholder="$t('tool.gen.pleaseSelectStatusField')">
                 <el-option
                   v-for="column in availableColumns"
                   :key="column.columnName"
@@ -151,8 +151,8 @@
           <el-col :span="8">
             <el-form-item prop="enableUnique" class="enhance-toggle-item">
               <template #label>
-                组合唯一校验
-                <el-tooltip content="开启后按选中的字段生成组合唯一校验，新增和修改都会校验" placement="top">
+                {{ $t('tool.gen.compositeUniqueCheck') }}
+                <el-tooltip :content="$t('tool.gen.compositeUniqueCheckHint')" placement="top">
                   <el-icon><question-filled /></el-icon>
                 </el-tooltip>
               </template>
@@ -161,7 +161,7 @@
           </el-col>
           <el-col v-if="infoForm.enableUnique" :span="16">
             <el-form-item prop="uniqueFields">
-              <el-select v-model="infoForm.uniqueFields" multiple clearable filterable placeholder="请选择唯一字段">
+              <el-select v-model="infoForm.uniqueFields" multiple clearable filterable :placeholder="$t('tool.gen.pleaseSelectUniqueFields')">
                 <el-option
                   v-for="column in availableColumns"
                   :key="column.columnName"
@@ -179,8 +179,8 @@
           <el-col :span="8">
             <el-form-item prop="enableSort" class="enhance-toggle-item">
               <template #label>
-                排序调整
-                <el-tooltip content="开启后生成 updateSort 接口，并在列表中以输入框形式快速调整排序字段" placement="top">
+                {{ $t('tool.gen.sortAdjustment') }}
+                <el-tooltip :content="$t('tool.gen.sortAdjustmentHint')" placement="top">
                   <el-icon><question-filled /></el-icon>
                 </el-tooltip>
               </template>
@@ -189,7 +189,7 @@
           </el-col>
           <el-col v-if="infoForm.enableSort" :span="16">
             <el-form-item prop="sortField">
-              <el-select v-model="infoForm.sortField" placeholder="请选择排序字段">
+              <el-select v-model="infoForm.sortField" :placeholder="$t('tool.gen.pleaseSelectSortField')">
                 <el-option
                   v-for="column in sortableColumns"
                   :key="column.columnName"
@@ -204,17 +204,17 @@
     </el-row>
 
     <template v-if="info.tplCategory == 'tree'">
-      <h4 class="form-header">其他信息</h4>
+      <h4 class="form-header">{{ $t('tool.gen.otherInfo') }}</h4>
       <el-row v-show="info.tplCategory == 'tree'">
         <el-col :span="12">
           <el-form-item>
             <template #label>
-              树编码字段
-              <el-tooltip content="树显示的编码字段名， 如：dept_id" placement="top">
+              {{ $t('tool.gen.treeCodeField') }}
+              <el-tooltip :content="$t('tool.gen.treeCodeFieldHint')" placement="top">
                 <el-icon><question-filled /></el-icon>
               </el-tooltip>
             </template>
-            <el-select v-model="infoForm.treeCode" placeholder="请选择">
+            <el-select v-model="infoForm.treeCode" :placeholder="$t('tool.gen.pleaseSelect')">
               <el-option
                 v-for="(column, index) in availableColumns"
                 :key="index"
@@ -227,12 +227,12 @@
         <el-col :span="12">
           <el-form-item>
             <template #label>
-              树父编码字段
-              <el-tooltip content="树显示的父编码字段名， 如：parent_Id" placement="top">
+              {{ $t('tool.gen.treeParentCodeField') }}
+              <el-tooltip :content="$t('tool.gen.treeParentCodeFieldHint')" placement="top">
                 <el-icon><question-filled /></el-icon>
               </el-tooltip>
             </template>
-            <el-select v-model="infoForm.treeParentCode" placeholder="请选择">
+            <el-select v-model="infoForm.treeParentCode" :placeholder="$t('tool.gen.pleaseSelect')">
               <el-option
                 v-for="(column, index) in availableColumns"
                 :key="index"
@@ -245,12 +245,12 @@
         <el-col :span="12">
           <el-form-item>
             <template #label>
-              树名称字段
-              <el-tooltip content="树节点的显示名称字段名， 如：dept_name" placement="top">
+              {{ $t('tool.gen.treeNameField') }}
+              <el-tooltip :content="$t('tool.gen.treeNameFieldHint')" placement="top">
                 <el-icon><question-filled /></el-icon>
               </el-tooltip>
             </template>
-            <el-select v-model="infoForm.treeName" placeholder="请选择">
+            <el-select v-model="infoForm.treeName" :placeholder="$t('tool.gen.pleaseSelect')">
               <el-option
                 v-for="(column, index) in availableColumns"
                 :key="index"
@@ -263,23 +263,23 @@
         <el-col :span="12">
           <el-form-item prop="treeRootValue">
             <template #label>
-              根节点值
-              <el-tooltip content="默认是 0，用于根节点 parentId 的默认值" placement="top">
+              {{ $t('tool.gen.treeRootValue') }}
+              <el-tooltip :content="$t('tool.gen.treeRootValueHint')" placement="top">
                 <el-icon><question-filled /></el-icon>
               </el-tooltip>
             </template>
-            <el-input v-model="infoForm.treeRootValue" placeholder="请输入根节点值" />
+            <el-input v-model="infoForm.treeRootValue" :placeholder="$t('tool.gen.treeRootValuePlaceholder')" />
           </el-form-item>
         </el-col>
         <el-col :span="12">
           <el-form-item prop="treeAncestorsField">
             <template #label>
-              祖级字段
-              <el-tooltip content="选择 ancestors 一类字段后，生成器会自动维护祖级链，避免依赖数据库递归语法" placement="top">
+              {{ $t('tool.gen.treeAncestorsField') }}
+              <el-tooltip :content="$t('tool.gen.treeAncestorsFieldHint')" placement="top">
                 <el-icon><question-filled /></el-icon>
               </el-tooltip>
             </template>
-            <el-select v-model="infoForm.treeAncestorsField" clearable placeholder="请选择祖级字段">
+            <el-select v-model="infoForm.treeAncestorsField" clearable :placeholder="$t('tool.gen.pleaseSelectAncestorsField')">
               <el-option
                 v-for="column in availableColumns"
                 :key="column.columnName"
@@ -292,12 +292,12 @@
         <el-col :span="12">
           <el-form-item prop="treeOrderField">
             <template #label>
-              树排序字段
-              <el-tooltip content="树列表默认按祖级、父节点、树排序字段、主键升序排列" placement="top">
+              {{ $t('tool.gen.treeOrderField') }}
+              <el-tooltip :content="$t('tool.gen.treeOrderFieldHint')" placement="top">
                 <el-icon><question-filled /></el-icon>
               </el-tooltip>
             </template>
-            <el-select v-model="infoForm.treeOrderField" clearable placeholder="请选择树排序字段">
+            <el-select v-model="infoForm.treeOrderField" clearable :placeholder="$t('tool.gen.pleaseSelectTreeOrderField')">
               <el-option
                 v-for="column in sortableColumns"
                 :key="column.columnName"
@@ -318,6 +318,9 @@ import type { FormInstance } from 'element-plus';
 import { listMenu } from '@/api/system/menu';
 import { propTypes } from '@/utils/propTypes';
 import { handleTree } from '@/utils/ruoyi';
+import { useI18n } from 'vue-i18n';
+
+const { t } = useI18n();
 
 interface MenuOptionsType {
   menuId: number | string;
@@ -345,22 +348,22 @@ const sortableColumns = computed(() =>
   )
 );
 
-// 表单校验
+// form validation
 const rules = ref({
-  tplCategory: [{ required: true, message: '请选择生成模板', trigger: 'blur' }],
+  tplCategory: [{ required: true, message: t('tool.gen.pleaseSelectGenTemplate'), trigger: 'blur' }],
   frontendType: [
-    { required: true, message: '请选择前端模板', trigger: 'change' },
-    { pattern: /^[A-Za-z0-9_-]+$/, message: '仅支持字母、数字、下划线和中划线', trigger: 'change' }
+    { required: true, message: t('tool.gen.pleaseSelectFrontendTemplate'), trigger: 'change' },
+    { pattern: /^[A-Za-z0-9_-]+$/, message: t('tool.gen.frontendTypePattern'), trigger: 'change' }
   ],
-  packageName: [{ required: true, message: '请输入生成包路径', trigger: 'blur' }],
-  moduleName: [{ required: true, message: '请输入生成模块名', trigger: 'blur' }],
-  businessName: [{ required: true, message: '请输入生成业务名', trigger: 'blur' }],
-  functionName: [{ required: true, message: '请输入生成功能名', trigger: 'blur' }],
+  packageName: [{ required: true, message: t('tool.gen.pleaseEnterGenPackagePath'), trigger: 'blur' }],
+  moduleName: [{ required: true, message: t('tool.gen.pleaseEnterGenModuleName'), trigger: 'blur' }],
+  businessName: [{ required: true, message: t('tool.gen.pleaseEnterGenBusinessName'), trigger: 'blur' }],
+  functionName: [{ required: true, message: t('tool.gen.pleaseEnterGenFunctionName'), trigger: 'blur' }],
   statusField: [
     {
       validator: (_rule: any, value: string, callback: (error?: Error) => void) => {
         if (infoForm.value.enableStatus && !value) {
-          callback(new Error('请选择状态字段'));
+          callback(new Error(t('tool.gen.pleaseSelectStatusField')));
           return;
         }
         callback();
@@ -372,7 +375,7 @@ const rules = ref({
     {
       validator: (_rule: any, value: string[], callback: (error?: Error) => void) => {
         if (infoForm.value.enableUnique && (!value || value.length === 0)) {
-          callback(new Error('请选择唯一字段'));
+          callback(new Error(t('tool.gen.pleaseSelectUniqueFields')));
           return;
         }
         callback();
@@ -384,7 +387,7 @@ const rules = ref({
     {
       validator: (_rule: any, value: string, callback: (error?: Error) => void) => {
         if (infoForm.value.enableSort && !value) {
-          callback(new Error('请选择排序字段'));
+          callback(new Error(t('tool.gen.pleaseSelectSortField')));
           return;
         }
         callback();
@@ -396,7 +399,7 @@ const rules = ref({
     {
       validator: (_rule: any, value: string, callback: (error?: Error) => void) => {
         if (infoForm.value.tplCategory === 'tree' && !value) {
-          callback(new Error('请输入根节点值'));
+          callback(new Error(t('tool.gen.treeRootValuePlaceholder')));
           return;
         }
         callback();
@@ -405,7 +408,7 @@ const rules = ref({
     }
   ]
 });
-/** 查询菜单下拉树结构 */
+/** Query the menu dropdown tree structure */
 const getMenuTreeselect = async () => {
   const res = await listMenu();
   const data = handleTree<MenuOptionsType>(res.data, 'menuId');
