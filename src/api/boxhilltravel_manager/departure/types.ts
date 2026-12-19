@@ -130,6 +130,10 @@ export interface DepartureQuery extends PageQuery {
    */
   status?: number;
   /**
+   * Only departures on or after this date (YYYY-MM-DD)
+   */
+  fromDate?: string;
+  /**
    * 日期范围参数
    */
   params?: any;

@@ -313,6 +313,18 @@
           <p v-if="detail.status === ORDER_STATUS_CONFIRMED" class="muted list-note">{{ bt('orderStatusNotice') }}</p>
         </el-card>
 
+        <el-card v-if="showBookingChanges" shadow="never" data-testid="booking-changes-card">
+          <template #header>
+            <h3>{{ bt('bookingChanges') }}</h3>
+          </template>
+          <BookingChanges
+            :order="detail"
+            :selected-traveler="selectedTraveler"
+            :format-money="formatMoney"
+            @changed="handleBookingChanged"
+          />
+        </el-card>
+
         <el-card shadow="never" data-testid="order-deposit-section">
           <template #header>
             <h3>{{ bt('depositPaymentSection') }}</h3>
@@ -949,6 +961,8 @@ import {
   whatsappLink
 } from './orderView';
 import { getRefundBalance, minorToAmount, moneyToMinor, refundAmountError } from './refund';
+import BookingChanges from './BookingChanges.vue';
+import { BOOKING_CHANGE_EVENT_KEYS, isAmendable } from './bookingChanges';
 
 const { bt } = useBoxhillI18n();
 const genderLabel = (value?: string) => genderText(value, bt);
@@ -1099,6 +1113,20 @@ const { dialog: travelerEditDialog, openDialog: openTravelerEditDialog, closeDia
     passportExpiryDate: ''
   }
 });
+
+// #137: free booking changes (replace/add/remove traveller, departure, rooms, dates)
+const showBookingChanges = computed(
+  () =>
+    isAmendable(detail.value) &&
+    checkPermi(['boxhilltravel_manager:order:edit', 'boxhilltravel_manager:order:refund'])
+);
+
+const handleBookingChanged = async () => {
+  if (!detail.value) return;
+  const id = detail.value.id;
+  updateOpenDetail((await getOrder(id)).data);
+  await Promise.all([loadOrderEvents(id), getList()]);
+};
 
 // #134: internal staff note
 const staffRemarkDraft = ref('');
@@ -1439,6 +1467,7 @@ const handleSaveStaffRemark = async () => {
 // #134: order history
 const eventSummary = (event: OrderEventVO) => {
   if (event.eventType === 'TRAVELER_EDITED') return bt('eventTravelerEdited');
+  if (BOOKING_CHANGE_EVENT_KEYS[event.eventType]) return bt(BOOKING_CHANGE_EVENT_KEYS[event.eventType]);
   if (event.statusFrom != null && event.statusTo != null) {
     return bt('eventStatusChange', { from: orderStatusLabel(event.statusFrom), to: orderStatusLabel(event.statusTo) });
   }

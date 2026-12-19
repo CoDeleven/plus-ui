@@ -101,6 +101,13 @@ export interface OrderVO {
   departureDate?: string;
   returnDate?: string;
   travelerCount: number;
+  /** Number of single rooms booked (the rest share twin rooms). */
+  singleRooms?: number;
+  /** True when one traveller is left over after single rooms and shares with a same-gender traveller. */
+  roomShare?: boolean;
+  /** Supplement per single room, as booked; blank when the tour has none. */
+  singleSupplement?: OrderAmount;
+  singleSupplementAmount?: OrderAmount;
   currency: string;
   unitPrice: OrderAmount;
   tourAmount: OrderAmount;
@@ -233,4 +240,30 @@ export interface CancellationQuoteVO {
   chargeBase: OrderAmount;
   amountConsidered: OrderAmount;
   suggestedRefund: OrderAmount;
+}
+
+/** Add a traveller to an existing order (#137): same fields as a staff edit, plus gender. */
+export interface AddTravelerForm extends Omit<StaffTravelerEditForm, 'primaryTraveler'> {
+  /** MALE / FEMALE / OTHER; only used for the twin-share pairing note. */
+  gender?: string;
+}
+
+export interface RemoveTravelerForm {
+  /** US-Eastern date the request reached the business; defaults to today on the server. */
+  requestReceivedDate?: string;
+  nonRefundableItems?: NonRefundableItemForm[];
+}
+
+export interface ChangeDepartureForm {
+  newDepartureId: string | number;
+}
+
+export interface RoomArrangementForm {
+  singleRooms: number;
+}
+
+/** Arrive earlier / depart later on the same booking; either may be omitted. */
+export interface AdjustDatesForm {
+  departureDate?: string;
+  returnDate?: string;
 }
