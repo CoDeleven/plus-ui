@@ -9,21 +9,21 @@
     :close-on-click-modal="false"
   >
     <el-form v-loading="loading" :model="form" label-width="120px">
-      <el-form-item label="消息提醒">
+      <el-form-item :label="$t('components.submitVerify.messageReminder')">
         <el-checkbox-group v-model="form.messageType">
-          <el-checkbox value="1" name="type" disabled>站内信</el-checkbox>
-          <el-checkbox value="2" name="type">邮件</el-checkbox>
-          <el-checkbox value="3" name="type">短信</el-checkbox>
+          <el-checkbox value="1" name="type" disabled>{{ $t('components.submitVerify.inSiteMessage') }}</el-checkbox>
+          <el-checkbox value="2" name="type">{{ $t('components.submitVerify.email') }}</el-checkbox>
+          <el-checkbox value="3" name="type">{{ $t('components.submitVerify.sms') }}</el-checkbox>
         </el-checkbox-group>
       </el-form-item>
-      <el-form-item label="附件" v-if="buttonObj.file">
+      <el-form-item :label="$t('components.submitVerify.attachment')" v-if="buttonObj.file">
         <fileUpload
           v-model="form.fileId"
           :file-type="['png', 'jpg', 'jpeg', 'doc', 'docx', 'xlsx', 'xls', 'ppt', 'txt', 'pdf']"
           :file-size="20"
         />
       </el-form-item>
-      <el-form-item label="抄送" v-if="buttonObj.copy">
+      <el-form-item :label="$t('components.submitVerify.cc')" v-if="buttonObj.copy">
         <el-button type="primary" icon="Plus" circle @click="openUserSelectCopy" />
         <el-tag
           v-for="user in selectCopyUserList"
@@ -37,33 +37,33 @@
       </el-form-item>
       <el-form-item
         v-if="buttonObj.pop && nestNodeList && nestNodeList.length > 0"
-        label="下一步审批人"
+        :label="$t('components.submitVerify.nextApprover')"
         prop="assigneeMap"
       >
         <div v-for="(item, index) in nestNodeList" :key="index" style="margin-bottom: 5px; width: 500px">
           <span>【{{ item.nodeName }}】：</span>
           <el-input v-if="false" v-model="form.assigneeMap[item.nodeCode]" />
-          <el-input placeholder="请选择审批人" readonly v-model="nickName[item.nodeCode]">
+          <el-input :placeholder="$t('components.submitVerify.selectApproverPlaceholder')" readonly v-model="nickName[item.nodeCode]">
             <template v-slot:append>
-              <el-button @click="choosePeople(item)" icon="search">选择</el-button>
+              <el-button @click="choosePeople(item)" icon="search">{{ $t('components.submitVerify.choose') }}</el-button>
             </template>
           </el-input>
         </div>
       </el-form-item>
-      <el-form-item v-if="task.flowStatus === 'waiting'" label="审批意见">
+      <el-form-item v-if="task.flowStatus === 'waiting'" :label="$t('components.submitVerify.approvalComment')">
         <el-input v-model="form.message" type="textarea" resize="none" />
       </el-form-item>
     </el-form>
     <template #footer>
       <span class="dialog-footer">
-        <el-button :disabled="buttonDisabled" type="primary" @click="handleCompleteTask">提交</el-button>
+        <el-button :disabled="buttonDisabled" type="primary" @click="handleCompleteTask">{{ $t('components.submitVerify.submit') }}</el-button>
         <el-button
           v-if="task.flowStatus === 'waiting' && buttonObj.trust"
           :disabled="buttonDisabled"
           type="primary"
           @click="openDelegateTask"
         >
-          委托
+          {{ $t('components.submitVerify.delegate') }}
         </el-button>
         <el-button
           v-if="task.flowStatus === 'waiting' && buttonObj.transfer"
@@ -71,7 +71,7 @@
           type="primary"
           @click="openTransferTask"
         >
-          转办
+          {{ $t('components.submitVerify.transfer') }}
         </el-button>
         <el-button
           v-if="task.flowStatus === 'waiting' && Number(task.nodeRatio) > 0 && buttonObj.addSign"
@@ -79,7 +79,7 @@
           type="primary"
           @click="openMultiInstanceUser"
         >
-          加签
+          {{ $t('components.submitVerify.addSign') }}
         </el-button>
         <el-button
           v-if="task.flowStatus === 'waiting' && Number(task.nodeRatio) > 0 && buttonObj.subSign"
@@ -87,7 +87,7 @@
           type="primary"
           @click="handleTaskUser"
         >
-          减签
+          {{ $t('components.submitVerify.subSign') }}
         </el-button>
         <el-button
           v-if="task.flowStatus === 'waiting' && buttonObj.termination"
@@ -95,7 +95,7 @@
           type="danger"
           @click="handleTerminationTask"
         >
-          终止
+          {{ $t('components.submitVerify.terminate') }}
         </el-button>
         <el-button
           v-if="task.flowStatus === 'waiting' && buttonObj.back"
@@ -103,25 +103,25 @@
           type="danger"
           @click="handleBackProcessOpen"
         >
-          退回
+          {{ $t('components.submitVerify.reject') }}
         </el-button>
-        <el-button :disabled="buttonDisabled" @click="cancel">取消</el-button>
+        <el-button :disabled="buttonDisabled" @click="cancel">{{ $t('components.submitVerify.cancel') }}</el-button>
       </span>
     </template>
-    <!-- 抄送 -->
+    <!-- CC -->
     <UserSelect
       ref="userSelectCopyRef"
       :multiple="true"
       :data="selectCopyUserIds"
       @confirm-call-back="userSelectCopyCallBack"
     ></UserSelect>
-    <!-- 转办 -->
+    <!-- Transfer -->
     <UserSelect ref="transferTaskRef" :multiple="false" @confirm-call-back="handleTransferTask"></UserSelect>
-    <!-- 委托 -->
+    <!-- Delegate -->
     <UserSelect ref="delegateTaskRef" :multiple="false" @confirm-call-back="handleDelegateTask"></UserSelect>
-    <!-- 加签组件 -->
+    <!-- Add-sign component -->
     <UserSelect ref="multiInstanceUserRef" :multiple="true" @confirm-call-back="addMultiInstanceUser"></UserSelect>
-    <!-- 弹窗选人 -->
+    <!-- Popup user picker -->
     <UserSelect
       ref="porUserRef"
       :data="form.assigneeMap[nodeCode]"
@@ -130,11 +130,11 @@
       @confirm-call-back="handlePopUser"
     ></UserSelect>
 
-    <!-- 驳回开始 -->
-    <el-dialog v-model="backVisible" draggable title="驳回" width="40%" :close-on-click-modal="false">
+    <!-- Reject start -->
+    <el-dialog v-model="backVisible" draggable :title="$t('components.submitVerify.reject')" width="40%" :close-on-click-modal="false">
       <el-form v-if="task.flowStatus === 'waiting'" v-loading="backLoading" :model="backForm" label-width="120px">
-        <el-form-item label="驳回节点">
-          <el-select v-model="backForm.nodeCode" clearable placeholder="请选择" style="width: 300px">
+        <el-form-item :label="$t('components.submitVerify.rejectNode')">
+          <el-select v-model="backForm.nodeCode" clearable :placeholder="$t('components.submitVerify.pleaseSelect')" style="width: 300px">
             <el-option
               v-for="item in taskNodeList"
               :key="item.nodeCode"
@@ -143,36 +143,36 @@
             />
           </el-select>
         </el-form-item>
-        <el-form-item label="消息提醒">
+        <el-form-item :label="$t('components.submitVerify.messageReminder')">
           <el-checkbox-group v-model="backForm.messageType">
-            <el-checkbox value="1" name="type" disabled>站内信</el-checkbox>
-            <el-checkbox value="2" name="type">邮件</el-checkbox>
-            <el-checkbox value="3" name="type">短信</el-checkbox>
+            <el-checkbox value="1" name="type" disabled>{{ $t('components.submitVerify.inSiteMessage') }}</el-checkbox>
+            <el-checkbox value="2" name="type">{{ $t('components.submitVerify.email') }}</el-checkbox>
+            <el-checkbox value="3" name="type">{{ $t('components.submitVerify.sms') }}</el-checkbox>
           </el-checkbox-group>
         </el-form-item>
-        <el-form-item v-if="task.flowStatus === 'waiting'" label="附件">
+        <el-form-item v-if="task.flowStatus === 'waiting'" :label="$t('components.submitVerify.attachment')">
           <fileUpload
             v-model="backForm.fileId"
             :file-type="['png', 'jpg', 'jpeg', 'doc', 'docx', 'xlsx', 'xls', 'ppt', 'txt', 'pdf']"
             :file-size="20"
           />
         </el-form-item>
-        <el-form-item label="审批意见">
+        <el-form-item :label="$t('components.submitVerify.approvalComment')">
           <el-input v-model="backForm.message" type="textarea" resize="none" />
         </el-form-item>
       </el-form>
       <template #footer>
         <div class="dialog-footer" style="float: right; padding-bottom: 20px">
-          <el-button :disabled="backButtonDisabled" type="primary" @click="handleBackProcess">确认</el-button>
-          <el-button :disabled="backButtonDisabled" @click="backVisible = false">取消</el-button>
+          <el-button :disabled="backButtonDisabled" type="primary" @click="handleBackProcess">{{ $t('components.submitVerify.confirm') }}</el-button>
+          <el-button :disabled="backButtonDisabled" @click="backVisible = false">{{ $t('components.submitVerify.cancel') }}</el-button>
         </div>
       </template>
     </el-dialog>
-    <!-- 驳回结束 -->
+    <!-- Reject end -->
     <el-dialog
       v-model="deleteSignatureVisible"
       draggable
-      title="减签人员"
+      :title="$t('components.submitVerify.reduceSignUsers')"
       width="700px"
       height="400px"
       append-to-body
@@ -180,12 +180,12 @@
     >
       <div>
         <el-table :data="deleteUserList" border>
-          <el-table-column prop="nodeName" label="任务名称" />
-          <el-table-column prop="nickName" label="办理人" />
-          <el-table-column label="操作" align="center" width="160">
+          <el-table-column prop="nodeName" :label="$t('components.submitVerify.taskName')" />
+          <el-table-column prop="nickName" :label="$t('components.submitVerify.assignee')" />
+          <el-table-column :label="$t('components.submitVerify.operation')" align="center" width="160">
             <template #default="scope">
               <el-button type="danger" size="small" icon="Delete" @click="deleteMultiInstanceUser(scope.row)">
-                删除
+                {{ $t('components.submitVerify.delete') }}
               </el-button>
             </template>
           </el-table-column>
@@ -211,7 +211,9 @@ import {
 import { FlowCopyVo, FlowTaskVO, TaskOperationBo } from '@/api/workflow/task/types';
 import UserSelect from '@/components/UserSelect/index.vue';
 import modal from '@/plugins/modal';
+import { useI18n } from 'vue-i18n';
 
+const { t } = useI18n();
 const userSelectCopyRef = ref<InstanceType<typeof UserSelect>>();
 const transferTaskRef = ref<InstanceType<typeof UserSelect>>();
 const delegateTaskRef = ref<InstanceType<typeof UserSelect>>();
@@ -224,30 +226,30 @@ const props = defineProps({
     default: () => ({})
   }
 });
-//遮罩层
+// mask layer
 const loading = ref(true);
-//按钮
+// button
 const buttonDisabled = ref(true);
-//任务id
+// task id
 const taskId = ref<string>('');
-//抄送人
+// CC recipients
 const selectCopyUserList = ref<FlowCopyVo[]>([]);
-//抄送人id
+// CC recipient ids
 const selectCopyUserIds = ref<string>(undefined);
-//自定义节点变量
+// custom node variables
 const varNodeList = ref<Map<string, string>>(undefined);
-//可减签的人员
+// users that can be removed from signing
 const deleteUserList = ref<any>([]);
-//弹窗可选择的人员id
+// user ids selectable in the popup
 const popUserIds = ref<any>([]);
-//驳回是否显示
+// whether the reject dialog is shown
 const backVisible = ref(false);
 const backLoading = ref(true);
 const backButtonDisabled = ref(true);
-// 可驳回得任务节点
+// task nodes that can be rejected to
 const taskNodeList = ref([]);
 const nickName = ref({});
-//节点编码
+// node code
 const nodeCode = ref<string>('');
 const buttonObj = ref<any>({
   pop: false,
@@ -258,9 +260,9 @@ const buttonObj = ref<any>({
   termination: false,
   back: false
 });
-//下一节点列表
+// next node list
 const nestNodeList = ref([]);
-//任务
+// task
 const task = ref<FlowTaskVO>({
   id: undefined,
   createTime: undefined,
@@ -287,9 +289,9 @@ const task = ref<FlowTaskVO>({
 });
 const dialog = reactive<DialogOption>({
   visible: false,
-  title: '提示'
+  title: t('components.submitVerify.tip')
 });
-//减签弹窗
+// reduce-sign dialog
 const deleteSignatureVisible = ref(false);
 const form = ref<Record<string, any>>({
   taskId: undefined,
@@ -307,7 +309,7 @@ const backForm = ref<Record<string, any>>({
   messageType: ['1']
 });
 
-//打开弹窗
+// open dialog
 const openDialog = async (id?: string) => {
   selectCopyUserIds.value = undefined;
   selectCopyUserList.value = [];
@@ -341,7 +343,7 @@ const openDialog = async (id?: string) => {
 
 const emits = defineEmits(['submitCallback', 'cancelCallback']);
 
-/** 办理流程 */
+/** Handle process */
 const handleCompleteTask = async () => {
   form.value.taskId = taskId.value;
   form.value.variables = props.taskVariables;
@@ -358,7 +360,7 @@ const handleCompleteTask = async () => {
       }
     });
     if (verify) {
-      modal.msgWarning('请选择审批人！');
+      modal.msgWarning(t('components.submitVerify.selectApproverRequired'));
       return false;
     }
   } else {
@@ -375,21 +377,21 @@ const handleCompleteTask = async () => {
     });
     form.value.flowCopyList = flowCopyList;
   }
-  await modal.confirm('是否确认提交？');
+  await modal.confirm(t('components.submitVerify.submitConfirm'));
   loading.value = true;
   buttonDisabled.value = true;
   try {
     await completeTask(form.value);
     dialog.visible = false;
     emits('submitCallback');
-    modal.msgSuccess('操作成功');
+    modal.msgSuccess(t('components.submitVerify.operationSuccess'));
   } finally {
     loading.value = false;
     buttonDisabled.value = false;
   }
 };
 
-/** 驳回弹窗打开 */
+/** Open reject dialog */
 const handleBackProcessOpen = async () => {
   backForm.value = {};
   backForm.value.messageType = ['1'];
@@ -402,10 +404,10 @@ const handleBackProcessOpen = async () => {
   backButtonDisabled.value = false;
   backForm.value.nodeCode = taskNodeList.value[0].nodeCode;
 };
-/** 驳回流程 */
+/** Reject process */
 const handleBackProcess = async () => {
   backForm.value.taskId = taskId.value;
-  await modal.confirm('是否确认驳回到申请人？');
+  await modal.confirm(t('components.submitVerify.rejectConfirm'));
   loading.value = true;
   backLoading.value = true;
   backButtonDisabled.value = true;
@@ -417,9 +419,9 @@ const handleBackProcess = async () => {
   backLoading.value = false;
   backButtonDisabled.value = false;
   emits('submitCallback');
-  modal.msgSuccess('操作成功');
+  modal.msgSuccess(t('components.submitVerify.operationSuccess'));
 };
-//取消
+// cancel
 const cancel = async () => {
   dialog.visible = false;
   buttonDisabled.value = false;
@@ -427,30 +429,30 @@ const cancel = async () => {
   form.value.assigneeMap = {};
   emits('cancelCallback');
 };
-//打开抄送人员
+// open CC user selection
 const openUserSelectCopy = () => {
   userSelectCopyRef.value.open();
 };
-//确认抄送人员
+// confirm CC user selection
 const userSelectCopyCallBack = (data: FlowCopyVo[]) => {
   if (data && data.length > 0) {
     selectCopyUserList.value = data;
     selectCopyUserIds.value = selectCopyUserList.value.map(item => item.userId).join(',');
   }
 };
-//删除抄送人员
+// remove a CC recipient
 const handleCopyCloseTag = (user: FlowCopyVo) => {
   const userId = user.userId;
-  // 使用split删除用户
+  // remove the user via findIndex/splice
   const index = selectCopyUserList.value.findIndex(item => item.userId === userId);
   selectCopyUserList.value.splice(index, 1);
   selectCopyUserIds.value = selectCopyUserList.value.map(item => item.userId).join(',');
 };
-//加签
+// add sign
 const openMultiInstanceUser = async () => {
   multiInstanceUserRef.value.open();
 };
-//加签
+// add sign
 const addMultiInstanceUser = async data => {
   if (data && data.length > 0) {
     const taskOperationBo = reactive<TaskOperationBo>({
@@ -459,7 +461,7 @@ const addMultiInstanceUser = async data => {
       message: form.value.message,
       messageType: ['1']
     });
-    await modal.confirm('是否确认提交？');
+    await modal.confirm(t('components.submitVerify.submitConfirm'));
     loading.value = true;
     buttonDisabled.value = true;
     await taskOperation(taskOperationBo, 'addSignature').finally(() => {
@@ -468,14 +470,14 @@ const addMultiInstanceUser = async data => {
     });
     dialog.visible = false;
     emits('submitCallback');
-    modal.msgSuccess('操作成功');
+    modal.msgSuccess(t('components.submitVerify.operationSuccess'));
   } else {
-    modal.msgWarning('请选择用户！');
+    modal.msgWarning(t('components.submitVerify.selectUserRequired'));
   }
 };
-//减签
+// reduce sign
 const deleteMultiInstanceUser = async row => {
-  await modal.confirm('是否确认提交？');
+  await modal.confirm(t('components.submitVerify.submitConfirm'));
   loading.value = true;
   buttonDisabled.value = true;
   const taskOperationBo = reactive<TaskOperationBo>({
@@ -490,13 +492,13 @@ const deleteMultiInstanceUser = async row => {
   });
   dialog.visible = false;
   emits('submitCallback');
-  modal.msgSuccess('操作成功');
+  modal.msgSuccess(t('components.submitVerify.operationSuccess'));
 };
-//打开转办
+// open transfer
 const openTransferTask = () => {
   transferTaskRef.value.open();
 };
-//转办
+// transfer
 const handleTransferTask = async data => {
   if (data && data.length > 0) {
     const taskOperationBo = reactive<TaskOperationBo>({
@@ -505,7 +507,7 @@ const handleTransferTask = async data => {
       message: form.value.message,
       messageType: ['1']
     });
-    await modal.confirm('是否确认提交？');
+    await modal.confirm(t('components.submitVerify.submitConfirm'));
     loading.value = true;
     buttonDisabled.value = true;
     await taskOperation(taskOperationBo, 'transferTask').finally(() => {
@@ -514,17 +516,17 @@ const handleTransferTask = async data => {
     });
     dialog.visible = false;
     emits('submitCallback');
-    modal.msgSuccess('操作成功');
+    modal.msgSuccess(t('components.submitVerify.operationSuccess'));
   } else {
-    modal.msgWarning('请选择用户！');
+    modal.msgWarning(t('components.submitVerify.selectUserRequired'));
   }
 };
 
-//打开委托
+// open delegate
 const openDelegateTask = () => {
   delegateTaskRef.value.open();
 };
-//委托
+// delegate
 const handleDelegateTask = async data => {
   if (data && data.length > 0) {
     const taskOperationBo = reactive<TaskOperationBo>({
@@ -533,7 +535,7 @@ const handleDelegateTask = async data => {
       message: form.value.message,
       messageType: ['1']
     });
-    await modal.confirm('是否确认提交？');
+    await modal.confirm(t('components.submitVerify.submitConfirm'));
     loading.value = true;
     buttonDisabled.value = true;
     await taskOperation(taskOperationBo, 'delegateTask').finally(() => {
@@ -542,18 +544,18 @@ const handleDelegateTask = async data => {
     });
     dialog.visible = false;
     emits('submitCallback');
-    modal.msgSuccess('操作成功');
+    modal.msgSuccess(t('components.submitVerify.operationSuccess'));
   } else {
-    modal.msgWarning('请选择用户！');
+    modal.msgWarning(t('components.submitVerify.selectUserRequired'));
   }
 };
-//终止任务
+// terminate task
 const handleTerminationTask = async () => {
   const params = {
     taskId: taskId.value,
     comment: form.value.message
   };
-  await modal.confirm('是否确认终止？');
+  await modal.confirm(t('components.submitVerify.terminateConfirm'));
   loading.value = true;
   buttonDisabled.value = true;
   await terminationTask(params).finally(() => {
@@ -562,7 +564,7 @@ const handleTerminationTask = async () => {
   });
   dialog.visible = false;
   emits('submitCallback');
-  modal.msgSuccess('操作成功');
+  modal.msgSuccess(t('components.submitVerify.operationSuccess'));
 };
 const handleTaskUser = async () => {
   const data = await currentTaskAllUser(taskId.value);
@@ -574,16 +576,16 @@ const handleTaskUser = async () => {
   }
   deleteSignatureVisible.value = true;
 };
-// 选择人员
+// choose people
 const choosePeople = async data => {
   if (!data.permissionFlag) {
-    modal.msgError('没有可选择的人员，请联系管理员！');
+    modal.msgError(t('components.submitVerify.noSelectableUsers'));
   }
   popUserIds.value = data.permissionFlag;
   nodeCode.value = data.nodeCode;
   porUserRef.value.open();
 };
-//确认选择
+// confirm selection
 const handlePopUser = async userList => {
   const userIds = userList.map(item => {
     return item.userId;
@@ -596,7 +598,7 @@ const handlePopUser = async userList => {
 };
 
 /**
- * 对外暴露子组件方法
+ * Expose child component methods
  */
 defineExpose({
   openDialog

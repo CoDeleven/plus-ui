@@ -400,7 +400,7 @@
       </template>
     </el-dialog>
 
-    <!-- 线路批量导入对话框 -->
+    <!-- Tour batch import dialog -->
     <el-dialog
       v-model="upload.open"
       :title="upload.title"
@@ -507,19 +507,19 @@ const queryFormRef = ref<ElFormInstance>();
 const tourFormRef = ref<ElFormInstance>();
 const uploadRef = ref<ElUploadInstance>();
 
-/*** 线路批量导入参数 */
+/*** Tour batch import parameters */
 const upload = reactive<ImportOption>({
-  // 是否显示弹出层（线路导入）
+  // whether to show the popup layer (tour import)
   open: false,
-  // 弹出层标题（线路导入）
+  // popup layer title (tour import)
   title: '',
-  // 是否禁用上传
+  // whether upload is disabled
   isUploading: false,
-  // 是否更新已经存在的数据（此导入不支持更新，字段保留仅为满足类型约束）
+  // whether to update existing data (this import doesn't support updates; field kept only to satisfy the type constraint)
   updateSupport: 0,
-  // 设置上传的请求头部
+  // set the upload request headers
   headers: globalHeaders(),
-  // 上传的地址
+  // upload URL
   url: import.meta.env.VITE_APP_BASE_API + '/boxhilltravel_manager/tour/importData'
 });
 
@@ -811,7 +811,7 @@ const handleDelete = async (row?: Partial<TourVO>) => {
 
 const canEditTour = checkPermi(['boxhilltravel_manager:tour:edit']);
 
-// 只在失焦/回车时提交（不显示加减按钮），避免连续点击产生乱序请求
+// only submit on blur/enter (no increment/decrement buttons shown), to avoid out-of-order requests from rapid clicks
 const handleSortChange = async (row: Partial<TourVO>, value: number | undefined, oldValue: number | undefined) => {
   if (value === undefined || value === null) {
     row.sortOrder = oldValue;
@@ -855,18 +855,18 @@ const handleDeparture = (row: Partial<TourVO>) => {
   tab.openPage('/boxhilltravel_manager/departure', bt('text002') + row.name, { tourId: row.id, tourName: row.name });
 };
 
-/** 批量导入按钮操作 */
+/** Batch import button action */
 const handleImport = () => {
   upload.title = bt('tourBulkImport');
   upload.open = true;
 };
 
-/** 下载导入模板 */
+/** Download import template */
 const importTemplate = () => {
   requestDownload('boxhilltravel_manager/tour/importTemplate', {}, `tours_import_template_${new Date().getTime()}.xlsx`);
 };
 
-/** 文件上传中处理 */
+/** Handle file upload in progress */
 const handleFileUploadProgress = () => {
   upload.isUploading = true;
 };
@@ -878,7 +878,7 @@ const formatImportResultMessage = (message: unknown) => {
     .replace(/<[^>]+>/g, '');
 };
 
-/** 文件上传成功处理 */
+/** Handle file upload success */
 const handleFileSuccess = (response: any, file: UploadFile) => {
   upload.open = false;
   upload.isUploading = false;
@@ -889,14 +889,14 @@ const handleFileSuccess = (response: any, file: UploadFile) => {
   getList();
 };
 
-/** 文件上传失败处理 */
+/** Handle file upload failure */
 const handleFileError = (error: any) => {
   upload.isUploading = false;
   const message = error?.message ? formatImportResultMessage(error.message) : bt('importFailedRetry');
   modal.msgError(message);
 };
 
-/** 提交上传文件 */
+/** Submit uploaded file */
 const submitFileForm = () => {
   uploadRef.value?.submit();
 };
