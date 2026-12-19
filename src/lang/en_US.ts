@@ -2275,6 +2275,23 @@ export default {
       operationSuccess: "Operation successful",
       draftSaveSuccess: "Saved as draft successfully",
       leaveApplication: "Leave Application"
+    },
+    category: {
+      categoryName: "Category Name",
+      categoryNamePlaceholder: "Please enter a category name",
+      processCategory: "Process Category",
+      expandCollapse: "Expand/Collapse",
+      orderNum: "Display Order",
+      parentCategory: "Parent Category",
+      selectParentCategory: "Please select a parent category",
+      sort: "Sort",
+      categoryIdRequired: "Process category ID is required",
+      parentIdRequired: "Please select a parent category",
+      categoryNameRequired: "Please enter a category name",
+      addCategory: "Add Process Category",
+      editCategory: "Edit Process Category",
+      operationSuccess: "Operation successful",
+      deleteConfirm: 'Are you sure you want to delete the category "{name}"?'
     }
   }
 };

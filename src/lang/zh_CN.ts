@@ -2275,6 +2275,23 @@ export default {
       operationSuccess: "操作成功",
       draftSaveSuccess: "暂存成功",
       leaveApplication: "请假申请"
+    },
+    category: {
+      categoryName: "分类名称",
+      categoryNamePlaceholder: "请输入分类名称",
+      processCategory: "流程分类",
+      expandCollapse: "展开/折叠",
+      orderNum: "显示顺序",
+      parentCategory: "上级分类",
+      selectParentCategory: "请选择上级分类",
+      sort: "排序",
+      categoryIdRequired: "流程分类ID不能为空",
+      parentIdRequired: "请选择上级分类",
+      categoryNameRequired: "请输入分类名称",
+      addCategory: "添加流程分类",
+      editCategory: "修改流程分类",
+      operationSuccess: "操作成功",
+      deleteConfirm: '是否确认删除"{name}"的分类？'
     }
   }
 };
