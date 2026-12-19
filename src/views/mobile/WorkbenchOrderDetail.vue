@@ -127,6 +127,14 @@
         </ul>
       </section>
 
+      <!-- Booking changes (#137): same dialogs and permissions as the desktop order detail -->
+      <template v-if="showBookingChanges">
+        <h2 class="wb-h2">{{ bt('bookingChanges') }}</h2>
+        <section class="wb-card" data-testid="wb-booking-changes">
+          <BookingChanges :order="order" variant="mobile" :format-money="formatMoney" @changed="load" />
+        </section>
+      </template>
+
       <!-- Special requests -->
       <h2 class="wb-h2">{{ bt('mwSpecialRequests') }}</h2>
       <section class="wb-card">
@@ -215,6 +223,9 @@ import {
   refundReasonKey,
   whatsappLink
 } from '@/views/boxhilltravel_manager/order/orderView';
+import BookingChanges from '@/views/boxhilltravel_manager/order/BookingChanges.vue';
+import { isAmendable } from '@/views/boxhilltravel_manager/order/bookingChanges';
+import { checkPermi } from '@/utils/permission';
 import { isForbidden } from '@/views/dashboard/homeData';
 import { canDo, useWorkbench } from './useWorkbench';
 import { orderCustomer, orderEmail, telLink, travellerName } from './workbenchData';
@@ -239,6 +250,11 @@ const marking = ref(false);
 const today = new Date();
 
 const canMark = canDo('orderEdit');
+const showBookingChanges = computed(
+  () =>
+    isAmendable(order.value) &&
+    checkPermi(['boxhilltravel_manager:order:edit', 'boxhilltravel_manager:order:refund'])
+);
 const markState = computed(() => (order.value ? markTraveledState(order.value, today) : 'hidden'));
 
 const email = computed(() => (order.value ? orderEmail(order.value) : ''));

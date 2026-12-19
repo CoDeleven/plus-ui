@@ -1,5 +1,8 @@
 import type {
+  AddTravelerForm,
+  AdjustDatesForm,
   CancellationQuoteForm,
+  ChangeDepartureForm,
   CancellationQuoteVO,
   OrderCancelForm,
   OrderEventVO,
@@ -7,6 +10,8 @@ import type {
   OrderRefundForm,
   OrderRefundVO,
   OrderVO,
+  RemoveTravelerForm,
+  RoomArrangementForm,
   StaffTravelerEditForm
 } from '@/api/boxhilltravel_manager/order/types';
 import type { PageResult } from '@/api/types';
@@ -100,5 +105,61 @@ export const listOrderEvents = (id: string | number): AxiosPromise<OrderEventVO[
   return request({
     url: '/boxhilltravel_manager/order/' + id + '/events',
     method: 'get'
+  });
+};
+
+// Free booking changes (holidays#137). Each one logs to the order history and emails the customer.
+
+/** Replace a traveller with another person (free, staff only). */
+export const replaceOrderTraveler = (id: string | number, travelerId: string | number, data: StaffTravelerEditForm): AxiosPromise<void> => {
+  return request({
+    url: '/boxhilltravel_manager/order/' + id + '/travelers/' + travelerId + '/replace',
+    method: 'put',
+    data
+  });
+};
+
+/** Add a traveller: checks seats, prices at the booked per-person price. */
+export const addOrderTraveler = (id: string | number, data: AddTravelerForm): AxiosPromise<void> => {
+  return request({
+    url: '/boxhilltravel_manager/order/' + id + '/travelers',
+    method: 'post',
+    data
+  });
+};
+
+/** Remove a traveller: refunds per the cancellation policy. */
+export const removeOrderTraveler = (id: string | number, travelerId: string | number, data: RemoveTravelerForm): AxiosPromise<void> => {
+  return request({
+    url: '/boxhilltravel_manager/order/' + id + '/travelers/' + travelerId,
+    method: 'delete',
+    data
+  });
+};
+
+/** Move the order to another departure of the same tour. */
+export const changeOrderDeparture = (id: string | number, data: ChangeDepartureForm): AxiosPromise<void> => {
+  return request({
+    url: '/boxhilltravel_manager/order/' + id + '/departure',
+    method: 'put',
+    data
+  });
+};
+
+/** Change the number of single rooms (share <-> own room). */
+export const changeOrderRoomArrangement = (id: string | number, data: RoomArrangementForm): AxiosPromise<void> => {
+  return request({
+    url: '/boxhilltravel_manager/order/' + id + '/rooms',
+    method: 'put',
+    data
+  });
+};
+
+/** Arrive earlier / depart later (no seat or price change). */
+export const adjustOrderDates = (id: string | number, data: AdjustDatesForm): AxiosPromise<void> => {
+  return request({
+    url: '/boxhilltravel_manager/order/' + id + '/dates',
+    method: 'put',
+    data
   });
 };
