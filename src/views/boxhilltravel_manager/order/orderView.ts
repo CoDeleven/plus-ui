@@ -250,3 +250,45 @@ export const preferredContactLabel = (order: ContactPreference, bt: (key: string
   const key = PREFERRED_METHOD_KEYS[method];
   return key ? bt(key) : method;
 };
+
+/** Deposit paid, balance still to pay (holidays#136). */
+export const ORDER_STATUS_DEPOSIT_PAID = 6;
+
+/**
+ * Days ahead that count as "balance due soon". Mirrors the backend default
+ * (holidays.deposit.first-reminder-days = 14) that drives the DUE_SOON list filter.
+ */
+export const BALANCE_DUE_SOON_DAYS = 14;
+
+/** The customer chose to pay a deposit now and the balance later. */
+export const isDepositPlan = (order?: Pick<OrderVO, 'paymentPlan'>) => order?.paymentPlan === 'DEPOSIT';
+
+/**
+ * Where a deposit-plan order's balance stands:
+ * - 'none': not a deposit order, deposit not paid yet, or cancelled / refunded
+ * - 'paid': the balance was paid (the order moved on to paid / confirmed / traveled)
+ * - 'overdue' / 'dueSoon' / 'due': deposit paid, balance still open
+ */
+export type BalanceState = 'none' | 'paid' | 'overdue' | 'dueSoon' | 'due';
+
+export const balanceState = (
+  order: Pick<OrderVO, 'paymentPlan' | 'status' | 'balanceDueDate'>,
+  today: Date,
+  soonDays = BALANCE_DUE_SOON_DAYS
+): BalanceState => {
+  if (!isDepositPlan(order)) return 'none';
+  if (order.status === ORDER_STATUS_PAID || order.status === ORDER_STATUS_CONFIRMED || order.status === ORDER_STATUS_COMPLETED) {
+    return 'paid';
+  }
+  if (order.status !== ORDER_STATUS_DEPOSIT_PAID) return 'none';
+  const days = daysFromToday(order.balanceDueDate, today);
+  if (days === undefined) return 'due';
+  if (days < 0) return 'overdue';
+  return days <= soonDays ? 'dueSoon' : 'due';
+};
+
+/** Paid time of the order's balance payment, when the API returns it. */
+export const balancePaidTime = (order: Pick<OrderVO, 'payment' | 'payments'>) => {
+  const rows = [...(order.payments || []), ...(order.payment ? [order.payment] : [])];
+  return rows.find(row => row.paymentType === 'BALANCE' && row.paidTime)?.paidTime;
+};

@@ -18,6 +18,12 @@
           clearable
         />
       </el-form-item>
+      <el-form-item :label="bt('balanceFilter')" prop="balanceFilter">
+        <el-select v-model="queryParams.balanceFilter" :placeholder="bt('anyStatus')" clearable data-testid="orders-balance-filter" @change="handleBalanceFilter">
+          <el-option :label="bt('balanceDueSoonOption', { n: BALANCE_DUE_SOON_DAYS })" value="DUE_SOON" />
+          <el-option :label="bt('balanceOverdueOption')" value="OVERDUE" />
+        </el-select>
+      </el-form-item>
       <el-form-item class="bht-filter-span-2" :label="bt('created')">
         <el-date-picker
           v-model="dateRange"
@@ -108,7 +114,7 @@
             <span class="bht-cell-sub cell-line" :title="bt('created')">{{ parseTime(scope.row.createTime) }}</span>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('status')" align="center" prop="status" width="100">
+        <el-table-column :label="bt('status')" align="center" prop="status" width="115">
           <template #default="scope">
             <el-tag size="small" :type="statusTagType(scope.row.status)">{{ orderStatusLabel(scope.row.status) }}</el-tag>
           </template>
@@ -169,9 +175,25 @@
             <span>{{ formatMoney(scope.row.totalAmount, scope.row.currency) }}</span>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('paid')" align="right" width="125" class-name="amount-col">
+        <el-table-column :label="bt('paid')" align="right" width="165" class-name="amount-col">
           <template #default="scope">
-            <span>{{ formatMoney(scope.row.paidAmount, scope.row.currency) }}</span>
+            <div class="balance-cell">
+              <span>{{ formatMoney(scope.row.paidAmount, scope.row.currency) }}</span>
+              <!-- #136: deposit orders show the balance still to pay and its due date -->
+              <template v-if="rowBalanceState(scope.row) === 'paid'">
+                <el-tag type="success" size="small">{{ bt('balanceStatePaid') }}</el-tag>
+              </template>
+              <template v-else-if="rowBalanceState(scope.row) !== 'none'">
+                <span class="muted" data-testid="orders-balance-due">
+                  {{ bt('balanceDue') }} {{ formatMoney(scope.row.balanceAmount, scope.row.currency) }}
+                </span>
+                <span class="balance-due-line">
+                  <el-tag v-if="rowBalanceState(scope.row) === 'overdue'" type="danger" size="small">{{ bt('balanceStateOverdue') }}</el-tag>
+                  <el-tag v-else-if="rowBalanceState(scope.row) === 'dueSoon'" type="warning" size="small">{{ bt('balanceStateDueSoon') }}</el-tag>
+                  <span class="muted">{{ scope.row.balanceDueDate || '-' }}</span>
+                </span>
+              </template>
+            </div>
           </template>
         </el-table-column>
         <el-table-column :label="bt('refundedShort')" align="right" width="125" class-name="amount-col">
@@ -239,6 +261,16 @@
                   {{ bt('resendConfirmation') }}
                 </el-button>
                 <el-button
+                  v-if="canResendBalanceLink(detail)"
+                  v-hasPermi="['boxhilltravel_manager:order:confirm']"
+                  icon="Message"
+                  :loading="balanceLinkSubmitting"
+                  data-testid="order-resend-balance-link"
+                  @click="handleResendBalanceLink(detail)"
+                >
+                  {{ bt('resendBalanceLink') }}
+                </el-button>
+                <el-button
                   v-if="canCancel(detail)"
                   v-hasPermi="['boxhilltravel_manager:order:cancel']"
                   type="danger"
@@ -291,6 +323,38 @@
             :format-money="formatMoney"
             @changed="handleBookingChanged"
           />
+        </el-card>
+
+        <el-card shadow="never" data-testid="order-deposit-section">
+          <template #header>
+            <h3>{{ bt('depositPaymentSection') }}</h3>
+          </template>
+          <el-descriptions :column="isDepositPlan(detail) ? 3 : 1" border>
+            <el-descriptions-item :label="bt('paymentPlan')">
+              {{ isDepositPlan(detail) ? bt('paymentPlanDeposit') : bt('paymentPlanFull') }}
+            </el-descriptions-item>
+            <template v-if="isDepositPlan(detail)">
+              <el-descriptions-item :label="bt('depositAmount')">
+                {{ formatMoney(detail.depositAmount, detail.currency) }}
+              </el-descriptions-item>
+              <el-descriptions-item :label="bt('balanceAmount')">
+                {{ formatMoney(detail.balanceAmount, detail.currency) }}
+              </el-descriptions-item>
+              <el-descriptions-item :label="bt('balanceDueDate')">
+                <span class="balance-due-line">
+                  <span>{{ detail.balanceDueDate || '-' }}</span>
+                  <el-tag v-if="detailBalanceState === 'overdue'" type="danger" size="small">{{ bt('balanceStateOverdue') }}</el-tag>
+                  <el-tag v-else-if="detailBalanceState === 'dueSoon'" type="warning" size="small">{{ bt('balanceStateDueSoon') }}</el-tag>
+                </span>
+              </el-descriptions-item>
+              <el-descriptions-item :label="bt('balancePaidDate')" :span="2">
+                <template v-if="detailBalanceState === 'paid'">
+                  {{ parseTime(balancePaidTime(detail)) || bt('balancePaidNoDate') }}
+                </template>
+                <template v-else>{{ detailBalanceState === 'none' ? '-' : bt('balanceNotPaidYet') }}</template>
+              </el-descriptions-item>
+            </template>
+          </el-descriptions>
         </el-card>
 
         <el-card shadow="never">
@@ -857,6 +921,7 @@ import {
   markOrderCompleted,
   quoteCancellation,
   refundOrder,
+  resendBalanceLink,
   resendOrderConfirmation,
   updateOrderStaffRemark,
   updateOrderTraveler
@@ -874,15 +939,20 @@ import { checkPermi } from '@/utils/permission';
 import { download as requestDownload } from '@/utils/request';
 import { queryInt, queryText, useRouteFilter } from '../useRouteFilter';
 import {
+  BALANCE_DUE_SOON_DAYS,
   backFromTrip,
+  balancePaidTime,
+  balanceState,
   extraTypeKey,
   fetchAllPages,
   genderLabel as genderText,
+  isDepositPlan,
   markTraveledState,
   maskPassport,
   messagingContact,
   ORDER_STATUS_COMPLETED,
   ORDER_STATUS_CONFIRMED,
+  ORDER_STATUS_DEPOSIT_PAID,
   ORDER_STATUS_PAID,
   parseExtraDates,
   passportExpiryState,
@@ -906,6 +976,7 @@ const today = new Date();
 
 const orderStatusOptions = computed(() => [
   { label: bt('pendingPayment'), value: 0 },
+  { label: bt('depositPaid'), value: ORDER_STATUS_DEPOSIT_PAID },
   { label: bt('paid'), value: ORDER_STATUS_PAID },
   { label: bt('confirmed'), value: ORDER_STATUS_CONFIRMED },
   { label: bt('completed'), value: ORDER_STATUS_COMPLETED },
@@ -992,6 +1063,10 @@ const refundRules = computed<FormRules<OrderRefundForm>>(() => ({
 // #134: confirm / resend confirmation
 const confirmSubmitting = ref(false);
 const resendSubmitting = ref(false);
+// #136: resend the balance payment link
+const balanceLinkSubmitting = ref(false);
+const rowBalanceState = (order: OrderVO) => balanceState(order, today);
+const detailBalanceState = computed(() => (detail.value ? balanceState(detail.value, today) : 'none'));
 
 // #134: staff cancel, with a cancellation-charge preview (#158)
 const cancelOrderDetail = ref<OrderVO>();
@@ -1078,6 +1153,7 @@ const queryParams = ref<OrderQuery>({
   customerKeyword: '',
   tourName: '',
   status: DEFAULT_STATUS,
+  balanceFilter: undefined,
   params: {}
 });
 
@@ -1155,6 +1231,11 @@ useRouteFilter(query => {
   queryParams.value.status = toMarkMode.value ? undefined : queryInt(query, 'status');
   queryParams.value.orderNo = queryText(query, 'orderNo');
   queryParams.value.customerKeyword = queryText(query, 'customerKeyword');
+  const balanceFilter = queryText(query, 'balanceFilter');
+  queryParams.value.balanceFilter = balanceFilter === 'DUE_SOON' || balanceFilter === 'OVERDUE' ? balanceFilter : undefined;
+  if (queryParams.value.balanceFilter && queryParams.value.status === undefined && !toMarkMode.value) {
+    queryParams.value.status = ORDER_STATUS_DEPOSIT_PAID;
+  }
   routeCustomer.value = Boolean(queryParams.value.customerKeyword);
   queryParams.value.pageNum = 1;
   toMarkRows.value = [];
@@ -1166,6 +1247,19 @@ useRouteFilter(query => {
 const handleStatusTab = (value: string | number | boolean | undefined) => {
   toMarkMode.value = value === 'toMark';
   queryParams.value.status = value === 'all' || value === 'toMark' ? undefined : Number(value);
+  // A balance due soon / overdue filter only matches deposit-paid orders.
+  if (queryParams.value.status !== ORDER_STATUS_DEPOSIT_PAID && value !== 'all') queryParams.value.balanceFilter = undefined;
+  handleQuery();
+};
+
+/** Balance due soon / overdue only applies to deposit-paid orders, so switch to that tab. */
+const handleBalanceFilter = (value?: string) => {
+  if (value) {
+    toMarkMode.value = false;
+    queryParams.value.status = ORDER_STATUS_DEPOSIT_PAID;
+  } else {
+    queryParams.value.balanceFilter = undefined;
+  }
   handleQuery();
 };
 
@@ -1237,6 +1331,27 @@ const handleResendConfirmation = async (order: OrderVO) => {
     modal.msgSuccess(bt('resendConfirmationSuccess'));
   } finally {
     resendSubmitting.value = false;
+  }
+};
+
+// #136: resend the balance payment link (deposit-paid orders only; the backend checks this too)
+const canResendBalanceLink = (order?: OrderVO) => order?.status === ORDER_STATUS_DEPOSIT_PAID;
+
+const handleResendBalanceLink = async (order: OrderVO) => {
+  await modal.confirm(
+    bt('resendBalanceLinkConfirm', {
+      email: order.contactEmail || order.customerEmail || '-',
+      amount: formatMoney(order.balanceAmount, order.currency),
+      orderNo: order.orderNo
+    })
+  );
+  balanceLinkSubmitting.value = true;
+  try {
+    await resendBalanceLink(order.id);
+    modal.msgSuccess(bt('resendBalanceLinkSuccess'));
+    await loadOrderEvents(order.id);
+  } finally {
+    balanceLinkSubmitting.value = false;
   }
 };
 
@@ -1571,6 +1686,7 @@ const orderStatusLabel = (status?: number) =>
 
 const statusTagType = (status?: number): TagProps['type'] => {
   if (status === 0) return 'warning';
+  if (status === ORDER_STATUS_DEPOSIT_PAID) return 'warning';
   if (status === ORDER_STATUS_CONFIRMED) return 'primary';
   if (status === ORDER_STATUS_PAID || status === ORDER_STATUS_COMPLETED) return 'success';
   if (status === 4 || status === 5) return 'info';
@@ -1658,6 +1774,19 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.balance-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.balance-due-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .muted {
   color: var(--el-text-color-secondary);
   font-size: 12px;
