@@ -1,6 +1,6 @@
 <template>
   <div class="user-info-head" @click="editCropper()">
-    <img :src="options.img" title="点击上传头像" class="img-circle img-lg" />
+    <img :src="options.img" :title="$t('system.profile.clickToUploadAvatar')" class="img-circle img-lg" />
     <el-dialog v-model="open" :title="title" width="800px" append-to-body @opened="modalOpened" @close="closeDialog">
       <el-row>
         <el-col :xs="24" :md="12" :style="{ height: '350px' }">
@@ -28,7 +28,7 @@
         <el-col :lg="2" :md="2">
           <el-upload action="#" :http-request="requestUpload" :show-file-list="false" :before-upload="beforeUpload">
             <el-button>
-              选择
+              {{ $t('system.profile.select') }}
               <el-icon class="el-icon--right">
                 <Upload />
               </el-icon>
@@ -48,7 +48,7 @@
           <el-button icon="RefreshRight" @click="rotateRight()"></el-button>
         </el-col>
         <el-col :lg="{ span: 2, offset: 6 }" :md="2">
-          <el-button type="primary" @click="uploadImg()">提 交</el-button>
+          <el-button type="primary" @click="uploadImg()">{{ $t('system.profile.submit') }}</el-button>
         </el-col>
       </el-row>
     </el-dialog>
@@ -63,27 +63,29 @@ import { uploadOss } from '@/api/system/oss';
 import { updateUserProfile } from '@/api/system/user';
 import modal from '@/plugins/modal';
 import { useUserStore } from '@/store/modules/user';
+import { useI18n } from 'vue-i18n';
 
 interface Options {
-  img: string | any; // 裁剪图片的地址
-  autoCrop: boolean; // 是否默认生成截图框
-  autoCropWidth: number; // 默认生成截图框宽度
-  autoCropHeight: number; // 默认生成截图框高度
-  fixedBox: boolean; // 固定截图框大小 不允许改变
+  img: string | any; // cropped image URL
+  autoCrop: boolean; // whether to generate a crop box by default
+  autoCropWidth: number; // default crop box width
+  autoCropHeight: number; // default crop box height
+  fixedBox: boolean; // fix the crop box size, not resizable
   fileName: string;
-  previews: any; // 预览数据
+  previews: any; // preview data
   outputType: string;
   visible: boolean;
 }
 
+const { t } = useI18n();
 const userStore = useUserStore();
 
 const open = ref(false);
 const visible = ref(false);
-const title = ref('修改头像');
+const title = ref(t('system.profile.changeAvatar'));
 
 const cropper = ref<any>({});
-//图片裁剪数据
+// image crop data
 const options = reactive<Options>({
   img: userStore.avatar,
   autoCrop: true,
@@ -96,33 +98,33 @@ const options = reactive<Options>({
   visible: false
 });
 
-/** 编辑头像 */
+/** Edit avatar */
 const editCropper = () => {
   open.value = true;
 };
-/** 打开弹出层结束时的回调 */
+/** Callback when the dialog has opened */
 const modalOpened = () => {
   visible.value = true;
 };
-/** 覆盖默认上传行为 */
+/** Override the default upload behavior */
 const requestUpload = (): any => {};
-/** 向左旋转 */
+/** Rotate left */
 const rotateLeft = () => {
   cropper.value.rotateLeft();
 };
-/** 向右旋转 */
+/** Rotate right */
 const rotateRight = () => {
   cropper.value.rotateRight();
 };
-/** 图片缩放 */
+/** Zoom image */
 const changeScale = (num: number) => {
   num = num || 1;
   cropper.value.changeScale(num);
 };
-/** 上传预处理 */
+/** Pre-upload validation */
 const beforeUpload = (file: UploadRawFile): any => {
   if (file.type.indexOf('image/') == -1) {
-    modal.msgError('文件格式错误，请上传图片类型,如：JPG，PNG后缀的文件。');
+    modal.msgError(t('system.profile.imageFormatError'));
   } else {
     const reader = new FileReader();
     reader.readAsDataURL(file);
@@ -132,7 +134,7 @@ const beforeUpload = (file: UploadRawFile): any => {
     };
   }
 };
-/** 上传图片 */
+/** Upload image */
 const uploadImg = async () => {
   cropper.value.getCropBlob(async (data: any) => {
     const formData = new FormData();
@@ -142,15 +144,15 @@ const uploadImg = async () => {
     open.value = false;
     options.img = res.data.url;
     userStore.setAvatar(options.img);
-    modal.msgSuccess('修改成功');
+    modal.msgSuccess(t('system.profile.updateSuccess'));
     visible.value = false;
   });
 };
-/** 实时预览 */
+/** Live preview */
 const realTime = (data: any) => {
   options.previews = data;
 };
-/** 关闭窗口 */
+/** Close the dialog */
 const closeDialog = () => {
   options.img = userStore.avatar;
   options.visible = false;
