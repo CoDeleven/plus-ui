@@ -1,12 +1,12 @@
 <template>
   <div class="p-2 app-container workflow-process-definition-page">
     <el-row :gutter="20" class="content-grid">
-      <!-- 流程分类树 -->
+      <!-- Process category tree -->
       <tree-panel
         ref="treePanelRef"
         v-model:collapsed="treeCollapsed"
-        title="流程分类"
-        placeholder="请输入流程分类名"
+        :title="$t('workflow.processDefinition.processCategory')"
+        :placeholder="$t('workflow.processDefinition.processCategoryPlaceholder')"
         :data="categoryOptions"
         :expanded-span="4"
         filter-field="categoryName"
@@ -22,29 +22,29 @@
           <el-card shadow="hover" class="search-panel" :class="{ 'is-collapsed': !showSearch }">
             <template #header>
               <div class="panel-heading search-panel-toggle" @click.stop="showSearch = !showSearch">
-                <div><h3>筛选条件</h3></div>
+                <div><h3>{{ $t('system.user.searchFilters') }}</h3></div>
               </div>
             </template>
             <el-form ref="queryFormRef" :model="queryParams" :inline="true" label-width="120px" class="query-form">
-              <el-form-item label="流程定义名称" prop="flowName">
+              <el-form-item :label="$t('workflow.processDefinition.processDefinitionName')" prop="flowName">
                 <el-input
                   v-model="queryParams.flowName"
-                  placeholder="请输入流程定义名称"
+                  :placeholder="$t('workflow.processDefinition.processDefinitionNamePlaceholder')"
                   clearable
                   @keyup.enter="handleQuery"
                 />
               </el-form-item>
-              <el-form-item label="流程定义编码" prop="flowCode">
+              <el-form-item :label="$t('workflow.processDefinition.processDefinitionCode')" prop="flowCode">
                 <el-input
                   v-model="queryParams.flowCode"
-                  placeholder="请输入流程定义编码"
+                  :placeholder="$t('workflow.processDefinition.processDefinitionCodePlaceholder')"
                   clearable
                   @keyup.enter="handleQuery"
                 />
               </el-form-item>
               <el-form-item>
-                <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-                <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+                <el-button type="primary" icon="Search" @click="handleQuery">{{ $t('action.query') }}</el-button>
+                <el-button icon="Refresh" @click="resetQuery">{{ $t('action.reset') }}</el-button>
               </el-form-item>
             </el-form>
           </el-card>
@@ -53,11 +53,11 @@
           <template #header>
             <div class="toolbar-shell">
               <div class="table-heading">
-                <h3>流程定义</h3>
+                <h3>{{ $t('workflow.processDefinition.processDefinition') }}</h3>
               </div>
               <div class="toolbar-actions">
                 <el-button v-hasPermi="['workflow:definition:add']" type="primary" icon="Plus" @click="handleAdd()">
-                  添加
+                  {{ $t('action.add') }}
                 </el-button>
                 <el-button
                   v-hasPermi="['workflow:definition:edit']"
@@ -66,7 +66,7 @@
                   :disabled="single"
                   @click="handleUpdate()"
                 >
-                  修改
+                  {{ $t('action.edit') }}
                 </el-button>
                 <el-button
                   v-hasPermi="['workflow:definition:remove']"
@@ -75,7 +75,7 @@
                   :disabled="multiple"
                   @click="handleDelete()"
                 >
-                  删除
+                  {{ $t('action.delete') }}
                 </el-button>
                 <el-button
                   v-hasPermi="['workflow:definition:import']"
@@ -83,7 +83,7 @@
                   icon="UploadFilled"
                   @click="openUploadDialog()"
                 >
-                  部署流程文件
+                  {{ $t('workflow.processDefinition.deployProcessFile') }}
                 </el-button>
                 <el-button
                   v-hasPermi="['workflow:definition:export']"
@@ -92,7 +92,7 @@
                   :disabled="single"
                   @click="handleExportDef"
                 >
-                  导出
+                  {{ $t('action.export') }}
                 </el-button>
                 <right-toolbar
                   v-model:show-search="showSearch"
@@ -103,8 +103,8 @@
             </div>
           </template>
           <el-tabs v-model="activeName" class="demo-tabs" @tab-click="handleClick">
-            <el-tab-pane label="已发布" name="0"></el-tab-pane>
-            <el-tab-pane label="未发布" name="1"></el-tab-pane>
+            <el-tab-pane :label="$t('workflow.processDefinition.published')" name="0"></el-tab-pane>
+            <el-tab-pane :label="$t('workflow.processDefinition.unpublished')" name="1"></el-tab-pane>
             <el-table
               v-loading="loading"
               border
@@ -113,29 +113,29 @@
               @selection-change="handleSelectionChange"
             >
               <el-table-column type="selection" width="55" align="center" />
-              <el-table-column align="center" prop="id" label="主键" v-if="false"></el-table-column>
+              <el-table-column align="center" prop="id" :label="$t('workflow.processDefinition.primaryKey')" v-if="false"></el-table-column>
               <el-table-column
                 align="center"
                 prop="flowName"
-                label="流程定义名称"
+                :label="$t('workflow.processDefinition.processDefinitionName')"
                 :show-overflow-tooltip="true"
               ></el-table-column>
               <el-table-column
                 align="center"
                 prop="flowCode"
-                label="标识KEY"
+                :label="$t('workflow.processDefinition.processKey')"
                 :show-overflow-tooltip="true"
               ></el-table-column>
               <el-table-column
                 align="center"
                 prop="categoryName"
-                label="流程分类"
+                :label="$t('workflow.processDefinition.processCategoryColumn')"
                 :show-overflow-tooltip="true"
               ></el-table-column>
-              <el-table-column align="center" prop="version" label="版本号" width="80">
+              <el-table-column align="center" prop="version" :label="$t('workflow.processDefinition.versionColumn')" width="80">
                 <template #default="scope">v{{ scope.row.version }}.0</template>
               </el-table-column>
-              <el-table-column align="center" prop="activityStatus" label="激活状态" width="130">
+              <el-table-column align="center" prop="activityStatus" :label="$t('workflow.processDefinition.activityStatus')" width="130">
                 <template #default="scope">
                   <el-switch
                     v-hasPermi="['workflow:definition:active']"
@@ -146,16 +146,16 @@
                   />
                 </template>
               </el-table-column>
-              <el-table-column align="center" prop="isPublish" label="发布状态" width="100">
+              <el-table-column align="center" prop="isPublish" :label="$t('workflow.processDefinition.publishStatus')" width="100">
                 <template #default="scope">
-                  <el-tag v-if="scope.row.isPublish == 0" type="danger">未发布</el-tag>
-                  <el-tag v-else-if="scope.row.isPublish == 1" type="success">已发布</el-tag>
-                  <el-tag v-else type="danger">失效</el-tag>
+                  <el-tag v-if="scope.row.isPublish == 0" type="danger">{{ $t('workflow.processDefinition.unpublished') }}</el-tag>
+                  <el-tag v-else-if="scope.row.isPublish == 1" type="success">{{ $t('workflow.processDefinition.published') }}</el-tag>
+                  <el-tag v-else type="danger">{{ $t('workflow.processDefinition.invalid') }}</el-tag>
                 </template>
               </el-table-column>
               <el-table-column
                 fixed="right"
-                label="操作"
+                :label="$t('action.operation')"
                 align="center"
                 width="236"
                 class-name="small-padding fixed-width"
@@ -170,7 +170,7 @@
                       icon="Delete"
                       @click="handleDelete(scope.row)"
                     >
-                      删除流程
+                      {{ $t('workflow.processDefinition.deleteProcess') }}
                     </el-button>
                     <el-button
                       v-hasPermi="['workflow:definition:copy']"
@@ -180,7 +180,7 @@
                       icon="CopyDocument"
                       @click="handleCopyDef(scope.row)"
                     >
-                      复制流程
+                      {{ $t('workflow.processDefinition.copyProcess') }}
                     </el-button>
                     <el-button
                       v-hasPermi="['workflow:definition:query']"
@@ -191,7 +191,7 @@
                       size="small"
                       @click="design(scope.row)"
                     >
-                      流程设计
+                      {{ $t('workflow.processDefinition.designProcess') }}
                     </el-button>
                     <el-button
                       v-hasPermi="['workflow:definition:query']"
@@ -202,7 +202,7 @@
                       size="small"
                       @click="designView(scope.row)"
                     >
-                      查看流程
+                      {{ $t('workflow.processDefinition.viewProcess') }}
                     </el-button>
                     <el-button
                       v-hasPermi="['workflow:definition:publish']"
@@ -213,7 +213,7 @@
                       icon="CircleCheck"
                       @click="handlePublish(scope.row)"
                     >
-                      发布流程
+                      {{ $t('workflow.processDefinition.publishProcess') }}
                     </el-button>
                   </div>
                 </template>
@@ -231,13 +231,13 @@
       </el-col>
     </el-row>
 
-    <!-- 部署文件 -->
+    <!-- Deployment file -->
     <el-dialog v-if="uploadDialog.visible" v-model="uploadDialog.visible" :title="uploadDialog.title" width="30%">
       <div v-loading="uploadDialogLoading">
         <div class="mb5">
           <el-text class="mx-1" size="large">
             <span class="text-danger">*</span>
-            请选择部署流程分类：
+            {{ $t('workflow.processDefinition.selectDeployCategoryPrompt') }}
           </el-text>
           <el-tree-select
             v-model="selectCategory"
@@ -259,14 +259,14 @@
           :http-request="handlerImportDefinition"
         >
           <el-icon class="UploadFilled"><upload-filled /></el-icon>
-          <div class="el-upload__text"><em>点击上传，选择JSON流程文件</em></div>
-          <div class="el-upload__text">仅支持json格式文件</div>
-          <div class="el-upload__text">PS:如若部署请部署从本项目模型管理导出的数据</div>
+          <div class="el-upload__text"><em>{{ $t('workflow.processDefinition.clickToUploadJson') }}</em></div>
+          <div class="el-upload__text">{{ $t('workflow.processDefinition.jsonOnly') }}</div>
+          <div class="el-upload__text">{{ $t('workflow.processDefinition.deployFromModelNote') }}</div>
         </el-upload>
       </div>
     </el-dialog>
 
-    <!-- 新增/编辑流程定义 -->
+    <!-- Add/edit process definition -->
     <el-dialog
       v-model="modelDialog.visible"
       :title="modelDialog.title"
@@ -276,7 +276,7 @@
       class="definition-dialog"
     >
       <el-form ref="defFormRef" :model="form" :rules="rules" label-width="120px" class="definition-form">
-        <el-form-item label="流程类别" prop="category">
+        <el-form-item :label="$t('workflow.processDefinition.processType')" prop="category">
           <el-tree-select
             v-model="form.category"
             :data="categoryOptions"
@@ -288,35 +288,35 @@
             style="width: 100%"
           />
         </el-form-item>
-        <el-form-item label="流程编码" prop="flowCode">
-          <el-input v-model="form.flowCode" placeholder="请输入流程编码" maxlength="40" show-word-limit />
+        <el-form-item :label="$t('workflow.processDefinition.processCode')" prop="flowCode">
+          <el-input v-model="form.flowCode" :placeholder="$t('workflow.processDefinition.processCodePlaceholder')" maxlength="40" show-word-limit />
         </el-form-item>
-        <el-form-item label="流程名称" prop="flowName">
-          <el-input v-model="form.flowName" placeholder="请输入流程名称" maxlength="100" show-word-limit />
+        <el-form-item :label="$t('workflow.processDefinition.processName')" prop="flowName">
+          <el-input v-model="form.flowName" :placeholder="$t('workflow.processDefinition.processNamePlaceholder')" maxlength="100" show-word-limit />
         </el-form-item>
-        <el-form-item label="设计器模式" prop="modelValue">
+        <el-form-item :label="$t('workflow.processDefinition.designerMode')" prop="modelValue">
           <el-radio-group v-model="form.modelValue" :disabled="!!form.id" class="definition-radio-group">
-            <el-radio value="CLASSICS" size="large" border>经典模式</el-radio>
-            <el-radio value="MIMIC" size="large" border>仿钉钉模式</el-radio>
+            <el-radio value="CLASSICS" size="large" border>{{ $t('workflow.processDefinition.classicMode') }}</el-radio>
+            <el-radio value="MIMIC" size="large" border>{{ $t('workflow.processDefinition.mimicMode') }}</el-radio>
           </el-radio-group>
         </el-form-item>
-        <el-form-item label="流程配置">
-          <el-checkbox v-model="autoPass" label="下一节点执行人是当前任务处理人自动审批" />
+        <el-form-item :label="$t('workflow.processDefinition.processConfig')">
+          <el-checkbox v-model="autoPass" :label="$t('workflow.processDefinition.autoPassLabel')" />
         </el-form-item>
-        <el-form-item label="是否动态表单" prop="formCustom">
+        <el-form-item :label="$t('workflow.processDefinition.isDynamicForm')" prop="formCustom">
           <el-radio-group v-model="form.formCustom" class="definition-radio-group">
-            <el-radio value="Y" size="large" border disabled>是</el-radio>
-            <el-radio value="N" size="large" border>否</el-radio>
+            <el-radio value="Y" size="large" border disabled>{{ $t('workflow.processDefinition.yes') }}</el-radio>
+            <el-radio value="N" size="large" border>{{ $t('workflow.processDefinition.no') }}</el-radio>
           </el-radio-group>
         </el-form-item>
-        <el-form-item label="表单路径" prop="formPath">
-          <el-input v-model="form.formPath" placeholder="请输入表单路径" maxlength="100" show-word-limit />
+        <el-form-item :label="$t('workflow.processDefinition.formPath')" prop="formPath">
+          <el-input v-model="form.formPath" :placeholder="$t('workflow.processDefinition.formPathPlaceholder')" maxlength="100" show-word-limit />
         </el-form-item>
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button @click="closeModelDialog()">取消</el-button>
-          <el-button type="primary" @click="handleSubmit">保存</el-button>
+          <el-button @click="closeModelDialog()">{{ $t('action.cancel') }}</el-button>
+          <el-button type="primary" @click="handleSubmit">{{ $t('system.profile.save') }}</el-button>
         </div>
       </template>
     </el-dialog>
@@ -351,7 +351,9 @@ import { useTableSelection } from '@/hooks/table/useTableSelection';
 import { useTreeCollapsed } from '@/hooks/tree/useTreeCollapsed';
 import modal from '@/plugins/modal';
 import { download as requestDownload } from '@/utils/request';
+import { useI18n } from 'vue-i18n';
 
+const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 
@@ -366,12 +368,12 @@ const categoryOptions = ref<CategoryTreeVO[]>([]);
 const { treeCollapsed } = useTreeCollapsed();
 const { showSearch } = useSearchToggle();
 const autoPass = ref(false);
-/** 部署文件分类选择 */
+/** Deployment file category selection */
 const selectCategory = ref();
 const defFormRef = ref<ElFormInstance>();
 const activeName = ref('0');
 
-// 查询参数
+// query parameters
 const queryParams = ref<FlowDefinitionQuery>({
   pageNum: 1,
   pageSize: 10,
@@ -380,11 +382,11 @@ const queryParams = ref<FlowDefinitionQuery>({
   category: undefined
 });
 const rules = {
-  category: [{ required: true, message: '分类名称不能为空', trigger: 'blur' }],
-  flowName: [{ required: true, message: '流程定义名称不能为空', trigger: 'blur' }],
-  formCustom: [{ required: true, message: '请选择是否动态表单', trigger: 'change' }],
-  modelValue: [{ required: true, message: '设计器模式不能为空', trigger: 'change' }],
-  flowCode: [{ required: true, message: '流程定义编码不能为空', trigger: 'blur' }]
+  category: [{ required: true, message: t('workflow.processDefinition.categoryNameRequired'), trigger: 'blur' }],
+  flowName: [{ required: true, message: t('workflow.processDefinition.processDefinitionNameRequired'), trigger: 'blur' }],
+  formCustom: [{ required: true, message: t('workflow.processDefinition.selectIsDynamicForm'), trigger: 'change' }],
+  modelValue: [{ required: true, message: t('workflow.processDefinition.designerModeRequired'), trigger: 'change' }],
+  flowCode: [{ required: true, message: t('workflow.processDefinition.processDefinitionCodeRequired'), trigger: 'blur' }]
 };
 const initFormData: FlowDefinitionForm = {
   id: '',
@@ -396,7 +398,7 @@ const initFormData: FlowDefinitionForm = {
   formCustom: '',
   modelValue: ''
 };
-//流程定义参数
+// process definition parameters
 const form = ref<FlowDefinitionForm>({
   id: '',
   flowName: '',
@@ -415,7 +417,7 @@ const {
   dialog: uploadDialog,
   openDialog: openUploadDialog,
   closeDialog: closeUploadDialog
-} = useDialogState('部署流程文件');
+} = useDialogState(t('workflow.processDefinition.deployProcessFile'));
 const {
   dialog: modelDialog,
   resetForm: reset,
@@ -431,7 +433,7 @@ onMounted(() => {
   getTreeselect();
 });
 
-/** 节点单击事件 */
+/** Tree node click handler */
 const handleNodeClick = (data: CategoryTreeVO) => {
   queryParams.value.category = data.id;
   if (data.id === '0') {
@@ -439,17 +441,17 @@ const handleNodeClick = (data: CategoryTreeVO) => {
   }
   handleQuery();
 };
-/** 查询流程分类下拉树结构 */
+/** Query the process category dropdown tree structure */
 const getTreeselect = async () => {
   const res = await categoryTree();
   categoryOptions.value = res.data;
 };
 const handleClick = (tab: TabsPaneContext, event: Event) => {
-  // v-model处理有延迟 需要手动处理
+  // v-model updates are delayed, so handle this manually
   activeName.value = tab.index;
   handleQuery();
 };
-/** 搜索按钮操作 */
+/** Search button action */
 const handleQuery = () => {
   queryParams.value.pageNum = 1;
   if (activeName.value === '0') {
@@ -471,7 +473,7 @@ const { resetQuery } = useSearchReset({
     handleQuery();
   }
 });
-//分页
+// pagination
 const getPageList = async () => {
   if (route.query.activeName) {
     activeName.value = route.query.activeName as string;
@@ -485,7 +487,7 @@ const getPageList = async () => {
     getUnPublishList();
   }
 };
-//分页
+// pagination
 const getList = async () => {
   await withLoading(async () => {
     const resp = await listDefinition(queryParams.value);
@@ -493,7 +495,7 @@ const getList = async () => {
     total.value = resp.data?.total;
   });
 };
-//查询未发布的流程定义列表
+// query the list of unpublished process definitions
 const getUnPublishList = async () => {
   await withLoading(async () => {
     const resp = await unPublishList(queryParams.value);
@@ -502,46 +504,42 @@ const getUnPublishList = async () => {
   });
 };
 
-/** 删除按钮操作 */
+/** Delete button action */
 const handleDelete = async (row?: Partial<FlowDefinitionVo>) => {
   const id = row?.id || ids.value;
   const defList = processDefinitionList.value.filter(x => id.indexOf(x.id) != -1).map(x => x.flowCode);
-  await modal.confirm('是否确认删除流程定义编码为【' + defList + '】的数据项？');
+  await modal.confirm(t('workflow.processDefinition.deleteConfirm', { codes: defList }));
   setLoading(true);
   await deleteDefinition(id).finally(() => setLoading(false));
   await handleQuery();
-  modal.msgSuccess('删除成功');
+  modal.msgSuccess(t('action.deleteSuccess'));
 };
 
-/** 发布流程定义 */
+/** Publish process definition */
 const handlePublish = async (row?: Partial<FlowDefinitionVo>) => {
   await modal.confirm(
-    '是否确认发布流程定义编码为【' +
-      row.flowCode +
-      '】版本为【' +
-      row.version +
-      '】的数据项？，发布后会将已发布流程定义改为失效！'
+    t('workflow.processDefinition.publishConfirm', { code: row.flowCode, version: row.version })
   );
   setLoading(true);
   await publish(row.id).finally(() => setLoading(false));
   activeName.value = '0';
   await handleQuery();
-  modal.msgSuccess('发布成功');
+  modal.msgSuccess(t('workflow.processDefinition.publishSuccess'));
 };
-/** 挂起/激活 */
+/** Suspend/activate */
 const handleProcessDefState = async (row: Partial<FlowDefinitionVo>, status: number | string | boolean) => {
   let msg: string;
   if (status === 0) {
-    msg = `暂停后，此流程下的所有任务都不允许往后流转，您确定挂起【${row.flowName || row.flowCode}】吗？`;
+    msg = t('workflow.processDefinition.suspendConfirm', { name: row.flowName || row.flowCode });
   } else {
-    msg = `启动后，此流程下的所有任务都允许往后流转，您确定激活【${row.flowName || row.flowCode}】吗？`;
+    msg = t('workflow.processDefinition.activateConfirm', { name: row.flowName || row.flowCode });
   }
   try {
     setLoading(true);
     await modal.confirm(msg);
     await active(row.id, !!status);
     await handleQuery();
-    modal.msgSuccess('操作成功');
+    modal.msgSuccess(t('workflow.processDefinition.operationSuccess'));
   } catch (error) {
     row.activityStatus = status === 0 ? 1 : 0;
     console.error(error);
@@ -550,18 +548,18 @@ const handleProcessDefState = async (row: Partial<FlowDefinitionVo>, status: num
   }
 };
 
-//上传文件前的钩子
+// hook that runs before the file upload
 const handlerBeforeUpload = () => {
   if (selectCategory.value === 'ALL') {
-    modal.msgError('顶级节点不可作为分类！');
+    modal.msgError(t('workflow.processDefinition.topLevelNotCategory'));
     return false;
   }
   if (!selectCategory.value) {
-    modal.msgError('请选择左侧要上传的分类！');
+    modal.msgError(t('workflow.processDefinition.selectUploadCategory'));
     return false;
   }
 };
-//部署文件
+// deploy the file
 const handlerImportDefinition = (data: UploadRequestOptions): XMLHttpRequest => {
   const formData = new FormData();
   uploadDialogLoading.value = true;
@@ -570,7 +568,7 @@ const handlerImportDefinition = (data: UploadRequestOptions): XMLHttpRequest => 
   importDef(formData)
     .then(() => {
       closeUploadDialog();
-      modal.msgSuccess('部署成功');
+      modal.msgSuccess(t('workflow.processDefinition.deploySuccess'));
       activeName.value = '1';
       handleQuery();
     })
@@ -580,7 +578,7 @@ const handlerImportDefinition = (data: UploadRequestOptions): XMLHttpRequest => 
   return;
 };
 /**
- * 设计流程
+ * Design process
  * @param row
  */
 const design = async (row: Partial<FlowDefinitionVo>) => {
@@ -595,7 +593,7 @@ const design = async (row: Partial<FlowDefinitionVo>) => {
 };
 
 /**
- * 查看流程
+ * View process
  * @param row
  */
 const designView = async (row: Partial<FlowDefinitionVo>) => {
@@ -609,7 +607,7 @@ const designView = async (row: Partial<FlowDefinitionVo>) => {
   });
 };
 /**
- * 新增
+ * Add
  */
 const handleAdd = async () => {
   reset();
@@ -618,9 +616,9 @@ const handleAdd = async () => {
   }
   form.value.modelValue = 'CLASSICS';
   form.value.formCustom = 'N';
-  showModelDialog('新增流程');
+  showModelDialog(t('workflow.processDefinition.addProcess'));
 };
-/** 修改按钮操作 */
+/** Edit button action */
 const handleUpdate = async (row?: Partial<FlowDefinitionVo>) => {
   reset();
   const id = row?.id || ids.value[0];
@@ -633,7 +631,7 @@ const handleUpdate = async (row?: Partial<FlowDefinitionVo>) => {
       autoPass.value = extJson.autoPass;
     }
   }
-  showModelDialog('修改流程');
+  showModelDialog(t('workflow.processDefinition.editProcess'));
 };
 
 const handleSubmit = async () => {
@@ -650,24 +648,24 @@ const handleSubmit = async () => {
         await add(form.value).finally(() => setLoading(false));
         activeName.value = '1';
       }
-      modal.msgSuccess('操作成功');
+      modal.msgSuccess(t('workflow.processDefinition.operationSuccess'));
       closeModelDialog();
       handleQuery();
     }
   });
 };
-//复制
+// copy
 const handleCopyDef = async (row: Partial<FlowDefinitionVo>) => {
-  ElMessageBox.confirm(`是否确认复制【${row.flowCode}】版本为【${row.version}】的流程定义！`, '提示', {
-    confirmButtonText: '确认',
-    cancelButtonText: '取消',
+  ElMessageBox.confirm(t('workflow.processDefinition.copyConfirm', { code: row.flowCode, version: row.version }), t('workflow.processDefinition.tip'), {
+    confirmButtonText: t('workflow.processDefinition.confirm'),
+    cancelButtonText: t('workflow.processDefinition.cancel'),
     type: 'warning'
   } as ElMessageBoxOptions).then(() => {
     setLoading(true);
     copy(row.id)
       .then(resp => {
         if (resp.code === 200) {
-          modal.msgSuccess('操作成功');
+          modal.msgSuccess(t('workflow.processDefinition.operationSuccess'));
           activeName.value = '1';
           handleQuery();
         }
@@ -676,7 +674,7 @@ const handleCopyDef = async (row: Partial<FlowDefinitionVo>) => {
   });
 };
 
-/** 导出按钮操作 */
+/** Export button action */
 const handleExportDef = () => {
   requestDownload(`/workflow/definition/exportDef/${ids.value[0]}`, {}, `${flowCodeList.value[0]}.json`);
 };
