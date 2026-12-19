@@ -2237,7 +2237,13 @@ export default {
       operationSuccess: "操作成功",
       myTasks: "我的任务",
       copyToMe: "抄送我的",
-      copyTime: "抄送时间"
+      copyTime: "抄送时间",
+      myDocuments: "我的单据",
+      edit: "编辑",
+      revoke: "撤销",
+      revokeConfirm: "是否确认撤销当前单据？",
+      revokeSuccess: "撤销成功",
+      applicantRevokedProcess: "申请人撤销流程！"
     },
     leave: {
       processDefinition: "流程定义",

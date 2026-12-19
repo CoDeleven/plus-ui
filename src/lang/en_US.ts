@@ -2237,7 +2237,13 @@ export default {
       operationSuccess: "Operation successful",
       myTasks: "My Tasks",
       copyToMe: "Copied to Me",
-      copyTime: "Copy Time"
+      copyTime: "Copy Time",
+      myDocuments: "My Documents",
+      edit: "Edit",
+      revoke: "Revoke",
+      revokeConfirm: "Are you sure you want to revoke this document?",
+      revokeSuccess: "Revoked successfully",
+      applicantRevokedProcess: "The applicant revoked the process!"
     },
     leave: {
       processDefinition: "Process Definition",
