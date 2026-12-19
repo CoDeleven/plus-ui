@@ -2032,5 +2032,43 @@ export default {
       peak: "Peak",
       memoryUsage: "Memory Usage"
     }
+  },
+  demo: {
+    testForm: {
+      keyField: "Key",
+      keyFieldPlaceholder: "Please enter a key",
+      value: "Value",
+      valuePlaceholder: "Please enter a value",
+      testFormList: "Test Form List",
+      deptId: "Department ID",
+      deptIdPlaceholder: "Please enter a department ID",
+      userId: "User ID",
+      userIdPlaceholder: "Please enter a user ID",
+      orderNum: "Sort Order",
+      orderNumPlaceholder: "Please enter a sort order",
+      primaryKeyRequired: "Primary key is required",
+      deptIdRequired: "Department ID is required",
+      userIdRequired: "User ID is required",
+      orderNumRequired: "Sort order is required",
+      keyRequired: "Key is required",
+      valueRequired: "Value is required",
+      addTestForm: "Add Test Form",
+      editTestForm: "Edit Test Form",
+      deleteConfirm: 'Are you sure you want to delete the test form with ID "{id}"?'
+    },
+    testTree: {
+      treeNodeName: "Tree Node Name",
+      treeNodeNamePlaceholder: "Please enter a tree node name",
+      testTreeList: "Test Tree List",
+      expandCollapse: "Expand/Collapse",
+      parentId: "Parent ID",
+      parentIdRequired: "Parent ID is required",
+      topLevelNode: "Top-level Node",
+      selectParentId: "Please select a parent ID",
+      addTestTree: "Add Test Tree",
+      editTestTree: "Edit Test Tree",
+      operationSuccess: "Operation successful",
+      deleteConfirm: 'Are you sure you want to delete the test tree with ID "{id}"?'
+    }
   }
 };

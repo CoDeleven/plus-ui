@@ -2032,5 +2032,43 @@ export default {
       peak: "峰值",
       memoryUsage: "内存消耗"
     }
+  },
+  demo: {
+    testForm: {
+      keyField: "key键",
+      keyFieldPlaceholder: "请输入key键",
+      value: "值",
+      valuePlaceholder: "请输入值",
+      testFormList: "测试单列表",
+      deptId: "部门id",
+      deptIdPlaceholder: "请输入部门id",
+      userId: "用户id",
+      userIdPlaceholder: "请输入用户id",
+      orderNum: "排序号",
+      orderNumPlaceholder: "请输入排序号",
+      primaryKeyRequired: "主键不能为空",
+      deptIdRequired: "部门id不能为空",
+      userIdRequired: "用户id不能为空",
+      orderNumRequired: "排序号不能为空",
+      keyRequired: "key键不能为空",
+      valueRequired: "值不能为空",
+      addTestForm: "添加测试单",
+      editTestForm: "修改测试单",
+      deleteConfirm: '是否确认删除测试单编号为"{id}"的数据项？'
+    },
+    testTree: {
+      treeNodeName: "树节点名",
+      treeNodeNamePlaceholder: "请输入树节点名",
+      testTreeList: "测试树列表",
+      expandCollapse: "展开/折叠",
+      parentId: "父id",
+      parentIdRequired: "父id不能为空",
+      topLevelNode: "顶级节点",
+      selectParentId: "请选择父id",
+      addTestTree: "添加测试树",
+      editTestTree: "修改测试树",
+      operationSuccess: "操作成功",
+      deleteConfirm: '是否确认删除测试树编号为"{id}"的数据项？'
+    }
   }
 };

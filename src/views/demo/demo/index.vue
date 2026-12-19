@@ -4,19 +4,19 @@
       <el-card shadow="hover" class="search-panel" :class="{ 'is-collapsed': !showSearch }">
         <template #header>
           <div class="panel-heading search-panel-toggle" @click.stop="showSearch = !showSearch">
-            <div><h3>筛选条件</h3></div>
+            <div><h3>{{ $t('system.user.searchFilters') }}</h3></div>
           </div>
         </template>
         <el-form ref="queryFormRef" :model="queryParams" :inline="true" class="query-form">
-          <el-form-item label="key键" prop="testKey">
-            <el-input v-model="queryParams.testKey" placeholder="请输入key键" clearable @keyup.enter="handleQuery" />
+          <el-form-item :label="$t('demo.testForm.keyField')" prop="testKey">
+            <el-input v-model="queryParams.testKey" :placeholder="$t('demo.testForm.keyFieldPlaceholder')" clearable @keyup.enter="handleQuery" />
           </el-form-item>
-          <el-form-item label="值" prop="value">
-            <el-input v-model="queryParams.value" placeholder="请输入值" clearable @keyup.enter="handleQuery" />
+          <el-form-item :label="$t('demo.testForm.value')" prop="value">
+            <el-input v-model="queryParams.value" :placeholder="$t('demo.testForm.valuePlaceholder')" clearable @keyup.enter="handleQuery" />
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-            <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+            <el-button type="primary" icon="Search" @click="handleQuery">{{ $t('action.query') }}</el-button>
+            <el-button icon="Refresh" @click="resetQuery">{{ $t('action.reset') }}</el-button>
           </el-form-item>
         </el-form>
       </el-card>
@@ -26,11 +26,11 @@
       <template #header>
         <div class="toolbar-shell">
           <div class="table-heading">
-            <h3>测试单列表</h3>
+            <h3>{{ $t('demo.testForm.testFormList') }}</h3>
           </div>
           <div class="toolbar-actions">
             <el-button v-hasPermi="['demo:demo:add']" type="primary" plain icon="Plus" @click="handleAdd">
-              新增
+              {{ $t('action.add') }}
             </el-button>
             <el-button
               v-hasPermi="['demo:demo:edit']"
@@ -40,7 +40,7 @@
               :disabled="single"
               @click="handleUpdate()"
             >
-              修改
+              {{ $t('action.edit') }}
             </el-button>
             <el-button
               v-hasPermi="['demo:demo:remove']"
@@ -50,10 +50,10 @@
               :disabled="multiple"
               @click="handleDelete()"
             >
-              删除
+              {{ $t('action.delete') }}
             </el-button>
             <el-button v-hasPermi="['demo:demo:export']" type="warning" plain icon="Download" @click="handleExport">
-              导出
+              {{ $t('action.export') }}
             </el-button>
             <right-toolbar v-model:show-search="showSearch" :search="false" @query-table="getList"></right-toolbar>
           </div>
@@ -68,15 +68,15 @@
         @selection-change="handleSelectionChange"
       >
         <el-table-column type="selection" width="55" align="center" />
-        <el-table-column v-if="true" label="主键" align="center" prop="id" />
-        <el-table-column label="部门id" align="center" prop="deptId" />
-        <el-table-column label="用户id" align="center" prop="userId" />
-        <el-table-column label="排序号" align="center" prop="orderNum" />
-        <el-table-column label="key键" align="center" prop="testKey" />
-        <el-table-column label="值" align="center" prop="value" />
-        <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
+        <el-table-column v-if="true" label="ID" align="center" prop="id" />
+        <el-table-column :label="$t('demo.testForm.deptId')" align="center" prop="deptId" />
+        <el-table-column :label="$t('demo.testForm.userId')" align="center" prop="userId" />
+        <el-table-column :label="$t('demo.testForm.orderNum')" align="center" prop="orderNum" />
+        <el-table-column :label="$t('demo.testForm.keyField')" align="center" prop="testKey" />
+        <el-table-column :label="$t('demo.testForm.value')" align="center" prop="value" />
+        <el-table-column :label="$t('action.operation')" align="center" class-name="small-padding fixed-width">
           <template #default="scope">
-            <el-tooltip content="修改" placement="top">
+            <el-tooltip :content="$t('action.edit')" placement="top">
               <el-button
                 v-hasPermi="['demo:demo:edit']"
                 link
@@ -85,7 +85,7 @@
                 @click="handleUpdate(scope.row)"
               ></el-button>
             </el-tooltip>
-            <el-tooltip content="删除" placement="top">
+            <el-tooltip :content="$t('action.delete')" placement="top">
               <el-button
                 v-hasPermi="['demo:demo:remove']"
                 link
@@ -106,29 +106,29 @@
         @pagination="getList"
       />
     </el-card>
-    <!-- 添加或修改测试单对话框 -->
+    <!-- Add/edit test form dialog -->
     <el-dialog v-model="dialog.visible" :title="dialog.title" width="500px" append-to-body>
       <el-form ref="demoFormRef" :model="form" :rules="rules" label-width="80px">
-        <el-form-item label="部门id" prop="deptId">
-          <el-input v-model="form.deptId" placeholder="请输入部门id" />
+        <el-form-item :label="$t('demo.testForm.deptId')" prop="deptId">
+          <el-input v-model="form.deptId" :placeholder="$t('demo.testForm.deptIdPlaceholder')" />
         </el-form-item>
-        <el-form-item label="用户id" prop="userId">
-          <el-input v-model="form.userId" placeholder="请输入用户id" />
+        <el-form-item :label="$t('demo.testForm.userId')" prop="userId">
+          <el-input v-model="form.userId" :placeholder="$t('demo.testForm.userIdPlaceholder')" />
         </el-form-item>
-        <el-form-item label="排序号" prop="orderNum">
-          <el-input v-model="form.orderNum" placeholder="请输入排序号" />
+        <el-form-item :label="$t('demo.testForm.orderNum')" prop="orderNum">
+          <el-input v-model="form.orderNum" :placeholder="$t('demo.testForm.orderNumPlaceholder')" />
         </el-form-item>
-        <el-form-item label="key键" prop="testKey">
-          <el-input v-model="form.testKey" placeholder="请输入key键" />
+        <el-form-item :label="$t('demo.testForm.keyField')" prop="testKey">
+          <el-input v-model="form.testKey" :placeholder="$t('demo.testForm.keyFieldPlaceholder')" />
         </el-form-item>
-        <el-form-item label="值" prop="value">
-          <el-input v-model="form.value" placeholder="请输入值" />
+        <el-form-item :label="$t('demo.testForm.value')" prop="value">
+          <el-input v-model="form.value" :placeholder="$t('demo.testForm.valuePlaceholder')" />
         </el-form-item>
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button :loading="buttonLoading" type="primary" @click="submitForm">确 定</el-button>
-          <el-button @click="cancel">取 消</el-button>
+          <el-button :loading="buttonLoading" type="primary" @click="submitForm">{{ $t('action.confirm') }}</el-button>
+          <el-button @click="cancel">{{ $t('action.cancel') }}</el-button>
         </div>
       </template>
     </el-dialog>
@@ -145,7 +145,9 @@ import { useSearchToggle } from '@/hooks/form/useSearchToggle';
 import { useTableSelection } from '@/hooks/table/useTableSelection';
 import modal from '@/plugins/modal';
 import { download as requestDownload } from '@/utils/request';
+import { useI18n } from 'vue-i18n';
 
+const { t } = useI18n();
 const demoList = ref<DemoVO[]>([]);
 const buttonLoading = ref(false);
 const { loading, withLoading } = useLoading(true);
@@ -175,12 +177,12 @@ const data = reactive<PageData<DemoForm, DemoQuery>>({
     value: undefined
   },
   rules: {
-    id: [{ required: true, message: '主键不能为空', trigger: 'blur' }],
-    deptId: [{ required: true, message: '部门id不能为空', trigger: 'blur' }],
-    userId: [{ required: true, message: '用户id不能为空', trigger: 'blur' }],
-    orderNum: [{ required: true, message: '排序号不能为空', trigger: 'blur' }],
-    testKey: [{ required: true, message: 'key键不能为空', trigger: 'blur' }],
-    value: [{ required: true, message: '值不能为空', trigger: 'blur' }]
+    id: [{ required: true, message: t('demo.testForm.primaryKeyRequired'), trigger: 'blur' }],
+    deptId: [{ required: true, message: t('demo.testForm.deptIdRequired'), trigger: 'blur' }],
+    userId: [{ required: true, message: t('demo.testForm.userIdRequired'), trigger: 'blur' }],
+    orderNum: [{ required: true, message: t('demo.testForm.orderNumRequired'), trigger: 'blur' }],
+    testKey: [{ required: true, message: t('demo.testForm.keyRequired'), trigger: 'blur' }],
+    value: [{ required: true, message: t('demo.testForm.valueRequired'), trigger: 'blur' }]
   }
 });
 
@@ -198,7 +200,7 @@ const {
   initialFormData: initFormData
 });
 
-/** 查询测试单列表 */
+/** Query the test form list */
 const getList = async () => {
   await withLoading(async () => {
     const res = await listDemo(queryParams.value);
@@ -207,13 +209,13 @@ const getList = async () => {
   });
 };
 
-/** 取消按钮 */
+/** Cancel button */
 const cancel = () => {
   reset();
   closeDialog();
 };
 
-/** 搜索按钮操作 */
+/** Search button action */
 const handleQuery = () => {
   queryParams.value.pageNum = 1;
   getList();
@@ -228,21 +230,21 @@ const { resetQuery } = useSearchReset({
   }
 });
 
-/** 新增按钮操作 */
+/** Add button action */
 const handleAdd = () => {
-  openDialog('添加测试单');
+  openDialog(t('demo.testForm.addTestForm'));
 };
 
-/** 修改按钮操作 */
+/** Edit button action */
 const handleUpdate = async (row?: Partial<DemoVO>) => {
   reset();
   const demoId = row?.id || ids.value[0];
   const res = await getDemo(demoId);
   Object.assign(form.value, res.data);
-  showDialog('修改测试单');
+  showDialog(t('demo.testForm.editTestForm'));
 };
 
-/** 提交按钮 */
+/** Submit button */
 const submitForm = () => {
   demoFormRef.value?.validate(async (valid: boolean) => {
     if (valid) {
@@ -252,23 +254,23 @@ const submitForm = () => {
       } else {
         await addDemo(form.value).finally(() => (buttonLoading.value = false));
       }
-      modal.msgSuccess('修改成功');
+      modal.msgSuccess(t('action.editSuccess'));
       closeDialog();
       await getList();
     }
   });
 };
 
-/** 删除按钮操作 */
+/** Delete button action */
 const handleDelete = async (row?: Partial<DemoVO>) => {
   const demoIds = row?.id || ids.value;
-  await modal.confirm('是否确认删除测试单编号为"' + demoIds + '"的数据项？');
+  await modal.confirm(t('demo.testForm.deleteConfirm', { id: demoIds }));
   await delDemo(demoIds);
-  modal.msgSuccess('删除成功');
+  modal.msgSuccess(t('action.deleteSuccess'));
   await getList();
 };
 
-/** 导出按钮操作 */
+/** Export button action */
 const handleExport = () => {
   requestDownload(
     'demo/demo/export',
