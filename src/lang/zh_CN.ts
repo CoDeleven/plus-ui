@@ -2070,5 +2070,16 @@ export default {
       operationSuccess: "操作成功",
       deleteConfirm: '是否确认删除测试树编号为"{id}"的数据项？'
     }
+  },
+  error: {
+    back: "返回",
+    error401: "401错误!",
+    noAccess: "您没有访问权限！",
+    noAccessDesc: "对不起，您没有访问权限，请不要进行非法操作！您可以返回主页面",
+    backToHome: "回首页",
+    error404: "404错误!",
+    pageNotFound: "找不到网页！",
+    notFoundDesc: "对不起，您正在寻找的页面不存在。尝试检查URL的错误，然后按浏览器上的刷新按钮或尝试在我们的应用程序中找到其他内容。",
+    returnHome: "返回首页"
   }
 };

@@ -2070,5 +2070,16 @@ export default {
       operationSuccess: "Operation successful",
       deleteConfirm: 'Are you sure you want to delete the test tree with ID "{id}"?'
     }
+  },
+  error: {
+    back: "Back",
+    error401: "401 Error!",
+    noAccess: "You do not have access permission!",
+    noAccessDesc: "Sorry, you do not have access permission. Please do not attempt unauthorized actions! You can return to the home page",
+    backToHome: "Back to Home",
+    error404: "404 Error!",
+    pageNotFound: "Page not found!",
+    notFoundDesc: "Sorry, the page you're looking for doesn't exist. Try checking the URL for errors, then press the refresh button in your browser, or try finding other content in our application.",
+    returnHome: "Back to Home"
   }
 };
