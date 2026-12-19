@@ -2191,6 +2191,35 @@ export default {
       keyRequired: "请输入KEY",
       variableValueRequired: "请输入变量值",
       submitConfirm: "是否确认提交？"
+    },
+    spel: {
+      componentName: "组件名称",
+      componentNamePlaceholder: "请输入组件名称",
+      methodName: "方法名",
+      methodNamePlaceholder: "请输入方法名",
+      processExpression: "流程表达式",
+      serialNumber: "序号",
+      componentNameColumn: "组件名称",
+      methodNameColumn: "方法名称",
+      paramNameColumn: "参数名称",
+      spelExpression: "SPEL表达式",
+      status: "状态",
+      normal: "正常",
+      disabled: "停用",
+      remark: "备注",
+      componentNameTooltip: "注册到Spring容器中的组件名，如：spelRuleComponent",
+      methodNameTooltip: "组件中的方法名称，如：selectDeptLeaderById",
+      methodParams: "方法参数",
+      methodParamsPlaceholder: "请输入方法参数",
+      methodParamsTooltip: "方法参数，如：deptId, 多个使用 ',' 分隔，单参数变量仅支持单个方法参数",
+      spelExpressionExample: "例如：#{@组件名.方法名(#方法参数)} 或 ${方法参数}",
+      remarkPlaceholder: "请输入备注",
+      addSpel: "添加流程spel表达式定义",
+      editSpel: "修改流程spel表达式定义",
+      statusRequired: "状态不能为空",
+      operationSuccess: "操作成功",
+      deleteConfirm: '是否确认删除流程spel表达式定义编号为"{ids}"的数据项？',
+      fillComponentAndMethod: "请填写组件名称和方法名"
     }
   }
 };

@@ -2191,6 +2191,35 @@ export default {
       keyRequired: "Please enter a key",
       variableValueRequired: "Please enter a variable value",
       submitConfirm: "Are you sure you want to submit?"
+    },
+    spel: {
+      componentName: "Component Name",
+      componentNamePlaceholder: "Please enter a component name",
+      methodName: "Method Name",
+      methodNamePlaceholder: "Please enter a method name",
+      processExpression: "Process Expression",
+      serialNumber: "#",
+      componentNameColumn: "Component Name",
+      methodNameColumn: "Method Name",
+      paramNameColumn: "Parameter Name",
+      spelExpression: "SPEL Expression",
+      status: "Status",
+      normal: "Normal",
+      disabled: "Disabled",
+      remark: "Remark",
+      componentNameTooltip: "The component name registered in the Spring container, e.g. spelRuleComponent",
+      methodNameTooltip: "The method name in the component, e.g. selectDeptLeaderById",
+      methodParams: "Method Parameters",
+      methodParamsPlaceholder: "Please enter method parameters",
+      methodParamsTooltip: "Method parameters, e.g. deptId. Use ',' to separate multiple values; a single-parameter variable only supports a single method parameter",
+      spelExpressionExample: "e.g.: #{@componentName.methodName(#methodParams)} or ${methodParams}",
+      remarkPlaceholder: "Please enter a remark",
+      addSpel: "Add Process Spel Expression Definition",
+      editSpel: "Edit Process Spel Expression Definition",
+      statusRequired: "Status is required",
+      operationSuccess: "Operation successful",
+      deleteConfirm: 'Are you sure you want to delete the process spel expression definition with ID "{ids}"?',
+      fillComponentAndMethod: "Please fill in the component name and method name"
     }
   }
 };

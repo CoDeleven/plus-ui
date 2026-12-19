@@ -4,29 +4,29 @@
       <el-card shadow="hover" class="search-panel" :class="{ 'is-collapsed': !showSearch }">
         <template #header>
           <div class="panel-heading search-panel-toggle" @click.stop="showSearch = !showSearch">
-            <div><h3>筛选条件</h3></div>
+            <div><h3>{{ $t('system.user.searchFilters') }}</h3></div>
           </div>
         </template>
         <el-form ref="queryFormRef" :model="queryParams" :inline="true" class="query-form">
-          <el-form-item label="组件名称" prop="componentName">
+          <el-form-item :label="$t('workflow.spel.componentName')" prop="componentName">
             <el-input
               v-model="queryParams.componentName"
-              placeholder="请输入组件名称"
+              :placeholder="$t('workflow.spel.componentNamePlaceholder')"
               clearable
               @keyup.enter="handleQuery"
             />
           </el-form-item>
-          <el-form-item label="方法名" prop="methodName">
+          <el-form-item :label="$t('workflow.spel.methodName')" prop="methodName">
             <el-input
               v-model="queryParams.methodName"
-              placeholder="请输入方法名"
+              :placeholder="$t('workflow.spel.methodNamePlaceholder')"
               clearable
               @keyup.enter="handleQuery"
             />
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-            <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+            <el-button type="primary" icon="Search" @click="handleQuery">{{ $t('action.query') }}</el-button>
+            <el-button icon="Refresh" @click="resetQuery">{{ $t('action.reset') }}</el-button>
           </el-form-item>
         </el-form>
       </el-card>
@@ -36,11 +36,11 @@
       <template #header>
         <div class="toolbar-shell">
           <div class="table-heading">
-            <h3>流程表达式</h3>
+            <h3>{{ $t('workflow.spel.processExpression') }}</h3>
           </div>
           <div class="toolbar-actions">
             <el-button type="primary" plain icon="Plus" @click="handleAdd" v-hasPermi="['workflow:spel:add']">
-              新增
+              {{ $t('action.add') }}
             </el-button>
             <el-button
               type="success"
@@ -50,7 +50,7 @@
               @click="handleUpdate()"
               v-hasPermi="['workflow:spel:edit']"
             >
-              修改
+              {{ $t('action.edit') }}
             </el-button>
             <el-button
               type="danger"
@@ -60,7 +60,7 @@
               @click="handleDelete()"
               v-hasPermi="['workflow:spel:remove']"
             >
-              删除
+              {{ $t('action.delete') }}
             </el-button>
             <right-toolbar v-model:showSearch="showSearch" :search="false" @queryTable="getList"></right-toolbar>
           </div>
@@ -75,41 +75,41 @@
         @selection-change="handleSelectionChange"
       >
         <el-table-column type="selection" width="55" align="center" />
-        <el-table-column label="序号" type="index" width="60" align="center">
+        <el-table-column :label="$t('workflow.spel.serialNumber')" type="index" width="60" align="center">
           <template #default="scope">
             <span>{{ (queryParams.pageNum - 1) * queryParams.pageSize + scope.$index + 1 }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="组件名称" align="center">
+        <el-table-column :label="$t('workflow.spel.componentNameColumn')" align="center">
           <template #default="scope">
             {{ scope.row.componentName || '-' }}
           </template>
         </el-table-column>
-        <el-table-column label="方法名称" align="center">
+        <el-table-column :label="$t('workflow.spel.methodNameColumn')" align="center">
           <template #default="scope">
             {{ scope.row.methodName || '-' }}
           </template>
         </el-table-column>
-        <el-table-column label="参数名称" align="center">
+        <el-table-column :label="$t('workflow.spel.paramNameColumn')" align="center">
           <template #default="scope">
             {{ scope.row.methodParams || '-' }}
           </template>
         </el-table-column>
-        <el-table-column label="SPEL表达式" align="center" prop="viewSpel" />
-        <el-table-column label="状态" align="center" prop="status">
+        <el-table-column :label="$t('workflow.spel.spelExpression')" align="center" prop="viewSpel" />
+        <el-table-column :label="$t('workflow.spel.status')" align="center" prop="status">
           <template #default="scope">
-            <el-tag v-if="scope.row.status === '0'">正常</el-tag>
-            <el-tag v-else>停用</el-tag>
+            <el-tag v-if="scope.row.status === '0'">{{ $t('workflow.spel.normal') }}</el-tag>
+            <el-tag v-else>{{ $t('workflow.spel.disabled') }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="备注" align="center">
+        <el-table-column :label="$t('workflow.spel.remark')" align="center">
           <template #default="scope">
             {{ scope.row.remark || '-' }}
           </template>
         </el-table-column>
-        <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
+        <el-table-column :label="$t('action.operation')" align="center" class-name="small-padding fixed-width">
           <template #default="scope">
-            <el-tooltip content="修改" placement="top">
+            <el-tooltip :content="$t('action.edit')" placement="top">
               <el-button
                 link
                 type="primary"
@@ -118,7 +118,7 @@
                 v-hasPermi="['workflow:spel:edit']"
               ></el-button>
             </el-tooltip>
-            <el-tooltip content="删除" placement="top">
+            <el-tooltip :content="$t('action.delete')" placement="top">
               <el-button
                 link
                 type="primary"
@@ -139,68 +139,68 @@
         @pagination="getList"
       />
     </el-card>
-    <!-- 添加或修改流程spel表达式定义对话框 -->
+    <!-- Add or edit process spel expression definition dialog -->
     <el-dialog :title="dialog.title" v-model="dialog.visible" width="550px" append-to-body>
       <el-form ref="spelFormRef" :model="form" :rules="rules" label-width="100px">
-        <!-- 组件名称 -->
-        <el-form-item label="组件名称" prop="componentName">
-          <el-input v-model="form.componentName" placeholder="请输入组件名称" @input="updateViewSpel" />
+        <!-- Component name -->
+        <el-form-item :label="$t('workflow.spel.componentName')" prop="componentName">
+          <el-input v-model="form.componentName" :placeholder="$t('workflow.spel.componentNamePlaceholder')" @input="updateViewSpel" />
           <template #label>
             <span>
-              <el-tooltip content="注册到Spring容器中的组件名，如：spelRuleComponent" placement="top">
+              <el-tooltip :content="$t('workflow.spel.componentNameTooltip')" placement="top">
                 <el-icon><question-filled /></el-icon>
               </el-tooltip>
-              组件名称
+              {{ $t('workflow.spel.componentName') }}
             </span>
           </template>
         </el-form-item>
-        <el-form-item label="方法名称" prop="methodName">
-          <el-input v-model="form.methodName" placeholder="请输入方法名称" @input="updateViewSpel" />
+        <el-form-item :label="$t('workflow.spel.methodNameColumn')" prop="methodName">
+          <el-input v-model="form.methodName" :placeholder="$t('workflow.spel.methodName')" @input="updateViewSpel" />
           <template #label>
             <span>
-              <el-tooltip content="组件中的方法名称，如：selectDeptLeaderById" placement="top">
+              <el-tooltip :content="$t('workflow.spel.methodNameTooltip')" placement="top">
                 <el-icon><question-filled /></el-icon>
               </el-tooltip>
-              方法名称
+              {{ $t('workflow.spel.methodNameColumn') }}
             </span>
           </template>
         </el-form-item>
-        <el-form-item label="方法参数" prop="methodParams">
-          <el-input v-model="form.methodParams" placeholder="请输入方法参数" @input="updateViewSpel" />
+        <el-form-item :label="$t('workflow.spel.methodParams')" prop="methodParams">
+          <el-input v-model="form.methodParams" :placeholder="$t('workflow.spel.methodParamsPlaceholder')" @input="updateViewSpel" />
           <template #label>
             <span>
               <el-tooltip
-                content="方法参数，如：deptId, 多个使用 ',' 分隔，单参数变量仅支持单个方法参数"
+                :content="$t('workflow.spel.methodParamsTooltip')"
                 placement="top"
               >
                 <el-icon><question-filled /></el-icon>
               </el-tooltip>
-              方法参数
+              {{ $t('workflow.spel.methodParams') }}
             </span>
           </template>
         </el-form-item>
 
-        <!-- 改为只读文本展示 -->
-        <el-form-item label="SPEL表达式">
+        <!-- Switched to read-only text display -->
+        <el-form-item :label="$t('workflow.spel.spelExpression')">
           <span class="preview-box">
-            {{ form.viewSpel || '例如：#{@组件名.方法名(#方法参数)} 或 ${方法参数}' }}
+            {{ form.viewSpel || $t('workflow.spel.spelExpressionExample') }}
           </span>
         </el-form-item>
-        <el-form-item label="状态" prop="status">
+        <el-form-item :label="$t('workflow.spel.status')" prop="status">
           <el-radio-group v-model="form.status">
             <el-radio v-for="dict in sys_normal_disable" :key="dict.value" :value="dict.value">
               {{ dict.label }}
             </el-radio>
           </el-radio-group>
         </el-form-item>
-        <el-form-item label="备注" prop="remark">
-          <el-input v-model="form.remark" type="textarea" :rows="3" placeholder="请输入备注" />
+        <el-form-item :label="$t('workflow.spel.remark')" prop="remark">
+          <el-input v-model="form.remark" type="textarea" :rows="3" :placeholder="$t('workflow.spel.remarkPlaceholder')" />
         </el-form-item>
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button :loading="buttonLoading" type="primary" @click="submitForm">确 定</el-button>
-          <el-button @click="cancel">取 消</el-button>
+          <el-button :loading="buttonLoading" type="primary" @click="submitForm">{{ $t('action.confirm') }}</el-button>
+          <el-button @click="cancel">{{ $t('action.cancel') }}</el-button>
         </div>
       </template>
     </el-dialog>
@@ -217,7 +217,9 @@ import { useSearchToggle } from '@/hooks/form/useSearchToggle';
 import { useTableSelection } from '@/hooks/table/useTableSelection';
 import modal from '@/plugins/modal';
 import { useDict } from '@/utils/dict';
+import { useI18n } from 'vue-i18n';
 
+const { t } = useI18n();
 const { sys_show_hide, sys_normal_disable } = toRefs<any>(useDict('sys_show_hide', 'sys_normal_disable'));
 
 const spelList = ref<SpelVO[]>([]);
@@ -252,7 +254,7 @@ const data = reactive<PageData<SpelForm, SpelQuery>>({
     params: {}
   },
   rules: {
-    status: [{ required: true, message: '状态不能为空', trigger: 'change' }]
+    status: [{ required: true, message: t('workflow.spel.statusRequired'), trigger: 'change' }]
   }
 });
 
@@ -271,7 +273,7 @@ const { resetQuery } = useSearchReset({
   }
 });
 
-/** 查询流程spel表达式定义列表 */
+/** Query the process spel expression definition list */
 const getList = async () => {
   await withLoading(async () => {
     const res = await listSpel(queryParams.value);
@@ -280,33 +282,33 @@ const getList = async () => {
   });
 };
 
-/** 取消按钮 */
+/** Cancel button */
 const cancel = () => {
   closeDialog();
   resetForm();
 };
 
-/** 搜索按钮操作 */
+/** Search button action */
 const handleQuery = () => {
   queryParams.value.pageNum = 1;
   getList();
 };
 
-/** 新增按钮操作 */
+/** Add button action */
 const handleAdd = () => {
-  openDialog('添加流程spel表达式定义');
+  openDialog(t('workflow.spel.addSpel'));
 };
 
-/** 修改按钮操作 */
+/** Edit button action */
 const handleUpdate = async (row?: Partial<SpelVO>) => {
   resetForm();
   const spelId = row?.id || ids.value[0];
   const res = await getSpel(spelId);
   Object.assign(form.value, res.data);
-  showDialog('修改流程spel表达式定义');
+  showDialog(t('workflow.spel.editSpel'));
 };
 
-/** 提交按钮 */
+/** Submit button */
 const submitForm = () => {
   spelFormRef.value?.validate(async (valid: boolean) => {
     if (valid) {
@@ -317,26 +319,26 @@ const submitForm = () => {
           await addSpel(form.value);
         }
       });
-      modal.msgSuccess('操作成功');
+      modal.msgSuccess(t('workflow.spel.operationSuccess'));
       closeDialog();
       await getList();
     }
   });
 };
 
-/** 删除按钮操作 */
+/** Delete button action */
 const handleDelete = async (row?: Partial<SpelVO>) => {
   const spelIds = row?.id || ids.value;
-  await modal.confirm('是否确认删除流程spel表达式定义编号为"' + spelIds + '"的数据项？');
+  await modal.confirm(t('workflow.spel.deleteConfirm', { ids: spelIds }));
   await delSpel(spelIds);
-  modal.msgSuccess('删除成功');
+  modal.msgSuccess(t('action.deleteSuccess'));
   await getList();
 };
 
-/** 控制是否显示 viewSpel 输入框 */
+/** Controls whether the viewSpel input is shown */
 const showViewSpelInput = ref(false);
 
-/** 更新 spel 预览值并决定是否显示输入框 */
+/** Update the spel preview value and decide whether to show the input */
 const updateViewSpel = () => {
   const comp = (form.value.componentName || '').trim();
   const method = (form.value.methodName || '').trim();
@@ -347,7 +349,7 @@ const updateViewSpel = () => {
     return;
   }
 
-  // 替换变量值：只有参数存在，组件和方法都不存在
+  // Substitute variable value: only the parameter exists, neither component nor method does
   if (!comp && !method && paramStr) {
     const paramList = paramStr
       .split(',')
@@ -360,16 +362,16 @@ const updateViewSpel = () => {
     }
   }
 
-  // 如果缺少组件或方法，提示填写
+  // Prompt to fill in if the component or method is missing
   if (!comp || !method) {
-    form.value.viewSpel = '请填写组件名称和方法名';
+    form.value.viewSpel = t('workflow.spel.fillComponentAndMethod');
     return;
   }
 
   let paramList = [];
 
   if (paramStr) {
-    // 分割并过滤掉空参数
+    // split and filter out empty parameters
     paramList = paramStr
       .split(',')
       .map(p => p.trim())
@@ -381,7 +383,7 @@ const updateViewSpel = () => {
   form.value.viewSpel = `#{@${comp}.${method}${paramPart}}`;
 };
 
-/** 监听所有字段变化 */
+/** Watch all field changes */
 watch(() => [form.value.componentName, form.value.methodName, form.value.methodParams], updateViewSpel);
 
 onMounted(() => {
@@ -395,10 +397,10 @@ onMounted(() => {
   background-color: var(--el-fill-color-light);
   border-radius: 4px;
   color: var(--el-text-color-primary);
-  font-family: monospace; /* 等宽字体更清晰 */
-  white-space: nowrap; /* 禁止换行 */
-  overflow-x: auto; /* 超出宽度时显示水平滚动条 */
-  min-height: 36px; /* 与 el-input 高度对齐 */
+  font-family: monospace; /* monospace is clearer */
+  white-space: nowrap; /* disable line wrapping */
+  overflow-x: auto; /* show horizontal scrollbar when overflowing */
+  min-height: 36px; /* align with el-input height */
   line-height: 1.5;
 }
 </style>
