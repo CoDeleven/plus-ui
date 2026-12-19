@@ -4,29 +4,29 @@
       <el-card shadow="hover" class="search-panel" :class="{ 'is-collapsed': !showSearch }">
         <template #header>
           <div class="panel-heading search-panel-toggle" @click.stop="showSearch = !showSearch">
-            <div><h3>筛选条件</h3></div>
+            <div><h3>{{ $t('system.user.searchFilters') }}</h3></div>
           </div>
         </template>
         <el-form ref="queryFormRef" :model="queryParams" :inline="true" class="query-form">
-          <el-form-item label="用户名称" prop="userName">
+          <el-form-item :label="$t('system.user.username')" prop="userName">
             <el-input
               v-model="queryParams.userName"
-              placeholder="请输入用户名称"
+              :placeholder="$t('system.user.usernamePlaceholder')"
               clearable
               @keyup.enter="handleQuery"
             />
           </el-form-item>
-          <el-form-item label="手机号码" prop="phoneNumber">
+          <el-form-item :label="$t('system.user.phoneNumber')" prop="phoneNumber">
             <el-input
               v-model="queryParams.phoneNumber"
-              placeholder="请输入手机号码"
+              :placeholder="$t('system.user.phoneNumberPlaceholder')"
               clearable
               @keyup.enter="handleQuery"
             />
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-            <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+            <el-button type="primary" icon="Search" @click="handleQuery">{{ $t('action.query') }}</el-button>
+            <el-button icon="Refresh" @click="resetQuery">{{ $t('action.reset') }}</el-button>
           </el-form-item>
         </el-form>
       </el-card>
@@ -35,11 +35,11 @@
       <template #header>
         <div class="toolbar-shell">
           <div class="table-heading">
-            <h3>已授权用户</h3>
+            <h3>{{ $t('system.authUser.authorizedUsers') }}</h3>
           </div>
           <div class="toolbar-actions">
             <el-button v-hasPermi="['system:role:add']" type="primary" plain icon="Plus" @click="openSelectUser">
-              添加用户
+              {{ $t('system.authUser.addUser') }}
             </el-button>
             <el-button
               v-hasPermi="['system:role:remove']"
@@ -49,9 +49,9 @@
               :disabled="multiple"
               @click="cancelAuthUserAll"
             >
-              批量取消授权
+              {{ $t('system.authUser.batchCancelAuth') }}
             </el-button>
-            <el-button type="warning" plain icon="Close" @click="handleClose">关闭</el-button>
+            <el-button type="warning" plain icon="Close" @click="handleClose">{{ $t('system.authUser.close') }}</el-button>
             <right-toolbar v-model:show-search="showSearch" :search="false" @query-table="getList"></right-toolbar>
           </div>
         </div>
@@ -64,23 +64,23 @@
         @selection-change="handleSelectionChange"
       >
         <el-table-column type="selection" width="55" align="center" />
-        <el-table-column label="用户名称" prop="userName" :show-overflow-tooltip="true" />
-        <el-table-column label="用户昵称" prop="nickName" :show-overflow-tooltip="true" />
-        <el-table-column label="邮箱" prop="email" :show-overflow-tooltip="true" />
-        <el-table-column label="手机" prop="phoneNumber" :show-overflow-tooltip="true" />
-        <el-table-column label="状态" align="center" prop="status">
+        <el-table-column :label="$t('system.user.username')" prop="userName" :show-overflow-tooltip="true" />
+        <el-table-column :label="$t('system.user.nickname')" prop="nickName" :show-overflow-tooltip="true" />
+        <el-table-column :label="$t('system.user.email')" prop="email" :show-overflow-tooltip="true" />
+        <el-table-column :label="$t('system.user.phoneNumber')" prop="phoneNumber" :show-overflow-tooltip="true" />
+        <el-table-column :label="$t('action.status')" align="center" prop="status">
           <template #default="scope">
             <dict-tag :options="sys_normal_disable" :value="scope.row.status" />
           </template>
         </el-table-column>
-        <el-table-column label="创建时间" align="center" prop="createTime" width="180">
+        <el-table-column :label="$t('action.createTime')" align="center" prop="createTime" width="180">
           <template #default="scope">
             <span>{{ scope.row.createTime }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
+        <el-table-column :label="$t('action.operation')" align="center" class-name="small-padding fixed-width">
           <template #default="scope">
-            <el-tooltip content="取消授权" placement="top">
+            <el-tooltip :content="$t('system.authUser.cancelAuth')" placement="top">
               <el-button
                 v-hasPermi="['system:role:remove']"
                 link
@@ -117,8 +117,10 @@ import { useTableSelection } from '@/hooks/table/useTableSelection';
 import modal from '@/plugins/modal';
 import tab from '@/plugins/tab';
 import { useDict } from '@/utils/dict';
+import { useI18n } from 'vue-i18n';
 import SelectUser from './selectUser.vue';
 
+const { t } = useI18n();
 const route = useRoute();
 const { sys_normal_disable } = toRefs<any>(useDict('sys_normal_disable'));
 
@@ -139,7 +141,7 @@ const queryParams = reactive<UserQuery>({
 });
 const { ids: userIds, multiple, handleSelectionChange } = useTableSelection<UserVO>(item => item.userId);
 
-/** 查询授权用户列表 */
+/** Query authorized user list */
 const getList = async () => {
   await withLoading(async () => {
     const res = await allocatedUserList(queryParams);
@@ -147,7 +149,7 @@ const getList = async () => {
     total.value = res.data?.total;
   });
 };
-// 返回按钮
+// back button
 const handleClose = () => {
   const obj: RouteLocationNormalized = {
     path: '/system/role',
@@ -162,7 +164,7 @@ const handleClose = () => {
   };
   tab.closeOpenPage(obj as any);
 };
-/** 搜索按钮操作 */
+/** Search button action */
 const handleQuery = () => {
   queryParams.pageNum = 1;
   getList();
@@ -173,25 +175,25 @@ const { resetQuery } = useSearchReset({
     handleQuery();
   }
 });
-/** 打开授权用户表弹窗 */
+/** Open the select-user dialog */
 const openSelectUser = () => {
   selectRef.value?.show();
 };
-/** 取消授权按钮操作 */
+/** Cancel authorization button action */
 const cancelAuthUser = async (row: Partial<UserVO>) => {
-  await modal.confirm('确认要取消该用户"' + row.userName + '"角色吗？');
+  await modal.confirm(t('system.authUser.cancelAuthConfirm', { name: row.userName }));
   await authUserCancel({ userId: row.userId, roleId: queryParams.roleId });
   await getList();
-  modal.msgSuccess('取消授权成功');
+  modal.msgSuccess(t('system.authUser.cancelAuthSuccess'));
 };
-/** 批量取消授权按钮操作 */
+/** Batch cancel authorization button action */
 const cancelAuthUserAll = async () => {
   const roleId = queryParams.roleId;
   const uIds = userIds.value.join(',');
-  await modal.confirm('是否取消选中用户授权数据项?');
+  await modal.confirm(t('system.authUser.batchCancelAuthConfirm'));
   await authUserCancelAll({ roleId: roleId, userIds: uIds });
   await getList();
-  modal.msgSuccess('取消授权成功');
+  modal.msgSuccess(t('system.authUser.cancelAuthSuccess'));
 };
 
 onMounted(() => {

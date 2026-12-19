@@ -1547,6 +1547,19 @@ export default {
       addOrEditOss: "添加或修改OSS对象存储",
       deleteOssConfirm: '是否确认删除OSS对象存储编号为"{id}"的数据项?'
     },
+    authUser: {
+      authorizedUsers: "已授权用户",
+      addUser: "添加用户",
+      batchCancelAuth: "批量取消授权",
+      close: "关闭",
+      cancelAuth: "取消授权",
+      cancelAuthConfirm: '确认要取消该用户"{name}"角色吗？',
+      cancelAuthSuccess: "取消授权成功",
+      batchCancelAuthConfirm: "是否取消选中用户授权数据项?",
+      selectUser: "选择用户",
+      pleaseSelectUserToAssign: "请选择要分配的用户",
+      assignSuccess: "分配成功"
+    },
     role: {
       roleName: "角色名称",
       roleNamePlaceholder: "请输入角色名称",

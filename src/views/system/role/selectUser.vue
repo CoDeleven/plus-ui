@@ -1,28 +1,28 @@
 <template>
   <el-row>
-    <el-dialog v-model="visible" title="选择用户" width="800px" top="5vh" append-to-body class="select-user-dialog">
+    <el-dialog v-model="visible" :title="$t('system.authUser.selectUser')" width="800px" top="5vh" append-to-body class="select-user-dialog">
       <div class="p-2 select-user-shell">
         <el-card shadow="hover" class="search-panel select-user-card">
           <el-form ref="queryFormRef" :model="queryParams" :inline="true" class="query-form">
-            <el-form-item label="用户名称" prop="userName">
+            <el-form-item :label="$t('system.user.username')" prop="userName">
               <el-input
                 v-model="queryParams.userName"
-                placeholder="请输入用户名称"
+                :placeholder="$t('system.user.usernamePlaceholder')"
                 clearable
                 @keyup.enter="handleQuery"
               />
             </el-form-item>
-            <el-form-item label="手机号码" prop="phoneNumber">
+            <el-form-item :label="$t('system.user.phoneNumber')" prop="phoneNumber">
               <el-input
                 v-model="queryParams.phoneNumber"
-                placeholder="请输入手机号码"
+                :placeholder="$t('system.user.phoneNumberPlaceholder')"
                 clearable
                 @keyup.enter="handleQuery"
               />
             </el-form-item>
             <el-form-item>
-              <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-              <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+              <el-button type="primary" icon="Search" @click="handleQuery">{{ $t('action.query') }}</el-button>
+              <el-button icon="Refresh" @click="resetQuery">{{ $t('action.reset') }}</el-button>
             </el-form-item>
           </el-form>
         </el-card>
@@ -38,16 +38,16 @@
             @selection-change="handleSelectionChange"
           >
             <el-table-column type="selection" width="55"></el-table-column>
-            <el-table-column label="用户名称" prop="userName" :show-overflow-tooltip="true" />
-            <el-table-column label="用户昵称" prop="nickName" :show-overflow-tooltip="true" />
-            <el-table-column label="邮箱" prop="email" :show-overflow-tooltip="true" />
-            <el-table-column label="手机" prop="phoneNumber" :show-overflow-tooltip="true" />
-            <el-table-column label="状态" align="center" prop="status">
+            <el-table-column :label="$t('system.user.username')" prop="userName" :show-overflow-tooltip="true" />
+            <el-table-column :label="$t('system.user.nickname')" prop="nickName" :show-overflow-tooltip="true" />
+            <el-table-column :label="$t('system.user.email')" prop="email" :show-overflow-tooltip="true" />
+            <el-table-column :label="$t('system.user.phoneNumber')" prop="phoneNumber" :show-overflow-tooltip="true" />
+            <el-table-column :label="$t('action.status')" align="center" prop="status">
               <template #default="scope">
                 <dict-tag :options="sys_normal_disable" :value="scope.row.status" />
               </template>
             </el-table-column>
-            <el-table-column label="创建时间" align="center" prop="createTime" width="180">
+            <el-table-column :label="$t('action.createTime')" align="center" prop="createTime" width="180">
               <template #default="scope">
                 <span>{{ parseTime(scope.row.createTime) }}</span>
               </template>
@@ -64,8 +64,8 @@
       </div>
       <template #footer>
         <div class="dialog-footer">
-          <el-button type="primary" @click="handleSelectUser">确 定</el-button>
-          <el-button @click="visible = false">取 消</el-button>
+          <el-button type="primary" @click="handleSelectUser">{{ $t('action.confirm') }}</el-button>
+          <el-button @click="visible = false">{{ $t('action.cancel') }}</el-button>
         </div>
       </template>
     </el-dialog>
@@ -79,7 +79,9 @@ import { UserQuery } from '@/api/system/user/types';
 import modal from '@/plugins/modal';
 import { useDict } from '@/utils/dict';
 import { parseTime } from '@/utils/ruoyi';
+import { useI18n } from 'vue-i18n';
 
+const { t } = useI18n();
 const props = defineProps({
   roleId: {
     type: [Number, String],
@@ -112,49 +114,49 @@ const show = () => {
 };
 
 /**
- * 选择行
+ * Row click handler
  */
 const clickRow = (row: any) => {
-  // ele的bug
+  // Element Plus bug workaround
   tableRef.value?.toggleRowSelection(row, false);
 };
-/** 多选框选中数据 */
+/** Checkbox selection change handler */
 const handleSelectionChange = (selection: UserVO[]) => {
   userIds.value = selection.map((item: UserVO) => item.userId);
 };
 
-/** 查询数据 */
+/** Query data */
 const getList = async () => {
   const res = await unallocatedUserList(queryParams);
   userList.value = res.data?.rows;
   total.value = res.data?.total;
 };
-/** 搜索按钮操作 */
+/** Search button action */
 const handleQuery = () => {
   queryParams.pageNum = 1;
   getList();
 };
-/** 重置按钮操作 */
+/** Reset button action */
 const resetQuery = () => {
   queryFormRef.value?.resetFields();
   getList();
 };
 
 const emit = defineEmits(['ok']);
-/**选择授权用户操作 */
+/** Select and authorize users action */
 const handleSelectUser = async () => {
   const roleId = queryParams.roleId;
   const ids = userIds.value.join(',');
   if (ids == '') {
-    modal.msgError('请选择要分配的用户');
+    modal.msgError(t('system.authUser.pleaseSelectUserToAssign'));
     return;
   }
   await authUserSelectAll({ roleId, userIds: ids });
-  modal.msgSuccess('分配成功');
+  modal.msgSuccess(t('system.authUser.assignSuccess'));
   emit('ok');
   visible.value = false;
 };
-// 暴露
+// expose
 defineExpose({
   show
 });

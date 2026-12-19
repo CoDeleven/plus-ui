@@ -1547,6 +1547,19 @@ export default {
       addOrEditOss: "Add/Edit Object Storage",
       deleteOssConfirm: 'Are you sure you want to delete the OSS object with ID "{id}"?'
     },
+    authUser: {
+      authorizedUsers: "Authorized Users",
+      addUser: "Add User",
+      batchCancelAuth: "Batch Cancel Authorization",
+      close: "Close",
+      cancelAuth: "Cancel Authorization",
+      cancelAuthConfirm: 'Are you sure you want to remove the role from user "{name}"?',
+      cancelAuthSuccess: "Authorization cancelled successfully",
+      batchCancelAuthConfirm: "Are you sure you want to cancel authorization for the selected users?",
+      selectUser: "Select User",
+      pleaseSelectUserToAssign: "Please select users to assign",
+      assignSuccess: "Assigned successfully"
+    },
     role: {
       roleName: "Role Name",
       roleNamePlaceholder: "Please enter a role name",
