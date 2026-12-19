@@ -1561,6 +1561,7 @@ export default {
       assignSuccess: "分配成功"
     },
     role: {
+      roleId: "角色编号",
       roleName: "角色名称",
       roleNamePlaceholder: "请输入角色名称",
       permissionId: "权限字符",
@@ -1749,7 +1750,15 @@ export default {
       enableWord: "启用",
       disableWord: "停用",
       resetPwdPrompt: '请输入"{name}"的新密码',
-      resetPwdSuccess: "修改成功，新密码是：{password}"
+      resetPwdSuccess: "修改成功，新密码是：{password}",
+      userDetail: "用户信息详情",
+      loginAccount: "登录账号",
+      fetchUserInfoFailed: "获取用户信息失败:",
+      basicInfo: "基本信息",
+      roleInfo: "角色信息",
+      submit: "提交",
+      back: "返回",
+      authSuccess: "授权成功"
     }
   }
 };

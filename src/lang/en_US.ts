@@ -1561,6 +1561,7 @@ export default {
       assignSuccess: "Assigned successfully"
     },
     role: {
+      roleId: "Role ID",
       roleName: "Role Name",
       roleNamePlaceholder: "Please enter a role name",
       permissionId: "Permission Identifier",
@@ -1749,7 +1750,15 @@ export default {
       enableWord: "enable",
       disableWord: "disable",
       resetPwdPrompt: 'Please enter a new password for "{name}"',
-      resetPwdSuccess: "Updated successfully, new password: {password}"
+      resetPwdSuccess: "Updated successfully, new password: {password}",
+      userDetail: "User Detail",
+      loginAccount: "Login Account",
+      fetchUserInfoFailed: "Failed to fetch user info:",
+      basicInfo: "Basic Information",
+      roleInfo: "Role Information",
+      submit: "Submit",
+      back: "Back",
+      authSuccess: "Authorized successfully"
     }
   }
 };
