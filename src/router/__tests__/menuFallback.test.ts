@@ -23,7 +23,9 @@ describe('addMissingMenuPages', () => {
   it('adds only the booking pages the backend menu lacks', () => {
     expect(missingMenuPages(backend(), all).map(p => p.component)).toEqual([
       'boxhilltravel_manager/customer_user',
-      'boxhilltravel_manager/contact_us'
+      'boxhilltravel_manager/contact_us',
+      'boxhilltravel_manager/enquiry',
+      'boxhilltravel_manager/tm_proposal'
     ]);
   });
   it('adds nothing the user may not open', () => {
@@ -35,6 +37,8 @@ describe('addMissingMenuPages', () => {
     const data = backend();
     data[0].children.push({ path: 'inbox', component: 'boxhilltravel_manager/contact_us/index', meta: { title: '联系我们' } });
     data[0].children.push({ path: 'customers', component: 'boxhilltravel_manager/customer_user/index', meta: { title: '客户用户' } });
+    data[0].children.push({ path: 'enquiry', component: 'boxhilltravel_manager/enquiry/index', meta: { title: 'Enquiries' } });
+    data[0].children.push({ path: 'proposals', component: 'boxhilltravel_manager/tm_proposal/index', meta: { title: 'Proposals' } });
     expect(addMissingMenuPages(data, all)).toBe(data);
   });
   it('puts an added page in the Bookings group, where the home page finds it', () => {
@@ -45,7 +49,9 @@ describe('addMissingMenuPages', () => {
       '/travel/bookings',
       '/boxhilltravel_manager/customer_user',
       '/travel/reviews',
-      '/boxhilltravel_manager/contact_us'
+      '/boxhilltravel_manager/contact_us',
+      '/boxhilltravel_manager/enquiry',
+      '/boxhilltravel_manager/tm_proposal'
     ]);
     const withMeta = (nodes: any[]): any[] =>
       nodes.map(n => ({ ...n, meta: { ...n.meta, componentPath: n.component }, children: n.children && withMeta(n.children) }));

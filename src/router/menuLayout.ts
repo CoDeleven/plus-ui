@@ -61,7 +61,9 @@ export const MENU_GROUPS: MenuGroup[] = [
       'boxhilltravel_manager/order',
       'boxhilltravel_manager/customer_user',
       'boxhilltravel_manager/review',
-      'boxhilltravel_manager/contact_us'
+      'boxhilltravel_manager/contact_us',
+      'boxhilltravel_manager/enquiry',
+      'boxhilltravel_manager/tm_proposal'
     ]
   },
   {

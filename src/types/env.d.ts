@@ -25,6 +25,8 @@ interface ImportMetaEnv {
   VITE_APP_MESSAGE_ENABLED: string;
   VITE_APP_MESSAGE_TRANSPORT: string;
   VITE_APP_MESSAGE_PATH: string;
+  /** 'true' (dev server only): tailor-made enquiry/proposal screens use the in-browser mock API */
+  VITE_TAILOR_MADE_MOCK?: string;
 }
 interface ImportMeta {
   readonly env: ImportMetaEnv;
