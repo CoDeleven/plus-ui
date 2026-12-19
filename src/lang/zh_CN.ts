@@ -2274,7 +2274,11 @@ export default {
       leaveTimeEmpty: "请假时间不能为空",
       operationSuccess: "操作成功",
       draftSaveSuccess: "暂存成功",
-      leaveApplication: "请假申请"
+      leaveApplication: "请假申请",
+      leaveDaysPlaceholder2: "请输入请假天数",
+      to: "至",
+      leaveList: "请假列表",
+      deleteConfirm: '是否确认删除请假编号为"{ids}"的数据项？'
     },
     category: {
       categoryName: "分类名称",

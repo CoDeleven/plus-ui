@@ -2274,7 +2274,11 @@ export default {
       leaveTimeEmpty: "Leave time is required",
       operationSuccess: "Operation successful",
       draftSaveSuccess: "Saved as draft successfully",
-      leaveApplication: "Leave Application"
+      leaveApplication: "Leave Application",
+      leaveDaysPlaceholder2: "Please enter leave days",
+      to: "To",
+      leaveList: "Leave List",
+      deleteConfirm: 'Are you sure you want to delete the leave record with ID "{ids}"?'
     },
     category: {
       categoryName: "Category Name",
