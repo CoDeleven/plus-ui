@@ -2243,7 +2243,8 @@ export default {
       revoke: "Revoke",
       revokeConfirm: "Are you sure you want to revoke this document?",
       revokeSuccess: "Revoked successfully",
-      applicantRevokedProcess: "The applicant revoked the process!"
+      applicantRevokedProcess: "The applicant revoked the process!",
+      handle: "Handle"
     },
     leave: {
       processDefinition: "Process Definition",

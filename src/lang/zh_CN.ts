@@ -2243,7 +2243,8 @@ export default {
       revoke: "撤销",
       revokeConfirm: "是否确认撤销当前单据？",
       revokeSuccess: "撤销成功",
-      applicantRevokedProcess: "申请人撤销流程！"
+      applicantRevokedProcess: "申请人撤销流程！",
+      handle: "办理"
     },
     leave: {
       processDefinition: "流程定义",
