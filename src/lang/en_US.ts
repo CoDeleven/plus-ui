@@ -2220,6 +2220,24 @@ export default {
       operationSuccess: "Operation successful",
       deleteConfirm: 'Are you sure you want to delete the process spel expression definition with ID "{ids}"?',
       fillComponentAndMethod: "Please fill in the component name and method name"
+    },
+    task: {
+      allTasks: "All Tasks",
+      changeAssignee: "Change Assignee",
+      urge: "Urge",
+      waitingTasks: "Pending Tasks",
+      finishedTasks: "Finished Tasks",
+      assignee: "Assignee",
+      flowStatus: "Process Status",
+      taskStatus: "Task Status",
+      view: "View",
+      processIntervention: "Process Intervention",
+      selectUserPrompt: "Please select a user!",
+      submitConfirm: "Are you sure you want to submit?",
+      operationSuccess: "Operation successful",
+      myTasks: "My Tasks",
+      copyToMe: "Copied to Me",
+      copyTime: "Copy Time"
     }
   }
 };

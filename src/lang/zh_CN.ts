@@ -2220,6 +2220,24 @@ export default {
       operationSuccess: "操作成功",
       deleteConfirm: '是否确认删除流程spel表达式定义编号为"{ids}"的数据项？',
       fillComponentAndMethod: "请填写组件名称和方法名"
+    },
+    task: {
+      allTasks: "全部任务",
+      changeAssignee: "修改办理人",
+      urge: "催办",
+      waitingTasks: "待办任务",
+      finishedTasks: "已办任务",
+      assignee: "办理人",
+      flowStatus: "流程状态",
+      taskStatus: "任务状态",
+      view: "查看",
+      processIntervention: "流程干预",
+      selectUserPrompt: "请选择用户！",
+      submitConfirm: "是否确认提交？",
+      operationSuccess: "操作成功",
+      myTasks: "我的任务",
+      copyToMe: "抄送我的",
+      copyTime: "抄送时间"
     }
   }
 };
