@@ -2244,7 +2244,8 @@ export default {
       revokeConfirm: "Are you sure you want to revoke this document?",
       revokeSuccess: "Revoked successfully",
       applicantRevokedProcess: "The applicant revoked the process!",
-      handle: "Handle"
+      handle: "Handle",
+      copyTasks: "CC Tasks"
     },
     leave: {
       processDefinition: "Process Definition",

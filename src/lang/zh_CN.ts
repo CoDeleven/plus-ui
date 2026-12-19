@@ -2244,7 +2244,8 @@ export default {
       revokeConfirm: "是否确认撤销当前单据？",
       revokeSuccess: "撤销成功",
       applicantRevokedProcess: "申请人撤销流程！",
-      handle: "办理"
+      handle: "办理",
+      copyTasks: "抄送任务"
     },
     leave: {
       processDefinition: "流程定义",
