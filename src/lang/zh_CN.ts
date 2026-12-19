@@ -2238,6 +2238,37 @@ export default {
       myTasks: "我的任务",
       copyToMe: "抄送我的",
       copyTime: "抄送时间"
+    },
+    leave: {
+      processDefinition: "流程定义",
+      selectProcessDefinition: "选择流程定义",
+      leaveType: "请假类型",
+      selectLeaveType: "请选择请假类型",
+      leaveTime: "请假时间",
+      startTime: "开始时间",
+      endTime: "结束时间",
+      leaveDays: "请假天数",
+      leaveDaysPlaceholder: "请输入请假天数",
+      leaveReason: "请假原因",
+      leaveReasonPlaceholder: "请输入请假原因",
+      leaveTypeCasual: "事假",
+      leaveTypeCompensatory: "调休",
+      leaveTypeSick: "病假",
+      leaveTypeMarriage: "婚假",
+      flowNormal: "请假申请-普通",
+      flowExclusiveGateway: "请假申请-排他网关",
+      flowParallelGateway: "请假申请-并行网关",
+      flowCountersign: "请假申请-会签",
+      flowParallelCountersignGateway: "请假申请-并行会签网关",
+      flowExclusiveParallelCountersign: "请假申请-排他并行会签",
+      primaryKeyRequired: "主键不能为空",
+      leaveTypeRequired: "请假类型不能为空",
+      leaveTimeRequired: "请假时间不能为空",
+      leaveDaysRequired: "请假天数不能为空",
+      leaveTimeEmpty: "请假时间不能为空",
+      operationSuccess: "操作成功",
+      draftSaveSuccess: "暂存成功",
+      leaveApplication: "请假申请"
     }
   }
 };

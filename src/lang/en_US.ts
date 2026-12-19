@@ -2238,6 +2238,37 @@ export default {
       myTasks: "My Tasks",
       copyToMe: "Copied to Me",
       copyTime: "Copy Time"
+    },
+    leave: {
+      processDefinition: "Process Definition",
+      selectProcessDefinition: "Select a process definition",
+      leaveType: "Leave Type",
+      selectLeaveType: "Please select a leave type",
+      leaveTime: "Leave Time",
+      startTime: "Start Time",
+      endTime: "End Time",
+      leaveDays: "Leave Days",
+      leaveDaysPlaceholder: "Please enter the number of leave days",
+      leaveReason: "Leave Reason",
+      leaveReasonPlaceholder: "Please enter the leave reason",
+      leaveTypeCasual: "Casual Leave",
+      leaveTypeCompensatory: "Compensatory Leave",
+      leaveTypeSick: "Sick Leave",
+      leaveTypeMarriage: "Marriage Leave",
+      flowNormal: "Leave Application - Normal",
+      flowExclusiveGateway: "Leave Application - Exclusive Gateway",
+      flowParallelGateway: "Leave Application - Parallel Gateway",
+      flowCountersign: "Leave Application - Countersign",
+      flowParallelCountersignGateway: "Leave Application - Parallel Countersign Gateway",
+      flowExclusiveParallelCountersign: "Leave Application - Exclusive Parallel Countersign",
+      primaryKeyRequired: "ID is required",
+      leaveTypeRequired: "Leave type is required",
+      leaveTimeRequired: "Leave time is required",
+      leaveDaysRequired: "Leave days is required",
+      leaveTimeEmpty: "Leave time is required",
+      operationSuccess: "Operation successful",
+      draftSaveSuccess: "Saved as draft successfully",
+      leaveApplication: "Leave Application"
     }
   }
 };
