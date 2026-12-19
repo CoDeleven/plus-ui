@@ -4,34 +4,34 @@
       <el-card shadow="hover" class="search-panel" :class="{ 'is-collapsed': !showSearch }">
         <template #header>
           <div class="panel-heading search-panel-toggle" @click.stop="showSearch = !showSearch">
-            <div><h3>筛选条件</h3></div>
+            <div><h3>{{ $t('system.user.searchFilters') }}</h3></div>
           </div>
         </template>
         <el-form ref="queryFormRef" :model="queryParams" :inline="true" label-width="85px" class="query-form">
-          <el-form-item label="客户端key" prop="clientKey">
+          <el-form-item :label="$t('system.client.clientKey')" prop="clientKey">
             <el-input
               v-model="queryParams.clientKey"
-              placeholder="请输入客户端key"
+              :placeholder="$t('system.client.clientKeyPlaceholder')"
               clearable
               @keyup.enter="handleQuery"
             />
           </el-form-item>
-          <el-form-item label="客户端秘钥" prop="clientSecret">
+          <el-form-item :label="$t('system.client.clientSecret')" prop="clientSecret">
             <el-input
               v-model="queryParams.clientSecret"
-              placeholder="请输入客户端秘钥"
+              :placeholder="$t('system.client.clientSecretPlaceholder')"
               clearable
               @keyup.enter="handleQuery"
             />
           </el-form-item>
-          <el-form-item label="状态" prop="status">
-            <el-select v-model="queryParams.status" placeholder="状态" clearable>
+          <el-form-item :label="$t('action.status')" prop="status">
+            <el-select v-model="queryParams.status" :placeholder="$t('system.client.pleaseSelectStatus')" clearable>
               <el-option v-for="dict in sys_normal_disable" :key="dict.value" :label="dict.label" :value="dict.value" />
             </el-select>
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-            <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+            <el-button type="primary" icon="Search" @click="handleQuery">{{ $t('action.query') }}</el-button>
+            <el-button icon="Refresh" @click="resetQuery">{{ $t('action.reset') }}</el-button>
           </el-form-item>
         </el-form>
       </el-card>
@@ -41,11 +41,11 @@
       <template #header>
         <div class="toolbar-shell">
           <div class="table-heading">
-            <h3>客户端列表</h3>
+            <h3>{{ $t('system.client.clientList') }}</h3>
           </div>
           <div class="toolbar-actions">
             <el-button v-hasPermi="['system:client:add']" type="primary" plain icon="Plus" @click="handleAdd">
-              新增
+              {{ $t('action.add') }}
             </el-button>
             <el-button
               v-hasPermi="['system:client:edit']"
@@ -55,7 +55,7 @@
               :disabled="single"
               @click="handleUpdate()"
             >
-              修改
+              {{ $t('action.edit') }}
             </el-button>
             <el-button
               v-hasPermi="['system:client:remove']"
@@ -65,10 +65,10 @@
               :disabled="multiple"
               @click="handleDelete()"
             >
-              删除
+              {{ $t('action.delete') }}
             </el-button>
             <el-button v-hasPermi="['system:client:export']" type="warning" plain icon="Download" @click="handleExport">
-              导出
+              {{ $t('action.export') }}
             </el-button>
             <right-toolbar v-model:show-search="showSearch" :search="false" @query-table="getList"></right-toolbar>
           </div>
@@ -84,20 +84,20 @@
       >
         <el-table-column type="selection" width="55" align="center" />
         <el-table-column v-if="false" label="id" align="center" prop="id" />
-        <el-table-column label="客户端id" align="center" prop="clientId" />
-        <el-table-column label="客户端key" align="center" prop="clientKey" />
-        <el-table-column label="客户端秘钥" align="center" prop="clientSecret" />
-        <el-table-column label="授权类型" align="center">
+        <el-table-column :label="$t('system.client.clientId')" align="center" prop="clientId" />
+        <el-table-column :label="$t('system.client.clientKey')" align="center" prop="clientKey" />
+        <el-table-column :label="$t('system.client.clientSecret')" align="center" prop="clientSecret" />
+        <el-table-column :label="$t('system.client.grantType')" align="center">
           <template #default="scope">
             <dict-tag class="grant-type-tag" :options="sys_grant_type" :value="scope.row.grantTypeList" />
           </template>
         </el-table-column>
-        <el-table-column label="设备类型" align="center">
+        <el-table-column :label="$t('system.client.deviceType')" align="center">
           <template #default="scope">
             <dict-tag :options="sys_device_type" :value="scope.row.deviceType" />
           </template>
         </el-table-column>
-        <el-table-column label="白名单路径" align="center">
+        <el-table-column :label="$t('system.client.allowedPaths')" align="center">
           <template #default="scope">
             <div class="rule-tag-list">
               <el-tag
@@ -109,12 +109,12 @@
                 {{ path }}
               </el-tag>
               <span v-if="!getRuleList(scope.row.accessPathList, scope.row.accessPath).length" class="rule-empty">
-                全部路径
+                {{ $t('system.client.allPaths') }}
               </span>
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="白名单IP" align="center">
+        <el-table-column :label="$t('system.client.allowedIps')" align="center">
           <template #default="scope">
             <div class="rule-tag-list">
               <el-tag
@@ -127,14 +127,14 @@
                 {{ ip }}
               </el-tag>
               <span v-if="!getRuleList(scope.row.ipWhitelistList, scope.row.ipWhitelist).length" class="rule-empty">
-                全部IP
+                {{ $t('system.client.allIps') }}
               </span>
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="Token活跃超时时间" align="center" prop="activeTimeout" />
-        <el-table-column label="Token固定超时时间" align="center" prop="timeout" />
-        <el-table-column key="status" label="状态" align="center">
+        <el-table-column :label="$t('system.client.activeTimeout')" align="center" prop="activeTimeout" />
+        <el-table-column :label="$t('system.client.fixedTimeout')" align="center" prop="timeout" />
+        <el-table-column key="status" :label="$t('action.status')" align="center">
           <template #default="scope">
             <el-switch
               v-model="scope.row.status"
@@ -144,9 +144,9 @@
             ></el-switch>
           </template>
         </el-table-column>
-        <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
+        <el-table-column :label="$t('action.operation')" align="center" class-name="small-padding fixed-width">
           <template #default="scope">
-            <el-tooltip content="修改" placement="top">
+            <el-tooltip :content="$t('action.edit')" placement="top">
               <el-button
                 v-hasPermi="['system:client:edit']"
                 link
@@ -155,7 +155,7 @@
                 @click="handleUpdate(scope.row)"
               ></el-button>
             </el-tooltip>
-            <el-tooltip content="删除" placement="top">
+            <el-tooltip :content="$t('action.delete')" placement="top">
               <el-button
                 v-hasPermi="['system:client:remove']"
                 link
@@ -176,17 +176,17 @@
         @pagination="getList"
       />
     </el-card>
-    <!-- 添加或修改客户端管理对话框 -->
+    <!-- Add/edit client dialog -->
     <el-dialog v-model="dialog.visible" :title="dialog.title" width="760px" append-to-body>
       <el-form ref="clientFormRef" :model="form" :rules="rules" label-width="100px">
-        <el-form-item label="客户端key" prop="clientKey">
-          <el-input v-model="form.clientKey" :disabled="form.id != null" placeholder="请输入客户端key" />
+        <el-form-item :label="$t('system.client.clientKey')" prop="clientKey">
+          <el-input v-model="form.clientKey" :disabled="form.id != null" :placeholder="$t('system.client.clientKeyPlaceholder')" />
         </el-form-item>
-        <el-form-item label="客户端秘钥" prop="clientSecret">
-          <el-input v-model="form.clientSecret" :disabled="form.id != null" placeholder="请输入客户端秘钥" />
+        <el-form-item :label="$t('system.client.clientSecret')" prop="clientSecret">
+          <el-input v-model="form.clientSecret" :disabled="form.id != null" :placeholder="$t('system.client.clientSecretPlaceholder')" />
         </el-form-item>
-        <el-form-item label="授权类型" prop="grantTypeList">
-          <el-select v-model="form.grantTypeList" multiple placeholder="请输入授权类型">
+        <el-form-item :label="$t('system.client.grantType')" prop="grantTypeList">
+          <el-select v-model="form.grantTypeList" multiple :placeholder="$t('system.client.grantTypePlaceholder')">
             <el-option
               v-for="dict in sys_grant_type"
               :key="dict.value"
@@ -195,8 +195,8 @@
             ></el-option>
           </el-select>
         </el-form-item>
-        <el-form-item label="设备类型" prop="deviceType">
-          <el-select v-model="form.deviceType" placeholder="请输入设备类型">
+        <el-form-item :label="$t('system.client.deviceType')" prop="deviceType">
+          <el-select v-model="form.deviceType" :placeholder="$t('system.client.devicePlaceholder')">
             <el-option
               v-for="dict in sys_device_type"
               :key="dict.value"
@@ -208,56 +208,56 @@
         <el-form-item prop="accessPath" label-width="auto">
           <template #label>
             <span>
-              <el-tooltip content="多个路径可按换行、逗号或分号分隔；为空表示允许访问所有接口路径" placement="top">
+              <el-tooltip :content="$t('system.client.allowedPathsHint')" placement="top">
                 <el-icon><question-filled /></el-icon>
               </el-tooltip>
-              允许访问路径
+              {{ $t('system.client.allowedPathsLabel') }}
             </span>
           </template>
-          <el-input v-model="form.accessPath" type="textarea" :rows="4" placeholder="示例：/app/**" />
+          <el-input v-model="form.accessPath" type="textarea" :rows="4" :placeholder="$t('system.client.allowedPathsExample')" />
         </el-form-item>
         <el-form-item prop="ipWhitelist" label-width="auto">
           <template #label>
             <span>
               <el-tooltip
-                content="支持精确IP、通配符和CIDR；多个规则可按换行、逗号或分号分隔；为空表示允许所有IP"
+                :content="$t('system.client.ipWhitelistHint')"
                 placement="top"
               >
                 <el-icon><question-filled /></el-icon>
               </el-tooltip>
-              IP白名单
+              {{ $t('system.client.ipWhitelistLabel') }}
             </span>
           </template>
           <el-input
             v-model="form.ipWhitelist"
             type="textarea"
             :rows="4"
-            placeholder="示例：127.0.0.1&#10;192.168.*.*&#10;10.0.0.0/24"
+            placeholder="e.g.: 127.0.0.1&#10;192.168.*.*&#10;10.0.0.0/24"
           />
         </el-form-item>
         <el-form-item prop="activeTimeout" label-width="auto">
           <template #label>
             <span>
-              <el-tooltip content="指定时间无操作则过期（单位：秒），默认30分钟（1800秒）" placement="top">
+              <el-tooltip :content="$t('system.client.activeTimeoutHint')" placement="top">
                 <el-icon><question-filled /></el-icon>
               </el-tooltip>
-              Token活跃超时时间
+              {{ $t('system.client.activeTimeout') }}
             </span>
           </template>
-          <el-input v-model="form.activeTimeout" placeholder="请输入Token活跃超时时间" />
+          <el-input v-model="form.activeTimeout" :placeholder="$t('system.client.activeTimeoutPlaceholder')" />
         </el-form-item>
         <el-form-item prop="timeout" label-width="auto">
           <template #label>
             <span>
-              <el-tooltip content="指定时间必定过期（单位：秒），默认七天（604800秒）" placement="top">
+              <el-tooltip :content="$t('system.client.fixedTimeoutHint')" placement="top">
                 <el-icon><question-filled /></el-icon>
               </el-tooltip>
-              Token固定超时时间
+              {{ $t('system.client.fixedTimeout') }}
             </span>
           </template>
-          <el-input v-model="form.timeout" placeholder="请输入Token固定超时时间" />
+          <el-input v-model="form.timeout" :placeholder="$t('system.client.fixedTimeoutPlaceholder')" />
         </el-form-item>
-        <el-form-item label="状态">
+        <el-form-item :label="$t('action.status')">
           <el-radio-group v-model="form.status">
             <el-radio v-for="dict in sys_normal_disable" :key="dict.value" :value="dict.value">
               {{ dict.label }}
@@ -267,8 +267,8 @@
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button :loading="buttonLoading" type="primary" @click="submitForm">确 定</el-button>
-          <el-button @click="cancel">取 消</el-button>
+          <el-button :loading="buttonLoading" type="primary" @click="submitForm">{{ $t('action.confirm') }}</el-button>
+          <el-button @click="cancel">{{ $t('action.cancel') }}</el-button>
         </div>
       </template>
     </el-dialog>
@@ -286,7 +286,9 @@ import { useTableSelection } from '@/hooks/table/useTableSelection';
 import modal from '@/plugins/modal';
 import { useDict } from '@/utils/dict';
 import { download as requestDownload } from '@/utils/request';
+import { useI18n } from 'vue-i18n';
 
+const { t } = useI18n();
 const { sys_normal_disable } = toRefs<any>(useDict('sys_normal_disable'));
 const { sys_grant_type } = toRefs<any>(useDict('sys_grant_type'));
 const { sys_device_type } = toRefs<any>(useDict('sys_device_type'));
@@ -333,12 +335,12 @@ const data = reactive<PageData<ClientForm, ClientQuery>>({
     status: undefined
   },
   rules: {
-    id: [{ required: true, message: 'id不能为空', trigger: 'blur' }],
-    clientId: [{ required: true, message: '客户端id不能为空', trigger: 'blur' }],
-    clientKey: [{ required: true, message: '客户端key不能为空', trigger: 'blur' }],
-    clientSecret: [{ required: true, message: '客户端秘钥不能为空', trigger: 'blur' }],
-    grantTypeList: [{ required: true, message: '授权类型不能为空', trigger: 'change' }],
-    deviceType: [{ required: true, message: '设备类型不能为空', trigger: 'change' }]
+    id: [{ required: true, message: t('system.client.idRequired'), trigger: 'blur' }],
+    clientId: [{ required: true, message: t('system.client.clientIdRequired'), trigger: 'blur' }],
+    clientKey: [{ required: true, message: t('system.client.clientKeyRequired'), trigger: 'blur' }],
+    clientSecret: [{ required: true, message: t('system.client.clientSecretRequired'), trigger: 'blur' }],
+    grantTypeList: [{ required: true, message: t('system.client.grantTypeRequired'), trigger: 'change' }],
+    deviceType: [{ required: true, message: t('system.client.deviceTypeRequired'), trigger: 'change' }]
   }
 });
 
@@ -370,7 +372,7 @@ const getRuleList = (ruleList?: string[], ruleValue?: string) => {
     .filter(Boolean);
 };
 
-/** 查询客户端管理列表 */
+/** Query client list */
 const getList = async () => {
   await withLoading(async () => {
     const res = await listClient(queryParams.value);
@@ -379,33 +381,33 @@ const getList = async () => {
   });
 };
 
-/** 取消按钮 */
+/** Cancel button */
 const cancel = () => {
   closeDialog();
   resetForm();
 };
 
-/** 搜索按钮操作 */
+/** Search button action */
 const handleQuery = () => {
   queryParams.value.pageNum = 1;
   getList();
 };
 
-/** 新增按钮操作 */
+/** Add button action */
 const handleAdd = () => {
-  openDialog('添加客户端管理');
+  openDialog(t('system.client.addClient'));
 };
 
-/** 修改按钮操作 */
+/** Edit button action */
 const handleUpdate = async (row?: Partial<ClientVO>) => {
   resetForm();
   const clientId = row?.id || ids.value[0];
   const res = await getClient(clientId);
   Object.assign(form.value, res.data);
-  showDialog('修改客户端管理');
+  showDialog(t('system.client.editClient'));
 };
 
-/** 提交按钮 */
+/** Submit button */
 const submitForm = () => {
   clientFormRef.value?.validate(async (valid: boolean) => {
     if (valid) {
@@ -416,23 +418,23 @@ const submitForm = () => {
           await addClient(form.value);
         }
       });
-      modal.msgSuccess('修改成功');
+      modal.msgSuccess(t('action.editSuccess'));
       closeDialog();
       await getList();
     }
   });
 };
 
-/** 删除按钮操作 */
+/** Delete button action */
 const handleDelete = async (row?: Partial<ClientVO>) => {
   const clientIds = row?.id || ids.value;
-  await modal.confirm('是否确认删除客户端管理编号为"' + clientIds + '"的数据项？');
+  await modal.confirm(t('system.client.deleteConfirm', { id: clientIds }));
   await delClient(clientIds);
-  modal.msgSuccess('删除成功');
+  modal.msgSuccess(t('action.deleteSuccess'));
   await getList();
 };
 
-/** 导出按钮操作 */
+/** Export button action */
 const handleExport = () => {
   requestDownload(
     'system/client/export',
@@ -443,13 +445,13 @@ const handleExport = () => {
   );
 };
 
-/** 状态修改  */
+/** Change status */
 const handleStatusChange = async (row: Partial<ClientVO>) => {
-  const text = row.status === '0' ? '启用' : '停用';
+  const text = row.status === '0' ? t('system.user.enableWord') : t('system.user.disableWord');
   try {
-    await modal.confirm('确认要"' + text + '"吗?');
+    await modal.confirm(t('system.client.statusChangeConfirm', { action: text }));
     await changeStatus(row.clientId, row.status);
-    modal.msgSuccess(text + '成功');
+    modal.msgSuccess(t('action.operationSuccess'));
   } catch (err) {
     row.status = row.status === '0' ? '1' : '0';
   }
