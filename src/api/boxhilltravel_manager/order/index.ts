@@ -64,6 +64,14 @@ export const resendOrderConfirmation = (id: string | number): AxiosPromise<void>
   });
 };
 
+// Emails the customer a fresh link to pay the balance of a deposit-paid order (holidays#136).
+export const resendBalanceLink = (id: string | number): AxiosPromise<void> => {
+  return request({
+    url: '/boxhilltravel_manager/order/' + id + '/resendBalanceLink',
+    method: 'post'
+  });
+};
+
 export const cancelOrder = (id: string | number, data: OrderCancelForm): AxiosPromise<void> => {
   return request({
     url: '/boxhilltravel_manager/order/' + id + '/cancel',
