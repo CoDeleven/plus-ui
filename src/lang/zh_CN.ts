@@ -1867,7 +1867,30 @@ export default {
       pleaseEnterGenPackagePath: "请输入生成包路径",
       pleaseEnterGenModuleName: "请输入生成模块名",
       pleaseEnterGenBusinessName: "请输入生成业务名",
-      pleaseEnterGenFunctionName: "请输入生成功能名"
+      pleaseEnterGenFunctionName: "请输入生成功能名",
+      dataSource: "数据源",
+      dataSourcePlaceholder: "请选择/输入数据源名称",
+      all: "全部",
+      tableName: "表名称",
+      tableNamePlaceholder: "请输入表名称",
+      tableComment: "表描述",
+      tableCommentPlaceholder: "请输入表描述",
+      tableList: "数据表列表",
+      tableListDesc: "共 {total} 条记录，支持导入表结构、同步数据库和代码预览生成。",
+      generate: "生成",
+      import: "导入",
+      edit: "修改",
+      preview: "预览",
+      sync: "同步",
+      generateCode: "生成代码",
+      copy: "复制",
+      entity: "实体",
+      codePreview: "代码预览",
+      pleaseSelectDataToGenerate: "请选择要生成的数据",
+      syncConfirm: '确认要强制同步"{name}"表结构吗？',
+      syncSuccess: "同步成功",
+      copySuccess: "复制成功",
+      deleteConfirm: '是否确认删除表编号为"{id}"的数据项？'
     }
   }
 };

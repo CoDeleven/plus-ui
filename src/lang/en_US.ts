@@ -1867,7 +1867,30 @@ export default {
       pleaseEnterGenPackagePath: "Please enter the generation package path",
       pleaseEnterGenModuleName: "Please enter the generation module name",
       pleaseEnterGenBusinessName: "Please enter the generation business name",
-      pleaseEnterGenFunctionName: "Please enter the generation function name"
+      pleaseEnterGenFunctionName: "Please enter the generation function name",
+      dataSource: "Data Source",
+      dataSourcePlaceholder: "Please select/enter a data source name",
+      all: "All",
+      tableName: "Table Name",
+      tableNamePlaceholder: "Please enter a table name",
+      tableComment: "Table Description",
+      tableCommentPlaceholder: "Please enter a table description",
+      tableList: "Table List",
+      tableListDesc: "{total} records found. Supports importing table structures, syncing from the database, and code preview/generation.",
+      generate: "Generate",
+      import: "Import",
+      edit: "Edit",
+      preview: "Preview",
+      sync: "Sync",
+      generateCode: "Generate Code",
+      copy: "Copy",
+      entity: "Entity",
+      codePreview: "Code Preview",
+      pleaseSelectDataToGenerate: "Please select data to generate",
+      syncConfirm: 'Are you sure you want to force sync the table structure for "{name}"?',
+      syncSuccess: "Synced successfully",
+      copySuccess: "Copied successfully",
+      deleteConfirm: 'Are you sure you want to delete the table with ID "{id}"?'
     }
   }
 };
