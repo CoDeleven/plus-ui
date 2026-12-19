@@ -4,21 +4,21 @@
       <el-card shadow="hover" class="search-panel" :class="{ 'is-collapsed': !showSearch }">
         <template #header>
           <div class="panel-heading search-panel-toggle" @click.stop="showSearch = !showSearch">
-            <div><h3>筛选条件</h3></div>
+            <div><h3>{{ $t('system.user.searchFilters') }}</h3></div>
           </div>
         </template>
         <el-form ref="queryFormRef" :model="queryParams" :inline="true" class="query-form">
-          <el-form-item label="树节点名" prop="treeName">
+          <el-form-item :label="$t('demo.testTree.treeNodeName')" prop="treeName">
             <el-input
               v-model="queryParams.treeName"
-              placeholder="请输入树节点名"
+              :placeholder="$t('demo.testTree.treeNodeNamePlaceholder')"
               clearable
               @keyup.enter="handleQuery"
             />
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-            <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+            <el-button type="primary" icon="Search" @click="handleQuery">{{ $t('action.query') }}</el-button>
+            <el-button icon="Refresh" @click="resetQuery">{{ $t('action.reset') }}</el-button>
           </el-form-item>
         </el-form>
       </el-card>
@@ -28,13 +28,13 @@
       <template #header>
         <div class="toolbar-shell">
           <div class="table-heading">
-            <h3>测试树列表</h3>
+            <h3>{{ $t('demo.testTree.testTreeList') }}</h3>
           </div>
           <div class="toolbar-actions">
             <el-button v-hasPermi="['demo:tree:add']" type="primary" plain icon="Plus" @click="handleAdd()">
-              新增
+              {{ $t('action.add') }}
             </el-button>
-            <el-button type="info" plain icon="Sort" @click="handleToggleExpandAll">展开/折叠</el-button>
+            <el-button type="info" plain icon="Sort" @click="handleToggleExpandAll">{{ $t('demo.testTree.expandCollapse') }}</el-button>
             <right-toolbar v-model:show-search="showSearch" :search="false" @query-table="getList"></right-toolbar>
           </div>
         </div>
@@ -49,13 +49,13 @@
         :default-expand-all="isExpandAll"
         :tree-props="{ children: 'children', hasChildren: 'hasChildren' }"
       >
-        <el-table-column label="父id" prop="parentId" />
-        <el-table-column label="部门id" align="center" prop="deptId" />
-        <el-table-column label="用户id" align="center" prop="userId" />
-        <el-table-column label="树节点名" align="center" prop="treeName" />
-        <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
+        <el-table-column :label="$t('demo.testTree.parentId')" prop="parentId" />
+        <el-table-column :label="$t('demo.testForm.deptId')" align="center" prop="deptId" />
+        <el-table-column :label="$t('demo.testForm.userId')" align="center" prop="userId" />
+        <el-table-column :label="$t('demo.testTree.treeNodeName')" align="center" prop="treeName" />
+        <el-table-column :label="$t('action.operation')" align="center" class-name="small-padding fixed-width">
           <template #default="scope">
-            <el-tooltip content="修改" placement="top">
+            <el-tooltip :content="$t('action.edit')" placement="top">
               <el-button
                 v-hasPermi="['demo:tree:edit']"
                 link
@@ -64,10 +64,10 @@
                 @click="handleUpdate(scope.row)"
               />
             </el-tooltip>
-            <el-tooltip content="新增" placement="top">
+            <el-tooltip :content="$t('action.add')" placement="top">
               <el-button v-hasPermi="['demo:tree:add']" link type="primary" icon="Plus" @click="handleAdd(scope.row)" />
             </el-tooltip>
-            <el-tooltip content="删除" placement="top">
+            <el-tooltip :content="$t('action.delete')" placement="top">
               <el-button
                 v-hasPermi="['demo:tree:remove']"
                 link
@@ -80,33 +80,33 @@
         </el-table-column>
       </el-table>
     </el-card>
-    <!-- 添加或修改测试树对话框 -->
+    <!-- Add/edit test tree dialog -->
     <el-dialog v-model="dialog.visible" :title="dialog.title" width="500px" append-to-body>
       <el-form ref="treeFormRef" :model="form" :rules="rules" label-width="80px">
-        <el-form-item label="父id" prop="parentId">
+        <el-form-item :label="$t('demo.testTree.parentId')" prop="parentId">
           <el-tree-select
             v-model="form.parentId"
             :data="treeOptions"
             :props="{ value: 'id', label: 'treeName', children: 'children' } as any"
             value-key="id"
-            placeholder="请选择父id"
+            :placeholder="$t('demo.testTree.selectParentId')"
             check-strictly
           />
         </el-form-item>
-        <el-form-item label="部门id" prop="deptId">
-          <el-input v-model="form.deptId" placeholder="请输入部门id" />
+        <el-form-item :label="$t('demo.testForm.deptId')" prop="deptId">
+          <el-input v-model="form.deptId" :placeholder="$t('demo.testForm.deptIdPlaceholder')" />
         </el-form-item>
-        <el-form-item label="用户id" prop="userId">
-          <el-input v-model="form.userId" placeholder="请输入用户id" />
+        <el-form-item :label="$t('demo.testForm.userId')" prop="userId">
+          <el-input v-model="form.userId" :placeholder="$t('demo.testForm.userIdPlaceholder')" />
         </el-form-item>
-        <el-form-item label="值" prop="treeName">
-          <el-input v-model="form.treeName" placeholder="请输入值" />
+        <el-form-item :label="$t('demo.testForm.value')" prop="treeName">
+          <el-input v-model="form.treeName" :placeholder="$t('demo.testForm.valuePlaceholder')" />
         </el-form-item>
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button :loading="buttonLoading" type="primary" @click="submitForm">确 定</el-button>
-          <el-button @click="cancel">取 消</el-button>
+          <el-button :loading="buttonLoading" type="primary" @click="submitForm">{{ $t('action.confirm') }}</el-button>
+          <el-button @click="cancel">{{ $t('action.cancel') }}</el-button>
         </div>
       </template>
     </el-dialog>
@@ -123,6 +123,9 @@ import { useSearchToggle } from '@/hooks/form/useSearchToggle';
 import { useTreeTableExpand } from '@/hooks/tree/useTreeTableExpand';
 import modal from '@/plugins/modal';
 import { handleTree } from '@/utils/ruoyi';
+import { useI18n } from 'vue-i18n';
+
+const { t } = useI18n();
 
 type TreeOption = {
   id: number;
@@ -161,11 +164,11 @@ const data = reactive<PageData<TreeForm, TreeQuery>>({
     treeName: undefined
   },
   rules: {
-    id: [{ required: true, message: '主键不能为空', trigger: 'blur' }],
-    parentId: [{ required: true, message: '父id不能为空', trigger: 'blur' }],
-    deptId: [{ required: true, message: '部门id不能为空', trigger: 'blur' }],
-    userId: [{ required: true, message: '用户id不能为空', trigger: 'blur' }],
-    treeName: [{ required: true, message: '值不能为空', trigger: 'blur' }]
+    id: [{ required: true, message: t('demo.testForm.primaryKeyRequired'), trigger: 'blur' }],
+    parentId: [{ required: true, message: t('demo.testTree.parentIdRequired'), trigger: 'blur' }],
+    deptId: [{ required: true, message: t('demo.testForm.deptIdRequired'), trigger: 'blur' }],
+    userId: [{ required: true, message: t('demo.testForm.userIdRequired'), trigger: 'blur' }],
+    treeName: [{ required: true, message: t('demo.testForm.valueRequired'), trigger: 'blur' }]
   }
 });
 
@@ -182,7 +185,7 @@ const {
   initialFormData: initFormData
 });
 
-/** 查询测试树列表 */
+/** Query the test tree list */
 const getList = async () => {
   await withLoading(async () => {
     const res = await listTree(queryParams.value);
@@ -193,22 +196,22 @@ const getList = async () => {
   });
 };
 
-/** 查询测试树下拉树结构 */
+/** Query the test tree's dropdown tree structure */
 const getTreeselect = async () => {
   const res = await listTree();
   treeOptions.value = [];
-  const data: TreeOption = { id: 0, treeName: '顶级节点', children: [] };
+  const data: TreeOption = { id: 0, treeName: t('demo.testTree.topLevelNode'), children: [] };
   data.children = handleTree<TreeOption>(res.data, 'id', 'parentId');
   treeOptions.value.push(data);
 };
 
-// 取消按钮
+// Cancel button
 const cancel = () => {
   reset();
   closeDialog();
 };
 
-/** 搜索按钮操作 */
+/** Search button action */
 const handleQuery = () => {
   getList();
 };
@@ -221,9 +224,9 @@ const { resetQuery } = useSearchReset({
   }
 });
 
-/** 新增按钮操作 */
+/** Add button action */
 const handleAdd = (row?: Partial<TreeVO>) => {
-  openDialog('添加测试树');
+  openDialog(t('demo.testTree.addTestTree'));
   getTreeselect();
   if (row && row.id) {
     form.value.parentId = row.id;
@@ -232,7 +235,7 @@ const handleAdd = (row?: Partial<TreeVO>) => {
   }
 };
 
-/** 修改按钮操作 */
+/** Edit button action */
 const handleUpdate = async (row: Partial<TreeVO>) => {
   reset();
   await getTreeselect();
@@ -241,10 +244,10 @@ const handleUpdate = async (row: Partial<TreeVO>) => {
   }
   const res = await getTree(row.id);
   Object.assign(form.value, res.data);
-  showDialog('修改测试树');
+  showDialog(t('demo.testTree.editTestTree'));
 };
 
-/** 提交按钮 */
+/** Submit button */
 const submitForm = () => {
   treeFormRef.value?.validate(async (valid: boolean) => {
     if (valid) {
@@ -254,20 +257,20 @@ const submitForm = () => {
       } else {
         await addTree(form.value).finally(() => (buttonLoading.value = false));
       }
-      modal.msgSuccess('操作成功');
+      modal.msgSuccess(t('demo.testTree.operationSuccess'));
       closeDialog();
       await getList();
     }
   });
 };
 
-/** 删除按钮操作 */
+/** Delete button action */
 const handleDelete = async (row: Partial<TreeVO>) => {
-  await modal.confirm('是否确认删除测试树编号为"' + row.id + '"的数据项？');
+  await modal.confirm(t('demo.testTree.deleteConfirm', { id: row.id }));
   setLoading(true);
   await delTree(row.id).finally(() => setLoading(false));
   await getList();
-  modal.msgSuccess('删除成功');
+  modal.msgSuccess(t('action.deleteSuccess'));
 };
 
 onMounted(() => {

@@ -11,8 +11,8 @@ import tab from '@/plugins/tab';
 import { getToken } from '@/utils/auth';
 
 const route = useRoute();
-// definitionId为需要查询的流程定义id，
-// disabled为是否可编辑, 例如：查看的时候不可编辑，不可保存
+// definitionId is the process definition id to query,
+// disabled indicates whether it is editable, e.g. not editable or savable when viewing
 const iframeUrl = ref('');
 const baseUrl = import.meta.env.VITE_APP_BASE_API;
 
@@ -25,7 +25,7 @@ const open = async (definitionId, disabled) => {
   const url = baseUrl + `/warm-flow-ui/index.html?id=${definitionId}&onlyDesignShow=true`;
   iframeUrl.value = url + '&Authorization=Bearer ' + getToken() + '&clientid=' + import.meta.env.VITE_APP_CLIENT_ID;
 };
-/** 关闭按钮 */
+/** Close button */
 function close() {
   const obj = {
     path: '/workflow/processDefinition',
@@ -43,7 +43,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('message', onDesignerMessage);
 });
 /**
- * 对外暴露子组件方法
+ * Expose child component methods
  */
 defineExpose({
   open

@@ -6,42 +6,42 @@
           <div class="panel-heading search-panel-toggle" @click.stop="showSearch = !showSearch">
             <div>
               <span class="panel-kicker">Search Filters</span>
-              <h3>筛选条件</h3>
+              <h3>{{ $t('system.user.searchFilters') }}</h3>
             </div>
           </div>
         </template>
         <el-form ref="queryFormRef" :model="queryParams" :inline="true" class="query-form">
-          <el-form-item label="角色名称" prop="roleName">
+          <el-form-item :label="$t('system.role.roleName')" prop="roleName">
             <el-input
               v-model="queryParams.roleName"
-              placeholder="请输入角色名称"
+              :placeholder="$t('system.role.roleNamePlaceholder')"
               clearable
               @keyup.enter="handleQuery"
             />
           </el-form-item>
-          <el-form-item label="权限字符" prop="roleKey">
-            <el-input v-model="queryParams.roleKey" placeholder="请输入权限字符" clearable @keyup.enter="handleQuery" />
+          <el-form-item :label="$t('system.role.permissionId')" prop="roleKey">
+            <el-input v-model="queryParams.roleKey" :placeholder="$t('system.role.permissionIdPlaceholder')" clearable @keyup.enter="handleQuery" />
           </el-form-item>
-          <el-form-item label="状态" prop="status">
-            <el-select v-model="queryParams.status" placeholder="角色状态" clearable>
+          <el-form-item :label="$t('action.status')" prop="status">
+            <el-select v-model="queryParams.status" :placeholder="$t('system.role.roleStatus')" clearable>
               <el-option v-for="dict in sys_normal_disable" :key="dict.value" :label="dict.label" :value="dict.value" />
             </el-select>
           </el-form-item>
-          <el-form-item label="创建时间" style="width: 308px">
+          <el-form-item :label="$t('action.createTime')" style="width: 308px">
             <el-date-picker
               v-model="dateRange"
               value-format="YYYY-MM-DD HH:mm:ss"
               type="daterange"
               range-separator="-"
-              start-placeholder="开始日期"
-              end-placeholder="结束日期"
+              :start-placeholder="$t('action.startDate')"
+              :end-placeholder="$t('action.endDate')"
               :default-time="[new Date(2000, 1, 1, 0, 0, 0), new Date(2000, 1, 1, 23, 59, 59)]"
             ></el-date-picker>
           </el-form-item>
 
           <el-form-item>
-            <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-            <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+            <el-button type="primary" icon="Search" @click="handleQuery">{{ $t('action.query') }}</el-button>
+            <el-button icon="Refresh" @click="resetQuery">{{ $t('action.reset') }}</el-button>
           </el-form-item>
         </el-form>
       </el-card>
@@ -52,12 +52,12 @@
         <div class="toolbar-shell">
           <div class="table-heading">
             <span class="panel-kicker">Role Dataset</span>
-            <h3>角色列表</h3>
-            <p>共 {{ total }} 条记录，支持菜单权限、数据权限和分配用户等完整配置流程。</p>
+            <h3>{{ $t('system.role.roleList') }}</h3>
+            <p>{{ $t('system.role.roleListDesc', { total }) }}</p>
           </div>
           <div class="toolbar-actions">
             <el-button v-hasPermi="['system:role:add']" type="primary" plain icon="Plus" @click="handleAdd()">
-              新增
+              {{ $t('action.add') }}
             </el-button>
             <el-button
               v-hasPermi="['system:role:edit']"
@@ -67,7 +67,7 @@
               icon="Edit"
               @click="handleUpdate()"
             >
-              修改
+              {{ $t('action.edit') }}
             </el-button>
             <el-button
               v-hasPermi="['system:role:remove']"
@@ -77,10 +77,10 @@
               icon="Delete"
               @click="handleDelete()"
             >
-              删除
+              {{ $t('action.delete') }}
             </el-button>
             <el-button v-hasPermi="['system:role:export']" type="warning" plain icon="Download" @click="handleExport">
-              导出
+              {{ $t('action.export') }}
             </el-button>
             <right-toolbar v-model:show-search="showSearch" :search="false" @query-table="getList"></right-toolbar>
           </div>
@@ -95,11 +95,11 @@
         @selection-change="handleSelectionChange"
       >
         <el-table-column type="selection" width="55" align="center" />
-        <el-table-column v-if="false" label="角色编号" prop="roleId" width="120" />
-        <el-table-column label="角色名称" prop="roleName" :show-overflow-tooltip="true" width="150" />
-        <el-table-column label="权限字符" prop="roleKey" :show-overflow-tooltip="true" width="200" />
-        <el-table-column label="显示顺序" prop="roleSort" width="100" />
-        <el-table-column label="状态" align="center" width="100">
+        <el-table-column v-if="false" :label="$t('system.user.userId')" prop="roleId" width="120" />
+        <el-table-column :label="$t('system.role.roleName')" prop="roleName" :show-overflow-tooltip="true" width="150" />
+        <el-table-column :label="$t('system.role.permissionId')" prop="roleKey" :show-overflow-tooltip="true" width="200" />
+        <el-table-column :label="$t('system.role.roleSort')" prop="roleSort" width="100" />
+        <el-table-column :label="$t('action.status')" align="center" width="100">
           <template #default="scope">
             <el-switch
               v-model="scope.row.status"
@@ -109,15 +109,15 @@
             ></el-switch>
           </template>
         </el-table-column>
-        <el-table-column label="创建时间" align="center" prop="createTime">
+        <el-table-column :label="$t('action.createTime')" align="center" prop="createTime">
           <template #default="scope">
             <span>{{ parseTime(scope.row.createTime) }}</span>
           </template>
         </el-table-column>
 
-        <el-table-column fixed="right" label="操作" width="180">
+        <el-table-column fixed="right" :label="$t('action.operation')" width="180">
           <template #default="scope">
-            <el-tooltip v-if="scope.row.roleId !== 1761300000000000001" content="修改" placement="top">
+            <el-tooltip v-if="scope.row.roleId !== 1761300000000000001" :content="$t('action.edit')" placement="top">
               <el-button
                 v-hasPermi="['system:role:edit']"
                 link
@@ -126,7 +126,7 @@
                 @click="handleUpdate(scope.row)"
               ></el-button>
             </el-tooltip>
-            <el-tooltip v-if="scope.row.roleId !== 1761300000000000001" content="删除" placement="top">
+            <el-tooltip v-if="scope.row.roleId !== 1761300000000000001" :content="$t('action.delete')" placement="top">
               <el-button
                 v-hasPermi="['system:role:remove']"
                 link
@@ -135,7 +135,7 @@
                 @click="handleDelete(scope.row)"
               ></el-button>
             </el-tooltip>
-            <el-tooltip v-if="scope.row.roleId !== 1761300000000000001" content="分配权限" placement="top">
+            <el-tooltip v-if="scope.row.roleId !== 1761300000000000001" :content="$t('system.role.assignPermissions')" placement="top">
               <el-button
                 v-hasPermi="['system:role:edit']"
                 link
@@ -144,7 +144,7 @@
                 @click="handleDataScope(scope.row)"
               ></el-button>
             </el-tooltip>
-            <el-tooltip v-if="scope.row.roleId !== 1761300000000000001" content="分配用户" placement="top">
+            <el-tooltip v-if="scope.row.roleId !== 1761300000000000001" :content="$t('system.role.assignUsers')" placement="top">
               <el-button
                 v-hasPermi="['system:role:edit']"
                 link
@@ -170,30 +170,30 @@
       <el-form ref="roleFormRef" :model="form" :rules="rules" label-width="100px" class="dialog-grid-form">
         <el-row :gutter="16">
           <el-col :span="12">
-            <el-form-item label="角色名称" prop="roleName">
-              <el-input v-model="form.roleName" placeholder="请输入角色名称" />
+            <el-form-item :label="$t('system.role.roleName')" prop="roleName">
+              <el-input v-model="form.roleName" :placeholder="$t('system.role.roleNamePlaceholder')" />
             </el-form-item>
           </el-col>
           <el-col :span="12">
             <el-form-item prop="roleKey">
               <template #label>
                 <span>
-                  <el-tooltip content="控制器中定义的权限字符，如：@SaCheckRole('admin')" placement="top">
+                  <el-tooltip :content="$t('system.role.permissionHint')" placement="top">
                     <el-icon><question-filled /></el-icon>
                   </el-tooltip>
-                  权限字符
+                  {{ $t('system.role.permissionId') }}
                 </span>
               </template>
-              <el-input v-model="form.roleKey" placeholder="请输入权限字符" />
+              <el-input v-model="form.roleKey" :placeholder="$t('system.role.permissionIdPlaceholder')" />
             </el-form-item>
           </el-col>
           <el-col :span="12">
-            <el-form-item label="角色顺序" prop="roleSort">
+            <el-form-item :label="$t('system.role.roleSort')" prop="roleSort">
               <el-input-number v-model="form.roleSort" controls-position="right" :min="0" class="w-full" />
             </el-form-item>
           </el-col>
           <el-col :span="12">
-            <el-form-item label="状态">
+            <el-form-item :label="$t('action.status')">
               <el-radio-group v-model="form.status">
                 <el-radio v-for="dict in sys_normal_disable" :key="dict.value" :value="dict.value">
                   {{ dict.label }}
@@ -202,36 +202,36 @@
             </el-form-item>
           </el-col>
           <el-col :span="24">
-            <el-form-item label="备注">
-              <el-input v-model="form.remark" type="textarea" :rows="3" placeholder="请输入内容"></el-input>
+            <el-form-item :label="$t('action.remark')">
+              <el-input v-model="form.remark" type="textarea" :rows="3" :placeholder="$t('action.pleaseEnter')"></el-input>
             </el-form-item>
           </el-col>
         </el-row>
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button type="primary" @click="submitForm">确 定</el-button>
-          <el-button @click="cancel">取 消</el-button>
+          <el-button type="primary" @click="submitForm">{{ $t('action.confirm') }}</el-button>
+          <el-button @click="cancel">{{ $t('action.cancel') }}</el-button>
         </div>
       </template>
     </el-dialog>
 
-    <!-- 分配角色权限对话框 -->
+    <!-- Assign role permissions dialog -->
     <el-dialog v-model="openDataScope" :title="dialog.title" width="760px" append-to-body>
       <el-form ref="dataScopeRef" :model="form" label-width="90px" class="dialog-grid-form permission-dialog-form">
         <el-tabs v-model="permissionTab">
-          <el-tab-pane label="菜单权限" name="menu">
-            <el-checkbox v-model="menuExpand" @change="handleCheckedTreeExpand($event, 'menu')">展开/折叠</el-checkbox>
+          <el-tab-pane :label="$t('system.role.menuPermissions')" name="menu">
+            <el-checkbox v-model="menuExpand" @change="handleCheckedTreeExpand($event, 'menu')">{{ $t('system.role.expandCollapse') }}</el-checkbox>
             <el-checkbox v-model="menuNodeAll" @change="handleCheckedTreeNodeAll($event, 'menu')">
-              全选/全不选
+              {{ $t('system.role.selectAllNone') }}
             </el-checkbox>
             <el-checkbox v-model="form.menuCheckStrictly" @change="handleCheckedTreeConnect($event, 'menu')">
-              父子联动
+              {{ $t('system.role.parentChildLinkage') }}
             </el-checkbox>
             <div class="menu-tree-permission-wrap tree-border">
               <div class="menu-tree-header" role="row">
-                <span class="menu-tree-header-name">菜单名称</span>
-                <span class="menu-tree-header-buttons">按钮权限</span>
+                <span class="menu-tree-header-name">{{ $t('system.role.menuNameColumn') }}</span>
+                <span class="menu-tree-header-buttons">{{ $t('system.role.buttonPermissionsColumn') }}</span>
               </div>
               <el-tree
                 ref="menuRef"
@@ -253,10 +253,10 @@
                       :style="getMenuNodeLabelStyle(node.level)"
                     >
                       <span>{{ data.label }}</span>
-                      <el-tooltip v-if="isMenuPermissionHidden(data)" content="隐藏" placement="top">
+                      <el-tooltip v-if="isMenuPermissionHidden(data)" :content="$t('system.role.hidden')" placement="top">
                         <el-icon class="menu-visibility-icon"><Hide /></el-icon>
                       </el-tooltip>
-                      <el-tooltip v-if="data.disabled" content="停用" placement="top">
+                      <el-tooltip v-if="data.disabled" :content="$t('system.role.disabled')" placement="top">
                         <el-icon class="menu-disabled-icon"><CircleCloseFilled /></el-icon>
                       </el-tooltip>
                     </span>
@@ -271,7 +271,7 @@
                       >
                         <span class="menu-button-label" :class="{ 'is-disabled': button.disabled }">
                           <span>{{ button.menuName }}</span>
-                          <el-tooltip v-if="button.disabled" content="停用" placement="top">
+                          <el-tooltip v-if="button.disabled" :content="$t('system.role.disabled')" placement="top">
                             <el-icon class="menu-button-disabled-icon"><CircleCloseFilled /></el-icon>
                           </el-tooltip>
                         </span>
@@ -282,8 +282,8 @@
               </el-tree>
             </div>
           </el-tab-pane>
-          <el-tab-pane label="数据权限" name="data">
-            <el-form-item label="权限范围">
+          <el-tab-pane :label="$t('system.role.dataPermissions')" name="data">
+            <el-form-item :label="$t('system.role.permissionScope')">
               <el-select v-model="form.dataScope" @change="dataScopeSelectChange">
                 <el-option
                   v-for="item in dataScopeOptions"
@@ -293,15 +293,15 @@
                 ></el-option>
               </el-select>
             </el-form-item>
-            <el-form-item v-show="form.dataScope === '2'" label="数据权限">
+            <el-form-item v-show="form.dataScope === '2'" :label="$t('system.role.dataPermissions')">
               <el-checkbox v-model="deptExpand" @change="handleCheckedTreeExpand($event, 'dept')">
-                展开/折叠
+                {{ $t('system.role.expandCollapse') }}
               </el-checkbox>
               <el-checkbox v-model="deptNodeAll" @change="handleCheckedTreeNodeAll($event, 'dept')">
-                全选/全不选
+                {{ $t('system.role.selectAllNone') }}
               </el-checkbox>
               <el-checkbox v-model="form.deptCheckStrictly" @change="handleCheckedTreeConnect($event, 'dept')">
-                父子联动
+                {{ $t('system.role.parentChildLinkage') }}
               </el-checkbox>
               <el-tree
                 ref="deptRef"
@@ -320,8 +320,8 @@
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button type="primary" @click="submitDataScope">确 定</el-button>
-          <el-button @click="cancelDataScope">取 消</el-button>
+          <el-button type="primary" @click="submitDataScope">{{ $t('action.confirm') }}</el-button>
+          <el-button @click="cancelDataScope">{{ $t('action.cancel') }}</el-button>
         </div>
       </template>
     </el-dialog>
@@ -354,7 +354,9 @@ import modal from '@/plugins/modal';
 import { useDict } from '@/utils/dict';
 import { download as requestDownload } from '@/utils/request';
 import { parseTime } from '@/utils/ruoyi';
+import { useI18n } from 'vue-i18n';
 
+const { t } = useI18n();
 const router = useRouter();
 const { sys_normal_disable } = toRefs<any>(useDict('sys_normal_disable'));
 
@@ -393,19 +395,19 @@ const deptNodeAll = ref(false);
 const deptOptions = ref<DeptTreeOption[]>([]);
 const openDataScope = ref(false);
 /**
- * 权限分配弹窗 Tab：
- * data=数据权限，menu=菜单权限
+ * Permission assignment dialog tab:
+ * data=data permissions, menu=menu permissions
  */
 const permissionTab = ref<'data' | 'menu'>('menu');
 
-/** 数据范围选项*/
+/** Data scope options */
 const dataScopeOptions = ref([
-  { value: '1', label: '全部数据权限' },
-  { value: '2', label: '自定数据权限' },
-  { value: '3', label: '本部门数据权限' },
-  { value: '4', label: '本部门及以下数据权限' },
-  { value: '5', label: '仅本人数据权限' },
-  { value: '6', label: '部门及以下或本人数据权限' }
+  { value: '1', label: t('system.role.scopeAll') },
+  { value: '2', label: t('system.role.scopeCustom') },
+  { value: '3', label: t('system.role.scopeDept') },
+  { value: '4', label: t('system.role.scopeDeptAndBelow') },
+  { value: '5', label: t('system.role.scopeSelf') },
+  { value: '6', label: t('system.role.scopeDeptOrSelf') }
 ]);
 
 const queryFormRef = ref<ElFormInstance>();
@@ -435,7 +437,7 @@ const isPermissionChecked = (permissionId: string | number) => {
 const isMenuPermissionHidden = (menu: MenuTreeOption) => menu.visible === '1';
 
 /**
- * 基于节点层级给菜单名称增加缩进，确保按钮列始终固定对齐。
+ * Indent the menu name based on node depth so the button column always lines up.
  */
 const getMenuNodeLabelStyle = (level: number) => {
   return {
@@ -796,9 +798,9 @@ const data = reactive<PageData<RoleForm, RoleQuery>>({
     status: ''
   },
   rules: {
-    roleName: [{ required: true, message: '角色名称不能为空', trigger: 'blur' }],
-    roleKey: [{ required: true, message: '权限字符不能为空', trigger: 'blur' }],
-    roleSort: [{ required: true, message: '角色顺序不能为空', trigger: 'blur' }]
+    roleName: [{ required: true, message: t('system.role.roleNameRequired'), trigger: 'blur' }],
+    roleKey: [{ required: true, message: t('system.role.permissionIdRequired'), trigger: 'blur' }],
+    roleSort: [{ required: true, message: t('system.role.roleSortRequired'), trigger: 'blur' }]
   }
 });
 const { form, queryParams, rules } = toRefs(data);
@@ -806,7 +808,7 @@ const { ids, single, handleSelectionChange } = useTableSelection<RoleVO>(item =>
 const { dialog, openDialog, closeDialog, setTitle } = useDialogState();
 
 /**
- * 查询角色列表
+ * Query role list
  */
 const getList = () => {
   withLoading(async () => {
@@ -817,7 +819,7 @@ const getList = () => {
 };
 
 /**
- * 搜索按钮操作
+ * Search button action
  */
 const handleQuery = () => {
   queryParams.value.pageNum = 1;
@@ -835,16 +837,16 @@ const { resetQuery } = useSearchReset({
     handleQuery();
   }
 });
-/**删除按钮操作 */
+/** Delete button action */
 const handleDelete = async (row?: Partial<RoleVO>) => {
   const roleids = row?.roleId || ids.value;
-  await modal.confirm('是否确认删除角色编号为' + roleids + '数据项目');
+  await modal.confirm(t('system.role.deleteConfirm', { id: roleids }));
   await delRole(roleids);
   getList();
-  modal.msgSuccess('删除成功');
+  modal.msgSuccess(t('action.deleteSuccess'));
 };
 
-/** 导出按钮操作 */
+/** Export button action */
 const handleExport = () => {
   requestDownload(
     'system/role/export',
@@ -854,35 +856,35 @@ const handleExport = () => {
     `role_${new Date().getTime()}.xlsx`
   );
 };
-/** 角色状态修改 */
+/** Change role status */
 const handleStatusChange = async (row: Partial<RoleVO>) => {
-  const text = row.status === '0' ? '启用' : '停用';
+  const text = row.status === '0' ? t('system.user.enableWord') : t('system.user.disableWord');
   try {
-    await modal.confirm('确认要"' + text + '""' + row.roleName + '"角色吗?');
+    await modal.confirm(t('system.role.statusChangeConfirm', { action: text, name: row.roleName }));
     await changeRoleStatus(row.roleId, row.status);
-    modal.msgSuccess(text + '成功');
+    modal.msgSuccess(t('action.operationSuccess'));
   } catch {
     row.status = row.status === '0' ? '1' : '0';
   }
 };
 
-/** 分配用户 */
+/** Assign users */
 const handleAuthUser = (row: Partial<RoleVO>) => {
   router.push('/system/role-auth/user/' + row.roleId);
 };
 
-/** 所有部门节点数据 */
+/** All department node data */
 const getDeptAllCheckedKeys = (): any => {
-  // 目前被选中的部门节点
+  // currently checked department nodes
   const checkedKeys = deptRef.value?.getCheckedKeys();
-  // 半选中的部门节点
+  // half-checked department nodes
   const halfCheckedKeys = deptRef.value?.getHalfCheckedKeys();
   if (halfCheckedKeys) {
     checkedKeys?.unshift(...halfCheckedKeys);
   }
   return checkedKeys;
 };
-/** 重置新增的表单以及其他数据  */
+/** Reset the add form and other data */
 const reset = () => {
   menuRef.value?.setCheckedKeys([]);
   menuPermissionMeta.value = createEmptyMenuPermissionMeta();
@@ -898,39 +900,39 @@ const reset = () => {
   roleFormRef.value?.resetFields();
 };
 
-/** 添加角色 */
+/** Add role */
 const handleAdd = () => {
   reset();
-  setTitle('添加角色');
+  setTitle(t('system.role.addRole'));
   openDialog();
 };
-/** 修改角色 */
+/** Edit role */
 const handleUpdate = async (row?: Partial<RoleVO>) => {
   reset();
   const roleId = row?.roleId || ids.value[0];
   const { data } = await getRole(roleId);
   Object.assign(form.value, data);
   form.value.roleSort = Number(form.value.roleSort);
-  // 菜单分配已迁移到“分配权限”弹窗，这里预置已有菜单，避免基础信息保存时误清空菜单权限。
+  // Menu assignment moved to the “Assign Permissions” dialog - preload the existing menus here so saving the basic info doesn't wipe menu permissions.
   const { checkedKeys } = await getRoleMenuTreeselect(roleId);
   form.value.menuIds = checkedKeys;
-  setTitle('修改角色');
+  setTitle(t('system.role.editRole'));
   openDialog();
 };
-/** 根据角色ID查询菜单树结构 */
+/** Query the menu tree structure by role ID */
 const getRoleMenuTreeselect = (roleId: string | number) => {
   return roleMenuTreeselect(roleId).then((res): RoleMenuTree => {
     updateMenuPermissionOptions(res.data.menus);
     return res.data;
   });
 };
-/** 根据角色ID查询部门树结构 */
+/** Query the department tree structure by role ID */
 const getRoleDeptTreeSelect = async (roleId: string | number) => {
   const res = await deptTreeSelect(roleId);
   deptOptions.value = res.data.depts;
   return res.data;
 };
-/** 树权限（展开/折叠）*/
+/** Tree permission (expand/collapse) */
 const handleCheckedTreeExpand = (value: unknown, type: string) => {
   const expanded = Boolean(value);
   if (type == 'menu') {
@@ -949,7 +951,7 @@ const handleCheckedTreeExpand = (value: unknown, type: string) => {
     }
   }
 };
-/** 树权限（全选/全不选） */
+/** Tree permission (select all/none) */
 const handleCheckedTreeNodeAll = (value: any, type: string) => {
   if (type == 'menu') {
     setSelectedMenuPermissionIds(value ? collectMenuNodeIds(menuOptions.value, false) : []);
@@ -959,7 +961,7 @@ const handleCheckedTreeNodeAll = (value: any, type: string) => {
     deptRef.value?.setCheckedNodes(value ? (deptOptions.value as any) : []);
   }
 };
-/** 树权限（父子联动） */
+/** Tree permission (parent-child linkage) */
 const handleCheckedTreeConnect = async (value: any, type: string) => {
   if (type == 'menu') {
     form.value.menuCheckStrictly = value;
@@ -969,34 +971,34 @@ const handleCheckedTreeConnect = async (value: any, type: string) => {
     form.value.deptCheckStrictly = value;
   }
 };
-/** 所有菜单节点数据 */
+/** All menu node data */
 const getMenuAllCheckedKeys = (): any => {
   return normalizePermissionIds([...getCheckedMenuKeys().allCheckedKeys, ...getSelectedButtonPermissionIds()]);
 };
-/** 提交按钮 */
+/** Submit button */
 const submitForm = () => {
   roleFormRef.value?.validate(async (valid: boolean) => {
     if (valid) {
       syncFormMenuPermissionIds();
       form.value.roleId ? await updateRole(form.value) : await addRole(form.value);
-      modal.msgSuccess('操作成功');
+      modal.msgSuccess(t('action.operationSuccess'));
       closeDialog();
       getList();
     }
   });
 };
-/** 取消按钮 */
+/** Cancel button */
 const cancel = () => {
   reset();
   closeDialog();
 };
-/** 选择角色权限范围触发 */
+/** Triggered when the role's permission scope is selected */
 const dataScopeSelectChange = (value: string) => {
   if (value !== '2') {
     deptRef.value?.setCheckedKeys([]);
   }
 };
-/** 分配数据权限操作 */
+/** Assign data permissions action */
 const handleDataScope = async (row: Partial<RoleVO>) => {
   permissionTab.value = 'menu';
   const response = await getRole(row.roleId);
@@ -1004,7 +1006,7 @@ const handleDataScope = async (row: Partial<RoleVO>) => {
   const menuRes = await getRoleMenuTreeselect(row.roleId);
   const res = await getRoleDeptTreeSelect(row.roleId);
   openDataScope.value = true;
-  setTitle('分配权限');
+  setTitle(t('system.role.assignPermissionsTitle'));
   await nextTick(() => {
     initPermissionState(menuRes.checkedKeys);
     syncFormMenuPermissionIds();
@@ -1014,19 +1016,19 @@ const handleDataScope = async (row: Partial<RoleVO>) => {
     handleCheckedTreeExpand(deptExpand.value, 'dept');
   });
 };
-/** 提交按钮（数据权限） */
+/** Submit button (data permissions) */
 const submitDataScope = async () => {
   if (form.value.roleId) {
-    // 权限信息统一提交：菜单权限 + 数据权限。
+    // submit menu permissions and data permissions together
     syncFormMenuPermissionIds();
     form.value.deptIds = getDeptAllCheckedKeys();
     await updateRolePermission(form.value);
-    modal.msgSuccess('修改成功');
+    modal.msgSuccess(t('action.editSuccess'));
     openDataScope.value = false;
     getList();
   }
 };
-/** 取消按钮（数据权限）*/
+/** Cancel button (data permissions) */
 const cancelDataScope = () => {
   dataScopeRef.value?.resetFields();
   form.value = { ...initForm };
@@ -1079,7 +1081,7 @@ onMounted(() => {
     overflow: auto;
   }
 
-  /* 菜单权限：表头 + 树同一容器，滚动只发生在树区域 */
+  /* Menu permissions: header + tree share one container, only the tree area scrolls */
   .menu-tree-permission-wrap.tree-border {
     display: flex;
     flex-direction: column;

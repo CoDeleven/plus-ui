@@ -4,30 +4,30 @@
       <el-card shadow="hover" class="search-panel" :class="{ 'is-collapsed': !showSearch }">
         <template #header>
           <div class="panel-heading search-panel-toggle" @click.stop="showSearch = !showSearch">
-            <div><h3>筛选条件</h3></div>
+            <div><h3>{{ $t('system.user.searchFilters') }}</h3></div>
           </div>
         </template>
         <el-form ref="queryFormRef" :model="queryParams" :inline="true" class="query-form">
-          <el-form-item label="请假天数" prop="startLeaveDays">
+          <el-form-item :label="$t('workflow.leave.leaveDays')" prop="startLeaveDays">
             <el-input
               v-model="queryParams.startLeaveDays"
-              placeholder="请输入请假天数"
+              :placeholder="$t('workflow.leave.leaveDaysPlaceholder2')"
               clearable
               @keyup.enter="handleQuery"
             />
           </el-form-item>
-          <el-form-item prop="endLeaveDays">至</el-form-item>
+          <el-form-item prop="endLeaveDays">{{ $t('workflow.leave.to') }}</el-form-item>
           <el-form-item prop="endLeaveDays">
             <el-input
               v-model="queryParams.endLeaveDays"
-              placeholder="请输入请假天数"
+              :placeholder="$t('workflow.leave.leaveDaysPlaceholder2')"
               clearable
               @keyup.enter="handleQuery"
             />
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-            <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+            <el-button type="primary" icon="Search" @click="handleQuery">{{ $t('action.query') }}</el-button>
+            <el-button icon="Refresh" @click="resetQuery">{{ $t('action.reset') }}</el-button>
           </el-form-item>
         </el-form>
       </el-card>
@@ -37,11 +37,11 @@
       <template #header>
         <div class="toolbar-shell">
           <div class="table-heading">
-            <h3>请假列表</h3>
+            <h3>{{ $t('workflow.leave.leaveList') }}</h3>
           </div>
           <div class="toolbar-actions">
             <el-button v-hasPermi="['workflow:leave:add']" type="primary" plain icon="Plus" @click="handleAdd">
-              新增
+              {{ $t('action.add') }}
             </el-button>
             <el-button
               v-hasPermi="['workflow:leave:export']"
@@ -50,7 +50,7 @@
               icon="Download"
               @click="handleExport"
             >
-              导出
+              {{ $t('action.export') }}
             </el-button>
             <right-toolbar v-model:show-search="showSearch" :search="false" @query-table="getList"></right-toolbar>
           </div>
@@ -65,30 +65,30 @@
         @selection-change="handleSelectionChange"
       >
         <el-table-column type="selection" width="55" align="center" />
-        <el-table-column v-if="false" label="主键" align="center" prop="id" />
-        <el-table-column label="请假类型" align="center">
+        <el-table-column v-if="false" :label="$t('workflow.processDefinition.primaryKey')" align="center" prop="id" />
+        <el-table-column :label="$t('workflow.leave.leaveType')" align="center">
           <template #default="scope">
             <el-tag>{{ options.find(e => e.value === scope.row.leaveType)?.label }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="开始时间" align="center" prop="startDate">
+        <el-table-column :label="$t('workflow.leave.startTime')" align="center" prop="startDate">
           <template #default="scope">
             <span>{{ parseTime(scope.row.startDate, '{y}-{m}-{d}') }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="结束时间" align="center" prop="endDate">
+        <el-table-column :label="$t('workflow.leave.endTime')" align="center" prop="endDate">
           <template #default="scope">
             <span>{{ parseTime(scope.row.endDate, '{y}-{m}-{d}') }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="请假天数" align="center" prop="leaveDays" />
-        <el-table-column label="请假原因" align="center" prop="remark" />
-        <el-table-column align="center" label="流程状态" min-width="70">
+        <el-table-column :label="$t('workflow.leave.leaveDays')" align="center" prop="leaveDays" />
+        <el-table-column :label="$t('workflow.leave.leaveReason')" align="center" prop="remark" />
+        <el-table-column align="center" :label="$t('workflow.processInstance.processStatus')" min-width="70">
           <template #default="scope">
             <dict-tag :options="wf_business_status" :value="scope.row.status"></dict-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" align="center" width="162">
+        <el-table-column :label="$t('action.operation')" align="center" width="162">
           <template #default="scope">
             <el-row :gutter="10" class="mb8">
               <el-col
@@ -102,7 +102,7 @@
                   icon="Edit"
                   @click="handleUpdate(scope.row)"
                 >
-                  修改
+                  {{ $t('action.edit') }}
                 </el-button>
               </el-col>
               <el-col
@@ -116,13 +116,13 @@
                   icon="Delete"
                   @click="handleDelete(scope.row)"
                 >
-                  删除
+                  {{ $t('action.delete') }}
                 </el-button>
               </el-col>
             </el-row>
             <el-row :gutter="10" class="mb8">
               <el-col :span="1.5">
-                <el-button type="primary" size="small" icon="View" @click="handleView(scope.row)">查看</el-button>
+                <el-button type="primary" size="small" icon="View" @click="handleView(scope.row)">{{ $t('workflow.task.view') }}</el-button>
               </el-col>
               <el-col :span="1.5" v-if="scope.row.status === 'waiting'">
                 <el-button
@@ -131,7 +131,7 @@
                   icon="Notification"
                   @click="handleCancelProcessApply(scope.row.id)"
                 >
-                  撤销
+                  {{ $t('workflow.task.revoke') }}
                 </el-button>
               </el-col>
             </el-row>
@@ -165,7 +165,9 @@ import router from '@/router';
 import { useDict } from '@/utils/dict';
 import { download as requestDownload } from '@/utils/request';
 import { parseTime } from '@/utils/ruoyi';
+import { useI18n } from 'vue-i18n';
 
+const { t } = useI18n();
 const route = useRoute();
 const { wf_business_status } = toRefs<any>(useDict('wf_business_status'));
 const leaveList = ref<LeaveVO[]>([]);
@@ -176,19 +178,19 @@ const total = ref(0);
 const options = [
   {
     value: '1',
-    label: '事假'
+    label: t('workflow.leave.leaveTypeCasual')
   },
   {
     value: '2',
-    label: '调休'
+    label: t('workflow.leave.leaveTypeCompensatory')
   },
   {
     value: '3',
-    label: '病假'
+    label: t('workflow.leave.leaveTypeSick')
   },
   {
     value: '4',
-    label: '婚假'
+    label: t('workflow.leave.leaveTypeMarriage')
   }
 ];
 
@@ -207,7 +209,7 @@ const data = reactive<PageData<LeaveForm, LeaveQuery>>({
 
 const { queryParams } = toRefs(data);
 
-/** 查询请假列表 */
+/** Query the leave list */
 const getList = async () => {
   await withLoading(async () => {
     const res = await listLeave(queryParams.value);
@@ -216,7 +218,7 @@ const getList = async () => {
   });
 };
 
-/** 搜索按钮操作 */
+/** Search button action */
 const handleQuery = () => {
   queryParams.value.pageNum = 1;
   getList();
@@ -231,7 +233,7 @@ const { resetQuery } = useSearchReset({
   }
 });
 
-/** 新增按钮操作 */
+/** Add button action */
 const handleAdd = () => {
   tab.closePage(route);
   router.push({
@@ -242,7 +244,7 @@ const handleAdd = () => {
   });
 };
 
-/** 修改按钮操作 */
+/** Edit button action */
 const handleUpdate = (row?: Partial<LeaveVO>) => {
   tab.closePage(route);
   router.push({
@@ -254,7 +256,7 @@ const handleUpdate = (row?: Partial<LeaveVO>) => {
   });
 };
 
-/** 查看按钮操作 */
+/** View button action */
 const handleView = (row?: Partial<LeaveVO>) => {
   tab.closePage(route);
   router.push({
@@ -266,16 +268,16 @@ const handleView = (row?: Partial<LeaveVO>) => {
   });
 };
 
-/** 删除按钮操作 */
+/** Delete button action */
 const handleDelete = async (row?: Partial<LeaveVO>) => {
   const leaveIds = row?.id || ids.value;
-  await modal.confirm('是否确认删除请假编号为"' + leaveIds + '"的数据项？');
+  await modal.confirm(t('workflow.leave.deleteConfirm', { ids: leaveIds }));
   await delLeave(leaveIds);
-  modal.msgSuccess('删除成功');
+  modal.msgSuccess(t('action.deleteSuccess'));
   await getList();
 };
 
-/** 导出按钮操作 */
+/** Export button action */
 const handleExport = () => {
   requestDownload(
     'workflow/leave/export',
@@ -286,17 +288,17 @@ const handleExport = () => {
   );
 };
 
-/** 撤销按钮操作 */
+/** Revoke button action */
 const handleCancelProcessApply = async (id: string) => {
-  await modal.confirm('是否确认撤销当前单据？');
+  await modal.confirm(t('workflow.task.revokeConfirm'));
   setLoading(true);
   const data = {
     businessId: id,
-    message: '申请人撤销流程！'
+    message: t('workflow.task.applicantRevokedProcess')
   };
   await cancelProcessApply(data).finally(() => setLoading(false));
   await getList();
-  modal.msgSuccess('撤销成功');
+  modal.msgSuccess(t('workflow.task.revokeSuccess'));
 };
 onMounted(() => {
   getList();

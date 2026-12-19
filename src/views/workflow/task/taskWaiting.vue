@@ -4,27 +4,27 @@
       <el-card shadow="hover" class="search-panel" :class="{ 'is-collapsed': !showSearch }">
         <template #header>
           <div class="panel-heading search-panel-toggle" @click.stop="showSearch = !showSearch">
-            <div><h3>筛选条件</h3></div>
+            <div><h3>{{ $t('system.user.searchFilters') }}</h3></div>
           </div>
         </template>
         <el-form ref="queryFormRef" :model="queryParams" :inline="true" class="query-form">
           <el-form-item>
             <el-badge :value="userSelectCount" :max="10" class="item">
-              <el-button type="primary" @click="openUserSelect">选择申请人</el-button>
+              <el-button type="primary" @click="openUserSelect">{{ $t('workflow.processInstance.selectApplicant') }}</el-button>
             </el-badge>
           </el-form-item>
-          <el-form-item label="任务名称" prop="nodeName">
-            <el-input v-model="queryParams.nodeName" placeholder="请输入任务名称" @keyup.enter="handleQuery" />
+          <el-form-item :label="$t('workflow.processInstance.taskName')" prop="nodeName">
+            <el-input v-model="queryParams.nodeName" :placeholder="$t('workflow.processInstance.taskNamePlaceholder')" @keyup.enter="handleQuery" />
           </el-form-item>
-          <el-form-item label="流程定义名称" label-width="100" prop="flowName">
-            <el-input v-model="queryParams.flowName" placeholder="请输入流程定义名称" @keyup.enter="handleQuery" />
+          <el-form-item :label="$t('workflow.processInstance.processDefinitionName')" label-width="100" prop="flowName">
+            <el-input v-model="queryParams.flowName" :placeholder="$t('workflow.processInstance.processDefinitionNamePlaceholder')" @keyup.enter="handleQuery" />
           </el-form-item>
-          <el-form-item label="流程定义编码" label-width="100" prop="flowCode">
-            <el-input v-model="queryParams.flowCode" placeholder="请输入流程定义编码" @keyup.enter="handleQuery" />
+          <el-form-item :label="$t('workflow.processInstance.processDefinitionCode')" label-width="100" prop="flowCode">
+            <el-input v-model="queryParams.flowCode" :placeholder="$t('workflow.processInstance.processDefinitionCodePlaceholder')" @keyup.enter="handleQuery" />
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-            <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+            <el-button type="primary" icon="Search" @click="handleQuery">{{ $t('action.query') }}</el-button>
+            <el-button icon="Refresh" @click="resetQuery">{{ $t('action.reset') }}</el-button>
           </el-form-item>
         </el-form>
       </el-card>
@@ -33,7 +33,7 @@
       <template #header>
         <div class="toolbar-shell">
           <div class="table-heading">
-            <h3>待办任务</h3>
+            <h3>{{ $t('workflow.task.waitingTasks') }}</h3>
           </div>
           <div class="toolbar-actions">
             <right-toolbar v-model:show-search="showSearch" :search="false" @query-table="handleQuery"></right-toolbar>
@@ -49,43 +49,43 @@
         @selection-change="handleSelectionChange"
       >
         <el-table-column type="selection" width="55" align="center" />
-        <el-table-column align="center" type="index" label="序号" width="60"></el-table-column>
+        <el-table-column align="center" type="index" :label="$t('workflow.processInstance.serialNumber')" width="60"></el-table-column>
         <el-table-column
           :show-overflow-tooltip="true"
           prop="businessCode"
           align="center"
-          label="业务编码"
+          :label="$t('workflow.processInstance.businessCode')"
         ></el-table-column>
         <el-table-column
           :show-overflow-tooltip="true"
           prop="businessTitle"
           align="center"
-          label="业务标题"
+          :label="$t('workflow.processInstance.businessTitle')"
         ></el-table-column>
         <el-table-column
           :show-overflow-tooltip="true"
           prop="flowName"
           align="center"
-          label="流程定义名称"
+          :label="$t('workflow.processInstance.processDefinitionName')"
         ></el-table-column>
-        <el-table-column align="center" prop="flowCode" label="流程定义编码"></el-table-column>
-        <el-table-column align="center" prop="categoryName" label="流程分类"></el-table-column>
-        <el-table-column align="center" prop="nodeName" label="任务名称"></el-table-column>
-        <el-table-column align="center" prop="createByName" label="申请人"></el-table-column>
-        <el-table-column align="center" label="办理人" min-width="180">
+        <el-table-column align="center" prop="flowCode" :label="$t('workflow.processInstance.processKey')"></el-table-column>
+        <el-table-column align="center" prop="categoryName" :label="$t('workflow.processInstance.processCategory')"></el-table-column>
+        <el-table-column align="center" prop="nodeName" :label="$t('workflow.processInstance.taskName')"></el-table-column>
+        <el-table-column align="center" prop="createByName" :label="$t('workflow.processInstance.applicant')"></el-table-column>
+        <el-table-column align="center" :label="$t('workflow.task.assignee')" min-width="180">
           <template #default="scope">
             <UserNameDisplay :content="scope.row.assigneeNames" />
           </template>
         </el-table-column>
-        <el-table-column align="center" label="流程状态" prop="flowStatusName" min-width="70">
+        <el-table-column align="center" :label="$t('workflow.task.flowStatus')" prop="flowStatusName" min-width="70">
           <template #default="scope">
             <dict-tag :options="wf_business_status" :value="scope.row.flowStatus"></dict-tag>
           </template>
         </el-table-column>
-        <el-table-column align="center" prop="createTime" label="创建时间" width="160"></el-table-column>
-        <el-table-column label="操作" align="center" width="200">
+        <el-table-column align="center" prop="createTime" :label="$t('action.createTime')" width="160"></el-table-column>
+        <el-table-column :label="$t('action.operation')" align="center" width="200">
           <template #default="scope">
-            <el-button type="primary" size="small" icon="Edit" @click="handleOpen(scope.row)">办理</el-button>
+            <el-button type="primary" size="small" icon="Edit" @click="handleOpen(scope.row)">{{ $t('workflow.task.handle') }}</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -97,7 +97,7 @@
         @pagination="handleQuery"
       />
     </el-card>
-    <!-- 申请人 -->
+    <!-- Applicant -->
     <UserSelect
       ref="userSelectRef"
       :multiple="true"
@@ -125,21 +125,21 @@ import { useDict } from '@/utils/dict';
 const { wf_business_status } = toRefs<any>(useDict('wf_business_status'));
 
 const userSelectRef = ref<InstanceType<typeof UserSelect>>();
-//提交组件
+// submit component
 const queryFormRef = ref<ElFormInstance>();
 const { loading, withLoading } = useLoading(true);
 const { ids, single, multiple, handleSelectionChange } = useTableSelection<any>(item => item.id);
 const { showSearch } = useSearchToggle();
-// 总条数
+// total count
 const total = ref(0);
-// 模型定义表格数据
+// model definition table data
 const taskList = ref([]);
 
-//申请人id
+// applicant ids
 const selectUserIds = ref<Array<number | string>>([]);
-//申请人选择数量
+// applicant selection count
 const userSelectCount = ref(0);
-// 查询参数
+// query parameters
 const queryParams = ref<TaskQuery>({
   pageNum: 1,
   pageSize: 10,
@@ -166,11 +166,11 @@ const { resetQuery } = useSearchReset({
 onMounted(() => {
   getWaitingList();
 });
-/** 搜索按钮操作 */
+/** Search button action */
 const handleQuery = () => {
   getWaitingList();
 };
-//分页
+// pagination
 const getWaitingList = () => {
   withLoading(async () => {
     const resp = await pageByTaskWait(queryParams.value);
@@ -178,7 +178,7 @@ const getWaitingList = () => {
     total.value = resp.data?.total;
   });
 };
-//办理
+// handle
 const handleOpen = async (row: Partial<FlowTaskVO>) => {
   const routerJumpVo = reactive<RouterJumpVo>({
     businessId: row.businessId,
@@ -189,11 +189,11 @@ const handleOpen = async (row: Partial<FlowTaskVO>) => {
   });
   workflowCommon.routerJump(routerJumpVo);
 };
-//打开申请人选择
+// open applicant selection
 const openUserSelect = () => {
   userSelectRef.value.open();
 };
-//确认选择申请人
+// confirm applicant selection
 const userSelectCallBack = (data: UserVO[]) => {
   userSelectCount.value = 0;
   selectUserIds.value = [];

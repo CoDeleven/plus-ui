@@ -4,21 +4,21 @@
       <el-card shadow="hover" class="search-panel" :class="{ 'is-collapsed': !showSearch }">
         <template #header>
           <div class="panel-heading search-panel-toggle" @click.stop="showSearch = !showSearch">
-            <div><h3>筛选条件</h3></div>
+            <div><h3>{{ $t('system.user.searchFilters') }}</h3></div>
           </div>
         </template>
         <el-form ref="queryFormRef" :model="queryParams" :inline="true" class="query-form">
-          <el-form-item label="分类名称" prop="categoryName">
+          <el-form-item :label="$t('workflow.category.categoryName')" prop="categoryName">
             <el-input
               v-model="queryParams.categoryName"
-              placeholder="请输入分类名称"
+              :placeholder="$t('workflow.category.categoryNamePlaceholder')"
               clearable
               @keyup.enter="handleQuery"
             />
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-            <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+            <el-button type="primary" icon="Search" @click="handleQuery">{{ $t('action.query') }}</el-button>
+            <el-button icon="Refresh" @click="resetQuery">{{ $t('action.reset') }}</el-button>
           </el-form-item>
         </el-form>
       </el-card>
@@ -28,13 +28,13 @@
       <template #header>
         <div class="toolbar-shell">
           <div class="table-heading">
-            <h3>流程分类</h3>
+            <h3>{{ $t('workflow.category.processCategory') }}</h3>
           </div>
           <div class="toolbar-actions">
             <el-button type="primary" plain icon="Plus" @click="handleAdd()" v-hasPermi="['workflow:category:add']">
-              新增
+              {{ $t('action.add') }}
             </el-button>
-            <el-button type="info" plain icon="Sort" @click="handleToggleExpandAll">展开/折叠</el-button>
+            <el-button type="info" plain icon="Sort" @click="handleToggleExpandAll">{{ $t('workflow.category.expandCollapse') }}</el-button>
             <right-toolbar v-model:showSearch="showSearch" :search="false" @queryTable="getList"></right-toolbar>
           </div>
         </div>
@@ -49,12 +49,12 @@
         :default-expand-all="isExpandAll"
         :tree-props="{ children: 'children', hasChildren: 'hasChildren' }"
       >
-        <el-table-column label="分类名称" prop="categoryName" width="260" />
-        <el-table-column label="显示顺序" align="center" prop="orderNum" width="200" />
-        <el-table-column label="创建时间" align="center" prop="createTime" width="180" />
-        <el-table-column label="操作" fixed="right" align="center" class-name="small-padding fixed-width">
+        <el-table-column :label="$t('workflow.category.categoryName')" prop="categoryName" width="260" />
+        <el-table-column :label="$t('workflow.category.orderNum')" align="center" prop="orderNum" width="200" />
+        <el-table-column :label="$t('action.createTime')" align="center" prop="createTime" width="180" />
+        <el-table-column :label="$t('action.operation')" fixed="right" align="center" class-name="small-padding fixed-width">
           <template #default="scope">
-            <el-tooltip content="修改" placement="top">
+            <el-tooltip :content="$t('action.edit')" placement="top">
               <el-button
                 link
                 type="primary"
@@ -63,7 +63,7 @@
                 v-hasPermi="['workflow:category:edit']"
               />
             </el-tooltip>
-            <el-tooltip content="新增" placement="top">
+            <el-tooltip :content="$t('action.add')" placement="top">
               <el-button
                 link
                 type="primary"
@@ -72,7 +72,7 @@
                 v-hasPermi="['workflow:category:add']"
               />
             </el-tooltip>
-            <el-tooltip content="删除" placement="top">
+            <el-tooltip :content="$t('action.delete')" placement="top">
               <el-button
                 link
                 type="primary"
@@ -87,24 +87,24 @@
     </el-card>
     <el-dialog :title="dialog.title" v-model="dialog.visible" width="500px" append-to-body>
       <el-form ref="categoryFormRef" :model="form" :rules="rules" label-width="80px">
-        <el-form-item label="上级分类" prop="parentId">
+        <el-form-item :label="$t('workflow.category.parentCategory')" prop="parentId">
           <el-tree-select
             v-model="form.parentId"
             :data="categoryOptions"
             :props="{ value: 'categoryId', label: 'categoryName', children: 'children' } as any"
             value-key="categoryId"
-            placeholder="请选择上级分类"
+            :placeholder="$t('workflow.category.selectParentCategory')"
             check-strictly
           />
         </el-form-item>
         <el-row :gutter="20">
           <el-col :span="12">
-            <el-form-item label="分类名称" prop="categoryName">
-              <el-input v-model="form.categoryName" placeholder="请输入分类名称" />
+            <el-form-item :label="$t('workflow.category.categoryName')" prop="categoryName">
+              <el-input v-model="form.categoryName" :placeholder="$t('workflow.category.categoryNamePlaceholder')" />
             </el-form-item>
           </el-col>
           <el-col :span="12">
-            <el-form-item label="排序" prop="orderNum">
+            <el-form-item :label="$t('workflow.category.sort')" prop="orderNum">
               <el-input-number v-model="form.orderNum" controls-position="right" :min="0" />
             </el-form-item>
           </el-col>
@@ -112,8 +112,8 @@
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button :loading="buttonLoading" type="primary" @click="submitForm">确 定</el-button>
-          <el-button @click="cancel">取 消</el-button>
+          <el-button :loading="buttonLoading" type="primary" @click="submitForm">{{ $t('action.confirm') }}</el-button>
+          <el-button @click="cancel">{{ $t('action.cancel') }}</el-button>
         </div>
       </template>
     </el-dialog>
@@ -130,6 +130,9 @@ import { useSearchToggle } from '@/hooks/form/useSearchToggle';
 import { useTreeTableExpand } from '@/hooks/tree/useTreeTableExpand';
 import modal from '@/plugins/modal';
 import { handleTree } from '@/utils/ruoyi';
+import { useI18n } from 'vue-i18n';
+
+const { t } = useI18n();
 
 type CategoryOption = {
   categoryId: number;
@@ -164,9 +167,9 @@ const data = reactive<PageData<CategoryForm, CategoryQuery>>({
     categoryName: undefined
   },
   rules: {
-    categoryId: [{ required: true, message: '流程分类ID不能为空', trigger: 'blur' }],
-    parentId: [{ required: true, message: '请选择上级分类', trigger: 'change' }],
-    categoryName: [{ required: true, message: '请输入分类名称', trigger: 'blur' }]
+    categoryId: [{ required: true, message: t('workflow.category.categoryIdRequired'), trigger: 'blur' }],
+    parentId: [{ required: true, message: t('workflow.category.parentIdRequired'), trigger: 'change' }],
+    categoryName: [{ required: true, message: t('workflow.category.categoryNameRequired'), trigger: 'blur' }]
   }
 });
 
@@ -183,7 +186,7 @@ const {
   initialFormData: initFormData
 });
 
-/** 查询流程分类列表 */
+/** Query the process category list */
 const getList = async () => {
   await withLoading(async () => {
     const res = await listCategory(queryParams.value);
@@ -194,24 +197,24 @@ const getList = async () => {
   });
 };
 
-/** 查询流程分类下拉树结构 */
+/** Query the process category dropdown tree structure */
 const getTreeselect = async () => {
   const res = await listCategory();
   categoryOptions.value = [];
-  // 处理树形数据
+  // process the tree data
   const data = handleTree<CategoryOption>(res.data, 'categoryId', 'parentId');
   if (data) {
-    categoryOptions.value = data; // 将处理后的树形数据赋值
+    categoryOptions.value = data; // assign the processed tree data
   }
 };
 
-// 取消按钮
+// cancel button
 const cancel = () => {
   reset();
   closeDialog();
 };
 
-/** 搜索按钮操作 */
+/** Search button action */
 const handleQuery = () => {
   getList();
 };
@@ -224,9 +227,9 @@ const { resetQuery } = useSearchReset({
   }
 });
 
-/** 新增按钮操作 */
+/** Add button action */
 const handleAdd = (row?: Partial<CategoryVO>) => {
-  openDialog('添加流程分类');
+  openDialog(t('workflow.category.addCategory'));
   getTreeselect();
   if (row?.categoryId) {
     form.value.parentId = row.categoryId;
@@ -235,7 +238,7 @@ const handleAdd = (row?: Partial<CategoryVO>) => {
   }
 };
 
-/** 修改按钮操作 */
+/** Edit button action */
 const handleUpdate = async (row: Partial<CategoryVO>) => {
   reset();
   await getTreeselect();
@@ -244,10 +247,10 @@ const handleUpdate = async (row: Partial<CategoryVO>) => {
   }
   const res = await getCategory(row.categoryId);
   Object.assign(form.value, res.data);
-  showDialog('修改流程分类');
+  showDialog(t('workflow.category.editCategory'));
 };
 
-/** 提交按钮 */
+/** Submit button */
 const submitForm = () => {
   categoryFormRef.value?.validate(async (valid: boolean) => {
     if (valid) {
@@ -257,20 +260,20 @@ const submitForm = () => {
       } else {
         await addCategory(form.value).finally(() => (buttonLoading.value = false));
       }
-      modal.msgSuccess('操作成功');
+      modal.msgSuccess(t('workflow.category.operationSuccess'));
       closeDialog();
       getList();
     }
   });
 };
 
-/** 删除按钮操作 */
+/** Delete button action */
 const handleDelete = async (row: Partial<CategoryVO>) => {
-  await modal.confirm('是否确认删除"' + row.categoryName + '"的分类？');
+  await modal.confirm(t('workflow.category.deleteConfirm', { name: row.categoryName }));
   setLoading(true);
   await delCategory(row.categoryId).finally(() => setLoading(false));
   await getList();
-  modal.msgSuccess('删除成功');
+  modal.msgSuccess(t('action.deleteSuccess'));
 };
 
 onMounted(() => {

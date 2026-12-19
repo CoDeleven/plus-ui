@@ -1,8 +1,8 @@
 <template>
   <div class="p-2">
     <el-card shadow="never">
-      <!-- mode用于直接后端发起流程 不同接口实现方式可查看具体后端代码 -->
-      <!-- 默认前端发起 前端发起更多样性 比如可以选审批人 选抄送人 上传附件等等 后端发起需要用户自行编写代码传这些参数 -->
+      <!-- mode is used to start the process directly from the backend; see the specific backend code for different implementations -->
+      <!-- By default the process is started from the frontend. Starting from the frontend offers more variety, e.g. selecting approvers, CC recipients, uploading attachments, etc. Starting from the backend requires the user to write code to pass these parameters -->
       <approvalButton
         @submitForm="submitForm"
         @approvalVerifyOpen="approvalVerifyOpen"
@@ -23,39 +23,39 @@
         :rules="rules"
         label-width="80px"
       >
-        <el-form-item label="流程定义" v-if="routeParams.type === 'add'">
-          <el-select v-model="flowCode" placeholder="选择流程定义" style="width: 100%">
+        <el-form-item :label="$t('workflow.leave.processDefinition')" v-if="routeParams.type === 'add'">
+          <el-select v-model="flowCode" :placeholder="$t('workflow.leave.selectProcessDefinition')" style="width: 100%">
             <el-option v-for="item in flowCodeOptions" :key="item.value" :label="item.label" :value="item.value" />
           </el-select>
         </el-form-item>
-        <el-form-item label="请假类型" prop="leaveType">
-          <el-select v-model="form.leaveType" placeholder="请选择请假类型" style="width: 100%">
+        <el-form-item :label="$t('workflow.leave.leaveType')" prop="leaveType">
+          <el-select v-model="form.leaveType" :placeholder="$t('workflow.leave.selectLeaveType')" style="width: 100%">
             <el-option v-for="item in options" :key="item.value" :label="item.label" :value="item.value" />
           </el-select>
         </el-form-item>
-        <el-form-item label="请假时间" required>
+        <el-form-item :label="$t('workflow.leave.leaveTime')" required>
           <el-date-picker
             v-model="leaveTime"
             value-format="YYYY-MM-DD HH:mm:ss"
             type="daterange"
             range-separator="To"
-            start-placeholder="开始时间"
-            end-placeholder="结束时间"
+            :start-placeholder="$t('workflow.leave.startTime')"
+            :end-placeholder="$t('workflow.leave.endTime')"
             :default-time="[new Date(2000, 1, 1, 0, 0, 0), new Date(2000, 1, 1, 23, 59, 59)]"
             @change="changeLeaveTime()"
           />
         </el-form-item>
-        <el-form-item label="请假天数" prop="leaveDays">
-          <el-input v-model="form.leaveDays" disabled type="number" placeholder="请输入请假天数" />
+        <el-form-item :label="$t('workflow.leave.leaveDays')" prop="leaveDays">
+          <el-input v-model="form.leaveDays" disabled type="number" :placeholder="$t('workflow.leave.leaveDaysPlaceholder')" />
         </el-form-item>
-        <el-form-item label="请假原因" prop="remark">
-          <el-input v-model="form.remark" type="textarea" :rows="3" placeholder="请输入请假原因" />
+        <el-form-item :label="$t('workflow.leave.leaveReason')" prop="remark">
+          <el-input v-model="form.remark" type="textarea" :rows="3" :placeholder="$t('workflow.leave.leaveReasonPlaceholder')" />
         </el-form-item>
       </el-form>
     </el-card>
-    <!-- 提交组件 -->
+    <!-- Submit component -->
     <submitVerify ref="submitVerifyRef" :task-variables="taskVariables" @submit-callback="submitCallback" />
-    <!-- 审批记录 -->
+    <!-- Approval record -->
     <approvalRecord ref="approvalRecordRef" />
   </div>
 </template>
@@ -72,64 +72,66 @@ import SubmitVerify from '@/components/Process/submitVerify.vue';
 import modal from '@/plugins/modal';
 import tab from '@/plugins/tab';
 import router from '@/router';
+import { useI18n } from 'vue-i18n';
 
+const { t } = useI18n();
 const route = useRoute();
 
 const buttonLoading = ref(false);
 const loading = ref(true);
 const leaveTime = ref<Array<string>>([]);
-//路由参数
+// route parameters
 const routeParams = ref<Record<string, any>>({});
 const options = [
   {
     value: '1',
-    label: '事假'
+    label: t('workflow.leave.leaveTypeCasual')
   },
   {
     value: '2',
-    label: '调休'
+    label: t('workflow.leave.leaveTypeCompensatory')
   },
   {
     value: '3',
-    label: '病假'
+    label: t('workflow.leave.leaveTypeSick')
   },
   {
     value: '4',
-    label: '婚假'
+    label: t('workflow.leave.leaveTypeMarriage')
   }
 ];
 const flowCodeOptions = [
   {
     value: 'leave1',
-    label: '请假申请-普通'
+    label: t('workflow.leave.flowNormal')
   },
   {
     value: 'leave2',
-    label: '请假申请-排他网关'
+    label: t('workflow.leave.flowExclusiveGateway')
   },
   {
     value: 'leave3',
-    label: '请假申请-并行网关'
+    label: t('workflow.leave.flowParallelGateway')
   },
   {
     value: 'leave4',
-    label: '请假申请-会签'
+    label: t('workflow.leave.flowCountersign')
   },
   {
     value: 'leave5',
-    label: '请假申请-并行会签网关'
+    label: t('workflow.leave.flowParallelCountersignGateway')
   },
   {
     value: 'leave6',
-    label: '请假申请-排他并行会签'
+    label: t('workflow.leave.flowExclusiveParallelCountersign')
   }
 ];
-// 自定义流程可不选择 直接填写flowCode 例如 'leave1'
+// custom processes may skip selection and just set flowCode directly, e.g. 'leave1'
 const flowCode = ref<string>('leave1');
 
-//提交组件
+// submit component
 const submitVerifyRef = ref<InstanceType<typeof SubmitVerify>>();
-//审批记录组件
+// approval record component
 const approvalRecordRef = ref<InstanceType<typeof ApprovalRecord>>();
 
 const leaveFormRef = ref<ElFormInstance>();
@@ -161,16 +163,16 @@ const data = reactive<PageData<LeaveForm, LeaveQuery>>({
     endLeaveDays: undefined
   },
   rules: {
-    id: [{ required: true, message: '主键不能为空', trigger: 'blur' }],
-    leaveType: [{ required: true, message: '请假类型不能为空', trigger: 'blur' }],
-    leaveTime: [{ required: true, message: '请假时间不能为空', trigger: 'blur' }],
-    leaveDays: [{ required: true, message: '请假天数不能为空', trigger: 'blur' }]
+    id: [{ required: true, message: t('workflow.leave.primaryKeyRequired'), trigger: 'blur' }],
+    leaveType: [{ required: true, message: t('workflow.leave.leaveTypeRequired'), trigger: 'blur' }],
+    leaveTime: [{ required: true, message: t('workflow.leave.leaveTimeRequired'), trigger: 'blur' }],
+    leaveDays: [{ required: true, message: t('workflow.leave.leaveDaysRequired'), trigger: 'blur' }]
   }
 });
 
 const { form, rules } = toRefs(data);
 
-/** 表单重置 */
+/** Reset the form */
 const reset = () => {
   form.value = { ...initFormData };
   leaveTime.value = [];
@@ -183,7 +185,7 @@ const changeLeaveTime = () => {
   const diffInMilliseconds = endDate - startDate;
   form.value.leaveDays = Math.floor(diffInMilliseconds / (1000 * 60 * 60 * 24)) + 1;
 };
-/** 获取详情 */
+/** Fetch details */
 const getInfo = () => {
   loading.value = true;
   buttonLoading.value = false;
@@ -198,10 +200,10 @@ const getInfo = () => {
   });
 };
 
-/** 提交按钮 */
+/** Submit button */
 const submitForm = (status: string, mode: boolean) => {
   if (leaveTime.value.length === 0) {
-    modal.msgError('请假时间不能为空');
+    modal.msgError(t('workflow.leave.leaveTimeEmpty'));
     return;
   }
   try {
@@ -210,12 +212,12 @@ const submitForm = (status: string, mode: boolean) => {
       form.value.endDate = leaveTime.value[1];
       if (valid) {
         buttonLoading.value = true;
-        // 设置后端发起和不等于草稿状态 直接走流程发起
+        // when starting from the backend and not in draft status, start the process directly
         if (mode && status != 'draft') {
           const res = await submitAndFlowStart(form.value).finally(() => (buttonLoading.value = false));
           form.value = res.data;
           buttonLoading.value = false;
-          modal.msgSuccess('操作成功');
+          modal.msgSuccess(t('workflow.leave.operationSuccess'));
           tab.closePage(route);
           router.go(-1);
         } else {
@@ -228,7 +230,7 @@ const submitForm = (status: string, mode: boolean) => {
           form.value = res.data;
           if (status === 'draft') {
             buttonLoading.value = false;
-            modal.msgSuccess('暂存成功');
+            modal.msgSuccess(t('workflow.leave.draftSaveSuccess'));
             tab.closePage(route);
             router.go(-1);
           } else {
@@ -242,21 +244,21 @@ const submitForm = (status: string, mode: boolean) => {
   }
 };
 
-//提交申请
+// submit application
 const handleStartWorkFlow = async (data: LeaveForm) => {
   try {
     submitFormData.value.flowCode = flowCode.value;
     submitFormData.value.businessId = data.id;
-    //流程变量
+    // process variables
     taskVariables.value = {
-      // leave2/6 使用的流程变量
+      // process variables used by leave2/6
       leaveDays: data.leaveDays,
-      // leave4/5 使用的流程变量
+      // process variables used by leave4/5
       userList: ['1', '3', '4']
     };
-    //流程实例业务扩展字段
+    // process instance business extension fields
     bizExt.value = {
-      businessTitle: '请假申请',
+      businessTitle: t('workflow.leave.leaveApplication'),
       businessCode: data.applyCode
     };
     submitFormData.value.variables = taskVariables.value;
@@ -270,16 +272,16 @@ const handleStartWorkFlow = async (data: LeaveForm) => {
     buttonLoading.value = false;
   }
 };
-//审批记录
+// approval record
 const handleApprovalRecord = () => {
   approvalRecordRef.value.init(form.value.id);
 };
-//提交回调
+// submit callback
 const submitCallback = async () => {
   await tab.closePage(route);
   router.go(-1);
 };
-//审批
+// approval
 const approvalVerifyOpen = async () => {
   submitVerifyRef.value.openDialog(routeParams.value.taskId);
 };

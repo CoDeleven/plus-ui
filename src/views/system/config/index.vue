@@ -6,30 +6,30 @@
           <div class="panel-heading search-panel-toggle" @click.stop="showSearch = !showSearch">
             <div>
               <span class="panel-kicker">Search Filters</span>
-              <h3>筛选条件</h3>
+              <h3>{{ $t('system.user.searchFilters') }}</h3>
             </div>
           </div>
         </template>
         <el-form ref="queryFormRef" :model="queryParams" :inline="true" class="query-form">
-          <el-form-item label="参数名称" prop="configName">
+          <el-form-item :label="$t('system.config.configName')" prop="configName">
             <el-input
               v-model="queryParams.configName"
-              placeholder="请输入参数名称"
+              :placeholder="$t('system.config.configNamePlaceholder')"
               clearable
               @keyup.enter="handleQuery"
             />
           </el-form-item>
-          <el-form-item label="参数键名" prop="configKey">
+          <el-form-item :label="$t('system.config.configKey')" prop="configKey">
             <el-input
               v-model="queryParams.configKey"
-              placeholder="请输入参数键名"
+              :placeholder="$t('system.config.configKeyPlaceholder')"
               clearable
               @keyup.enter="handleQuery"
             />
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-            <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+            <el-button type="primary" icon="Search" @click="handleQuery">{{ $t('action.query') }}</el-button>
+            <el-button icon="Refresh" @click="resetQuery">{{ $t('action.reset') }}</el-button>
           </el-form-item>
         </el-form>
       </el-card>
@@ -40,15 +40,15 @@
         <div class="toolbar-shell">
           <div class="table-heading">
             <span class="panel-kicker">Config Dataset</span>
-            <h3>参数列表</h3>
-            <p>共 {{ total }} 条记录，支持键值维护、导出和缓存刷新。</p>
+            <h3>{{ $t('system.config.configList') }}</h3>
+            <p>{{ $t('system.config.configListDesc', { total }) }}</p>
           </div>
           <div class="toolbar-actions">
             <el-button v-hasPermi="['system:config:add']" type="primary" plain icon="Plus" @click="handleAdd">
-              新增
+              {{ $t('action.add') }}
             </el-button>
             <el-button v-hasPermi="['system:config:export']" type="warning" plain icon="Download" @click="handleExport">
-              导出
+              {{ $t('action.export') }}
             </el-button>
             <el-button
               v-hasPermi="['system:config:remove']"
@@ -57,7 +57,7 @@
               icon="Refresh"
               @click="handleRefreshCache"
             >
-              刷新缓存
+              {{ $t('system.config.refreshCache') }}
             </el-button>
             <right-toolbar v-model:show-search="showSearch" :search="false" @query-table="getList"></right-toolbar>
           </div>
@@ -66,33 +66,33 @@
 
       <div class="config-body">
         <el-tabs v-model="activeTab" tab-position="left" class="config-tabs" @tab-change="handleTabChange">
-          <el-tab-pane label="全部" name="" />
-          <el-tab-pane label="系统内置" name="Y" />
-          <el-tab-pane label="自定义配置" name="N" />
+          <el-tab-pane :label="$t('system.config.all')" name="" />
+          <el-tab-pane :label="$t('system.config.systemBuiltin')" name="Y" />
+          <el-tab-pane :label="$t('system.config.customConfig')" name="N" />
         </el-tabs>
 
         <div class="config-content">
           <el-table :data="configList" :border="false">
-            <el-table-column label="参数名称" prop="configName" min-width="160" />
-            <el-table-column label="参数键名" prop="configKey" min-width="160" />
-            <el-table-column label="参数键值" min-width="160">
+            <el-table-column :label="$t('system.config.configName')" prop="configName" min-width="160" />
+            <el-table-column :label="$t('system.config.configKey')" prop="configKey" min-width="160" />
+            <el-table-column :label="$t('system.config.configValue')" min-width="160">
               <template #default="{ row }">
                 <el-input
                   v-model="row.configValue"
-                  placeholder="请输入参数键值"
+                  :placeholder="$t('system.config.configValuePlaceholder')"
                   @blur="handleInlineSave(row)"
                   @keyup.enter="handleInlineSave(row)"
                 />
               </template>
             </el-table-column>
-            <el-table-column label="备注" prop="remark" min-width="180" show-overflow-tooltip>
+            <el-table-column :label="$t('action.remark')" prop="remark" min-width="180" show-overflow-tooltip>
               <template #default="{ row }">
                 {{ row.remark || '-' }}
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="80" align="center">
+            <el-table-column :label="$t('action.operation')" width="80" align="center">
               <template #default="{ row }">
-                <el-tooltip content="修改" placement="top">
+                <el-tooltip :content="$t('action.edit')" placement="top">
                   <el-button
                     v-hasPermi="['system:config:edit']"
                     link
@@ -101,7 +101,7 @@
                     @click="handleUpdate(row)"
                   ></el-button>
                 </el-tooltip>
-                <el-tooltip content="删除" placement="top">
+                <el-tooltip :content="$t('action.delete')" placement="top">
                   <el-button
                     v-hasPermi="['system:config:remove']"
                     link
@@ -124,31 +124,31 @@
       </div>
     </el-card>
 
-    <!-- 添加或修改参数配置对话框 -->
+    <!-- Add/edit parameter dialog -->
     <el-dialog v-model="dialog.visible" :title="dialog.title" width="500px" append-to-body>
       <el-form ref="configFormRef" :model="form" :rules="rules" label-width="80px">
-        <el-form-item label="参数名称" prop="configName">
-          <el-input v-model="form.configName" placeholder="请输入参数名称" />
+        <el-form-item :label="$t('system.config.configName')" prop="configName">
+          <el-input v-model="form.configName" :placeholder="$t('system.config.configNamePlaceholder')" />
         </el-form-item>
-        <el-form-item label="参数键名" prop="configKey">
-          <el-input v-model="form.configKey" placeholder="请输入参数键名" />
+        <el-form-item :label="$t('system.config.configKey')" prop="configKey">
+          <el-input v-model="form.configKey" :placeholder="$t('system.config.configKeyPlaceholder')" />
         </el-form-item>
-        <el-form-item label="参数键值" prop="configValue">
-          <el-input v-model="form.configValue" type="textarea" placeholder="请输入参数键值" />
+        <el-form-item :label="$t('system.config.configValue')" prop="configValue">
+          <el-input v-model="form.configValue" type="textarea" :placeholder="$t('system.config.configValuePlaceholder')" />
         </el-form-item>
-        <el-form-item label="系统内置" prop="configType">
+        <el-form-item :label="$t('system.config.systemBuiltin')" prop="configType">
           <el-radio-group v-model="form.configType">
             <el-radio v-for="dict in sys_yes_no" :key="dict.value" :value="dict.value">{{ dict.label }}</el-radio>
           </el-radio-group>
         </el-form-item>
-        <el-form-item label="备注" prop="remark">
-          <el-input v-model="form.remark" type="textarea" placeholder="请输入内容" />
+        <el-form-item :label="$t('action.remark')" prop="remark">
+          <el-input v-model="form.remark" type="textarea" :placeholder="$t('action.pleaseEnter')" />
         </el-form-item>
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button type="primary" @click="submitForm">确 定</el-button>
-          <el-button @click="cancel">取 消</el-button>
+          <el-button type="primary" @click="submitForm">{{ $t('action.confirm') }}</el-button>
+          <el-button @click="cancel">{{ $t('action.cancel') }}</el-button>
         </div>
       </template>
     </el-dialog>
@@ -165,7 +165,9 @@ import { useSearchToggle } from '@/hooks/form/useSearchToggle';
 import modal from '@/plugins/modal';
 import { useDict } from '@/utils/dict';
 import { download as requestDownload } from '@/utils/request';
+import { useI18n } from 'vue-i18n';
 
+const { t } = useI18n();
 const { sys_yes_no } = toRefs<any>(useDict('sys_yes_no'));
 
 const configList = ref<ConfigVO[]>([]);
@@ -194,9 +196,9 @@ const data = reactive<PageData<ConfigForm, ConfigQuery>>({
     configType: ''
   },
   rules: {
-    configName: [{ required: true, message: '参数名称不能为空', trigger: 'blur' }],
-    configKey: [{ required: true, message: '参数键名不能为空', trigger: 'blur' }],
-    configValue: [{ required: true, message: '参数键值不能为空', trigger: 'blur' }]
+    configName: [{ required: true, message: t('system.config.configNameRequired'), trigger: 'blur' }],
+    configKey: [{ required: true, message: t('system.config.configKeyRequired'), trigger: 'blur' }],
+    configValue: [{ required: true, message: t('system.config.configValueRequired'), trigger: 'blur' }]
   }
 });
 
@@ -215,7 +217,7 @@ const { resetQuery } = useSearchReset({
   }
 });
 
-/** 查询参数列表 */
+/** Query parameter list */
 const getList = async () => {
   await withLoading(async () => {
     const res = await listConfig({ ...queryParams.value });
@@ -223,63 +225,63 @@ const getList = async () => {
     total.value = res.data?.total;
   });
 };
-/** 取消按钮 */
+/** Cancel button */
 const cancel = () => {
   closeDialog();
   resetForm();
 };
-/** 搜索按钮操作 */
+/** Search button action */
 const handleQuery = () => {
   queryParams.value.pageNum = 1;
   getList();
 };
-/** tab 切换 */
+/** Tab switch */
 const handleTabChange = (tab: string | number) => {
   queryParams.value.configType = tab as string;
   queryParams.value.pageNum = 1;
   getList();
 };
-/** 新增按钮操作 */
+/** Add button action */
 const handleAdd = () => {
-  openDialog('添加参数');
+  openDialog(t('system.config.addConfig'));
 };
-/** 修改按钮操作 */
+/** Edit button action */
 const handleUpdate = async (row?: Partial<ConfigVO>) => {
   resetForm();
   const configId = row?.configId;
   const res = await getConfig(configId!);
   Object.assign(form.value, res.data);
-  showDialog('修改参数');
+  showDialog(t('system.config.editConfig'));
 };
-/** 内联保存参数值 */
+/** Inline-save a parameter value */
 const handleInlineSave = async (row: Partial<ConfigVO>) => {
   if (!row.configKey) {
     return;
   }
-  await modal.confirm('确认要保存对参数"' + row.configKey + '"的修改吗？');
+  await modal.confirm(t('system.config.inlineSaveConfirm', { key: row.configKey }));
   await updateConfigByKey(row.configKey, row.configValue ?? '');
-  modal.msgSuccess('修改成功');
+  modal.msgSuccess(t('action.editSuccess'));
 };
-/** 提交按钮 */
+/** Submit button */
 const submitForm = () => {
   configFormRef.value?.validate(async (valid: boolean) => {
     if (valid) {
       form.value.configId ? await updateConfig(form.value) : await addConfig(form.value);
-      modal.msgSuccess('操作成功');
+      modal.msgSuccess(t('action.operationSuccess'));
       closeDialog();
       await getList();
     }
   });
 };
-/** 删除按钮操作 */
+/** Delete button action */
 const handleDelete = async (row?: Partial<ConfigVO>) => {
   const configIds = row?.configId;
-  await modal.confirm('是否确认删除参数编号为"' + configIds + '"的数据项？');
+  await modal.confirm(t('system.config.deleteConfirm', { id: configIds }));
   await delConfig(configIds!);
   await getList();
-  modal.msgSuccess('删除成功');
+  modal.msgSuccess(t('action.deleteSuccess'));
 };
-/** 导出按钮操作 */
+/** Export button action */
 const handleExport = () => {
   requestDownload(
     'system/config/export',
@@ -289,10 +291,10 @@ const handleExport = () => {
     `config_${new Date().getTime()}.xlsx`
   );
 };
-/** 刷新缓存按钮操作 */
+/** Refresh cache button action */
 const handleRefreshCache = async () => {
   await refreshCache();
-  modal.msgSuccess('刷新缓存成功');
+  modal.msgSuccess(t('system.config.refreshCacheSuccess'));
 };
 
 onMounted(() => {

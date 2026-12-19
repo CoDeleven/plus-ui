@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { registerCurrentSnailUser } from '@/api/ai/agent';
 import { getToken } from '@/utils/auth';
 
 defineOptions({ name: 'AiChatPage' });
 
+const { t } = useI18n();
 const chatUrl = ref('');
 const loadError = ref('');
 const loading = ref(false);
@@ -21,17 +23,17 @@ async function loadChat() {
   try {
     const token = getToken();
     if (!token) {
-      loadError.value = '登录凭证不存在，请重新登录后再试';
+      loadError.value = t('ai.chat.tokenMissing');
       return;
     }
     const { data: user } = await registerCurrentSnailUser();
     if (!user?.openId) {
-      loadError.value = '获取 AI 用户身份失败';
+      loadError.value = t('ai.chat.userIdentityFailed');
       return;
     }
     chatUrl.value = buildChatUrl(user.openId, token);
   } catch {
-    loadError.value = '加载 AI 聊天失败，请稍后重试';
+    loadError.value = t('ai.chat.loadFailed');
   } finally {
     loading.value = false;
   }
@@ -46,7 +48,7 @@ onMounted(() => {
   <div v-loading="loading" class="ai-chat-page">
     <iframe v-if="chatUrl" class="chat-frame" :src="chatUrl" title="Snail AI" allow="clipboard-read; clipboard-write" />
     <el-empty v-else class="chat-empty" :description="loadError || $t('common.loadingWait')">
-      <el-button v-if="loadError" type="primary" @click="loadChat">重新加载</el-button>
+      <el-button v-if="loadError" type="primary" @click="loadChat">{{ $t('ai.chat.reload') }}</el-button>
     </el-empty>
   </div>
 </template>

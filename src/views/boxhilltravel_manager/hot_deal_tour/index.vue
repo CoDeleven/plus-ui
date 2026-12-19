@@ -186,7 +186,7 @@ import { useBoxhillI18n } from '../useBoxhillI18n';
 import { checkPermi } from '@/utils/permission';
 
 const { bt } = useBoxhillI18n();
-// 发布/下架调用 tour/changeStatus，后端校验 boxhilltravel_manager:tour:edit
+// Publish/unpublish calls tour/changeStatus, backend validates boxhilltravel_manager:tour:edit
 const canEditTourStatus = checkPermi(['boxhilltravel_manager:tour:edit']);
 type HotDealTourRow = Hot_deal_tourVO & {
   tour?: TourVO;

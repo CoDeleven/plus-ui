@@ -6,47 +6,47 @@
           <div class="panel-heading search-panel-toggle" @click.stop="showSearch = !showSearch">
             <div>
               <span class="panel-kicker">Search Filters</span>
-              <h3>筛选条件</h3>
+              <h3>{{ $t('system.user.searchFilters') }}</h3>
             </div>
           </div>
         </template>
         <el-form ref="queryFormRef" :model="queryParams" :inline="true" class="query-form">
-          <el-form-item label="文件名" prop="fileName">
-            <el-input v-model="queryParams.fileName" placeholder="请输入文件名" clearable @keyup.enter="handleQuery" />
+          <el-form-item :label="$t('system.oss.fileName')" prop="fileName">
+            <el-input v-model="queryParams.fileName" :placeholder="$t('system.oss.fileNamePlaceholder')" clearable @keyup.enter="handleQuery" />
           </el-form-item>
-          <el-form-item label="原名" prop="originalName">
+          <el-form-item :label="$t('system.oss.originalName')" prop="originalName">
             <el-input
               v-model="queryParams.originalName"
-              placeholder="请输入原名"
+              :placeholder="$t('system.oss.originalNamePlaceholder')"
               clearable
               @keyup.enter="handleQuery"
             />
           </el-form-item>
-          <el-form-item label="文件后缀" prop="fileSuffix">
+          <el-form-item :label="$t('system.oss.fileSuffix')" prop="fileSuffix">
             <el-input
               v-model="queryParams.fileSuffix"
-              placeholder="请输入文件后缀"
+              :placeholder="$t('system.oss.fileSuffixPlaceholder')"
               clearable
               @keyup.enter="handleQuery"
             />
           </el-form-item>
-          <el-form-item label="创建时间" style="width: 308px">
+          <el-form-item :label="$t('action.createTime')" style="width: 308px">
             <el-date-picker
               v-model="dateRangeCreateTime"
               value-format="YYYY-MM-DD HH:mm:ss"
               type="daterange"
               range-separator="-"
-              start-placeholder="开始日期"
-              end-placeholder="结束日期"
+              :start-placeholder="$t('action.startDate')"
+              :end-placeholder="$t('action.endDate')"
               :default-time="[new Date(2000, 1, 1, 0, 0, 0), new Date(2000, 1, 1, 23, 59, 59)]"
             ></el-date-picker>
           </el-form-item>
-          <el-form-item label="服务商" prop="service">
-            <el-input v-model="queryParams.service" placeholder="请输入服务商" clearable @keyup.enter="handleQuery" />
+          <el-form-item :label="$t('system.oss.provider')" prop="service">
+            <el-input v-model="queryParams.service" :placeholder="$t('system.oss.providerPlaceholder')" clearable @keyup.enter="handleQuery" />
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" icon="search" @click="handleQuery">搜索</el-button>
-            <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+            <el-button type="primary" icon="search" @click="handleQuery">{{ $t('action.query') }}</el-button>
+            <el-button icon="Refresh" @click="resetQuery">{{ $t('action.reset') }}</el-button>
           </el-form-item>
         </el-form>
       </el-card>
@@ -57,15 +57,15 @@
         <div class="toolbar-shell">
           <div class="table-heading">
             <span class="panel-kicker">Object Storage</span>
-            <h3>文件列表</h3>
-            <p>共 {{ total }} 条记录，支持文件上传、预览切换和 OSS 配置跳转。</p>
+            <h3>{{ $t('system.oss.fileList') }}</h3>
+            <p>{{ $t('system.oss.fileListDesc', { total }) }}</p>
           </div>
           <div class="toolbar-actions">
             <el-button v-hasPermi="['system:oss:upload']" type="primary" plain icon="Upload" @click="handleFile">
-              上传文件
+              {{ $t('system.oss.uploadFile') }}
             </el-button>
             <el-button v-hasPermi="['system:oss:upload']" type="primary" plain icon="Upload" @click="handleImage">
-              上传图片
+              {{ $t('system.oss.uploadImage') }}
             </el-button>
             <el-button
               v-hasPermi="['system:oss:remove']"
@@ -75,7 +75,7 @@
               :disabled="multiple"
               @click="handleDelete()"
             >
-              删除
+              {{ $t('action.delete') }}
             </el-button>
             <el-button
               v-hasPermi="['system:oss:edit']"
@@ -83,7 +83,7 @@
               plain
               @click="handlePreviewListResource(!previewListResource)"
             >
-              预览开关 : {{ previewListResource ? '禁用' : '启用' }}
+              {{ $t('system.oss.previewToggle') }} : {{ previewListResource ? $t('system.oss.disabled2') : $t('system.oss.enabled') }}
             </el-button>
             <el-button
               v-hasPermi="['system:ossConfig:list']"
@@ -92,7 +92,7 @@
               icon="Operation"
               @click="handleOssConfig"
             >
-              配置管理
+              {{ $t('system.oss.configManagement') }}
             </el-button>
             <right-toolbar v-model:show-search="showSearch" :search="false" @query-table="getList"></right-toolbar>
           </div>
@@ -110,11 +110,11 @@
         @header-click="handleHeaderCLick"
       >
         <el-table-column type="selection" width="55" align="center" />
-        <el-table-column v-if="false" label="对象存储主键" align="center" prop="ossId" />
-        <el-table-column label="文件名" align="center" prop="fileName" />
-        <el-table-column label="原名" align="center" prop="originalName" />
-        <el-table-column label="文件后缀" align="center" prop="fileSuffix" />
-        <el-table-column label="文件展示" align="center" prop="url">
+        <el-table-column v-if="false" :label="$t('system.oss.ossPrimaryKey')" align="center" prop="ossId" />
+        <el-table-column :label="$t('system.oss.fileName')" align="center" prop="fileName" />
+        <el-table-column :label="$t('system.oss.originalName')" align="center" prop="originalName" />
+        <el-table-column :label="$t('system.oss.fileSuffix')" align="center" prop="fileSuffix" />
+        <el-table-column :label="$t('system.oss.filePreview')" align="center" prop="url">
           <template #default="scope">
             <ImagePreview
               v-if="previewListResource && checkFileSuffix(scope.row.fileSuffix)"
@@ -126,16 +126,16 @@
             <span v-if="!checkFileSuffix(scope.row.fileSuffix) || !previewListResource" v-text="scope.row.url" />
           </template>
         </el-table-column>
-        <el-table-column label="创建时间" align="center" prop="createTime" width="180" sortable="custom">
+        <el-table-column :label="$t('action.createTime')" align="center" prop="createTime" width="180" sortable="custom">
           <template #default="scope">
             <span>{{ parseTime(scope.row.createTime, '{y}-{m}-{d}') }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="上传人" align="center" prop="createByName" />
-        <el-table-column label="服务商" align="center" prop="service" sortable="custom" />
-        <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
+        <el-table-column :label="$t('system.oss.uploader')" align="center" prop="createByName" />
+        <el-table-column :label="$t('system.oss.provider')" align="center" prop="service" sortable="custom" />
+        <el-table-column :label="$t('action.operation')" align="center" class-name="small-padding fixed-width">
           <template #default="scope">
-            <el-tooltip content="下载" placement="top">
+            <el-tooltip :content="$t('system.oss.download')" placement="top">
               <el-button
                 v-hasPermi="['system:oss:download']"
                 link
@@ -144,7 +144,7 @@
                 @click="handleDownload(scope.row)"
               ></el-button>
             </el-tooltip>
-            <el-tooltip content="删除" placement="top">
+            <el-tooltip :content="$t('action.delete')" placement="top">
               <el-button
                 v-hasPermi="['system:oss:remove']"
                 link
@@ -165,18 +165,18 @@
         @pagination="getList"
       />
     </el-card>
-    <!-- 添加或修改OSS对象存储对话框 -->
+    <!-- Add/edit OSS object dialog -->
     <el-dialog v-model="dialog.visible" :title="dialog.title" width="500px" append-to-body>
       <el-form ref="ossFormRef" :model="form" :rules="rules" label-width="80px">
-        <el-form-item label="文件名">
+        <el-form-item :label="$t('system.oss.fileNameLabel')">
           <fileUpload v-if="type === 0" v-model="form.file" />
           <imageUpload v-if="type === 1" v-model="form.file" />
         </el-form-item>
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button :loading="buttonLoading" type="primary" @click="submitForm">确 定</el-button>
-          <el-button @click="cancel">取 消</el-button>
+          <el-button :loading="buttonLoading" type="primary" @click="submitForm">{{ $t('action.confirm') }}</el-button>
+          <el-button @click="cancel">{{ $t('action.cancel') }}</el-button>
         </div>
       </template>
     </el-dialog>
@@ -198,7 +198,9 @@ import { useTableSelection } from '@/hooks/table/useTableSelection';
 import download from '@/plugins/download';
 import modal from '@/plugins/modal';
 import { parseTime } from '@/utils/ruoyi';
+import { useI18n } from 'vue-i18n';
 
+const { t } = useI18n();
 const router = useRouter();
 
 const ossList = ref<OssVO[]>([]);
@@ -215,7 +217,7 @@ const {
   resetDateRange: resetCreateTimeDateRange
 } = useDateRangeQuery('CreateTime');
 
-// 默认排序
+// default sort
 const defaultSort = ref({ prop: 'createTime', order: 'ascending' });
 
 const ossFormRef = ref<ElFormInstance>();
@@ -226,7 +228,7 @@ const initFormData = {
 };
 const data = reactive<PageData<OssForm, OssQuery>>({
   form: { ...initFormData },
-  // 查询参数
+  // query parameters
   queryParams: {
     pageNum: 1,
     pageSize: 10,
@@ -239,7 +241,7 @@ const data = reactive<PageData<OssForm, OssQuery>>({
     isAsc: defaultSort.value.order
   },
   rules: {
-    file: [{ required: true, message: '文件不能为空', trigger: 'blur' }]
+    file: [{ required: true, message: t('system.oss.fileRequired'), trigger: 'blur' }]
   }
 });
 
@@ -256,7 +258,7 @@ const {
   initialFormData: initFormData
 });
 
-/** 查询OSS对象存储列表 */
+/** Query OSS object list */
 const getList = async () => {
   await withLoading(async () => {
     const res = await getConfigKey('sys.oss.previewListResource');
@@ -272,12 +274,12 @@ function checkFileSuffix(fileSuffix: string | string[]) {
   const suffixArray = Array.isArray(fileSuffix) ? fileSuffix : [fileSuffix];
   return suffixArray.some(suffix => arr.includes(suffix.toLowerCase()));
 }
-/** 取消按钮 */
+/** Cancel button */
 function cancel() {
   reset();
   closeDialog();
 }
-/** 搜索按钮操作 */
+/** Search button action */
 function handleQuery() {
   queryParams.value.pageNum = 1;
   getList();
@@ -296,11 +298,11 @@ const { resetQuery } = useSearchReset({
     handleQuery();
   }
 });
-/** 设置列的排序为我们自定义的排序 */
+/** Set the column's sort state to our custom sort */
 const handleHeaderClass = ({ column }: any): any => {
   column.order = column.multiOrder;
 };
-/** 点击表头进行排序 */
+/** Sort when the header is clicked */
 const handleHeaderCLick = (column: any) => {
   if (column.sortable !== 'custom') {
     return;
@@ -324,64 +326,64 @@ const handleOrderChange = (prop: string, order: string) => {
   const propIndex = orderByArr.indexOf(prop);
   if (propIndex !== -1) {
     if (order) {
-      //排序里已存在 只修改排序
+      // already in the sort list, just update it
       isAscArr[propIndex] = order;
     } else {
-      //如果order为null 则删除排序字段和属性
-      isAscArr.splice(propIndex, 1); //删除排序
-      orderByArr.splice(propIndex, 1); //删除属性
+      // if order is null, remove the sort field and property
+      isAscArr.splice(propIndex, 1); // remove the sort direction
+      orderByArr.splice(propIndex, 1); // remove the property
     }
   } else {
-    //排序里不存在则新增排序
+    // not in the sort list, add it
     orderByArr.push(prop);
     isAscArr.push(order);
   }
-  //合并排序
+  // merge the sort
   queryParams.value.orderByColumn = orderByArr.join(',');
   queryParams.value.isAsc = isAscArr.join(',');
   getList();
 };
-/** 任务日志列表查询 */
+/** Go to OSS config */
 const handleOssConfig = () => {
   router.push('/system/oss-config/index');
 };
-/** 文件按钮操作 */
+/** File button action */
 const handleFile = () => {
   type.value = 0;
-  openDialog('上传文件');
+  openDialog(t('system.oss.uploadFile'));
 };
-/** 图片按钮操作 */
+/** Image button action */
 const handleImage = () => {
   type.value = 1;
-  openDialog('上传图片');
+  openDialog(t('system.oss.uploadImage'));
 };
-/** 提交按钮 */
+/** Submit button */
 const submitForm = () => {
   closeDialog();
   getList();
 };
-/** 下载按钮操作 */
+/** Download button action */
 const handleDownload = (row: Partial<OssVO>) => {
   download.oss(row.ossId);
 };
-/** 预览开关按钮  */
+/** Preview toggle button */
 const handlePreviewListResource = async (preview: boolean) => {
   try {
     await updateConfigByKey('sys.oss.previewListResource', preview);
     await getList();
-    modal.msgSuccess((preview ? '启用' : '停用') + '成功');
+    modal.msgSuccess(t('action.operationSuccess'));
   } catch {
     return;
   }
 };
-/** 删除按钮操作 */
+/** Delete button action */
 const handleDelete = async (row?: Partial<OssVO>) => {
   const ossIds = row?.ossId || ids.value;
-  await modal.confirm('是否确认删除OSS对象存储编号为"' + ossIds + '"的数据项?');
+  await modal.confirm(t('system.oss.deleteOssConfirm', { id: ossIds }));
   setLoading(true);
   await delOss(ossIds).finally(() => setLoading(false));
   await getList();
-  modal.msgSuccess('删除成功');
+  modal.msgSuccess(t('action.deleteSuccess'));
 };
 
 onMounted(() => {
