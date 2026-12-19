@@ -1,12 +1,12 @@
 <template>
   <div class="p-2 app-container workflow-process-instance-page">
     <el-row :gutter="20" class="content-grid">
-      <!-- 流程分类树 -->
+      <!-- Process category tree -->
       <tree-panel
         ref="treePanelRef"
         v-model:collapsed="treeCollapsed"
-        title="流程分类"
-        placeholder="请输入流程分类名"
+        :title="$t('workflow.processDefinition.processCategory')"
+        :placeholder="$t('workflow.processDefinition.processCategoryPlaceholder')"
         :data="categoryOptions"
         :expanded-span="4"
         filter-field="label"
@@ -22,27 +22,27 @@
           <el-card shadow="hover" class="search-panel" :class="{ 'is-collapsed': !showSearch }">
             <template #header>
               <div class="panel-heading search-panel-toggle" @click.stop="showSearch = !showSearch">
-                <div><h3>筛选条件</h3></div>
+                <div><h3>{{ $t('system.user.searchFilters') }}</h3></div>
               </div>
             </template>
             <el-form ref="queryFormRef" :model="queryParams" :inline="true" class="query-form">
               <el-form-item>
                 <el-badge :value="userSelectCount" :max="10" class="item">
-                  <el-button type="primary" @click="openUserSelect">选择申请人</el-button>
+                  <el-button type="primary" @click="openUserSelect">{{ $t('workflow.processInstance.selectApplicant') }}</el-button>
                 </el-badge>
               </el-form-item>
-              <el-form-item label="任务名称" prop="nodeName">
-                <el-input v-model="queryParams.nodeName" placeholder="请输入任务名称" @keyup.enter="handleQuery" />
+              <el-form-item :label="$t('workflow.processInstance.taskName')" prop="nodeName">
+                <el-input v-model="queryParams.nodeName" :placeholder="$t('workflow.processInstance.taskNamePlaceholder')" @keyup.enter="handleQuery" />
               </el-form-item>
-              <el-form-item label="流程定义名称" label-width="100" prop="flowName">
-                <el-input v-model="queryParams.flowName" placeholder="请输入流程定义名称" @keyup.enter="handleQuery" />
+              <el-form-item :label="$t('workflow.processInstance.processDefinitionName')" label-width="100" prop="flowName">
+                <el-input v-model="queryParams.flowName" :placeholder="$t('workflow.processInstance.processDefinitionNamePlaceholder')" @keyup.enter="handleQuery" />
               </el-form-item>
-              <el-form-item label="流程定义编码" label-width="100" prop="flowCode">
-                <el-input v-model="queryParams.flowCode" placeholder="请输入流程定义编码" @keyup.enter="handleQuery" />
+              <el-form-item :label="$t('workflow.processInstance.processDefinitionCode')" label-width="100" prop="flowCode">
+                <el-input v-model="queryParams.flowCode" :placeholder="$t('workflow.processInstance.processDefinitionCodePlaceholder')" @keyup.enter="handleQuery" />
               </el-form-item>
               <el-form-item>
-                <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-                <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+                <el-button type="primary" icon="Search" @click="handleQuery">{{ $t('action.query') }}</el-button>
+                <el-button icon="Refresh" @click="resetQuery">{{ $t('action.reset') }}</el-button>
               </el-form-item>
             </el-form>
           </el-card>
@@ -51,7 +51,7 @@
           <template #header>
             <div class="toolbar-shell">
               <div class="table-heading">
-                <h3>流程实例</h3>
+                <h3>{{ $t('workflow.processInstance.processInstance') }}</h3>
               </div>
               <div class="toolbar-actions">
                 <el-button
@@ -62,7 +62,7 @@
                   :disabled="multiple"
                   @click="() => handleDelete()"
                 >
-                  删除
+                  {{ $t('action.delete') }}
                 </el-button>
                 <right-toolbar
                   v-model:show-search="showSearch"
@@ -73,8 +73,8 @@
             </div>
           </template>
           <el-tabs v-model="tab" @tab-click="changeTab">
-            <el-tab-pane name="running" label="运行中"></el-tab-pane>
-            <el-tab-pane name="finish" label="已完成"></el-tab-pane>
+            <el-tab-pane name="running" :label="$t('workflow.processInstance.running')"></el-tab-pane>
+            <el-tab-pane name="finish" :label="$t('workflow.processInstance.finished')"></el-tab-pane>
             <el-table
               v-loading="loading"
               border
@@ -83,34 +83,34 @@
               @selection-change="handleSelectionChange"
             >
               <el-table-column type="selection" width="55" align="center" />
-              <el-table-column align="center" type="index" label="序号" width="60"></el-table-column>
+              <el-table-column align="center" type="index" :label="$t('workflow.processInstance.serialNumber')" width="60"></el-table-column>
               <el-table-column
                 :show-overflow-tooltip="true"
                 prop="businessCode"
                 align="center"
-                label="业务编码"
+                :label="$t('workflow.processInstance.businessCode')"
               ></el-table-column>
               <el-table-column
                 :show-overflow-tooltip="true"
                 prop="businessTitle"
                 align="center"
-                label="业务标题"
+                :label="$t('workflow.processInstance.businessTitle')"
               ></el-table-column>
-              <el-table-column :show-overflow-tooltip="true" align="center" width="120" label="流程定义名称">
+              <el-table-column :show-overflow-tooltip="true" align="center" width="120" :label="$t('workflow.processInstance.processDefinitionName')">
                 <template #default="scope">
                   <span>{{ scope.row.flowName }}v{{ scope.row.version }}</span>
                 </template>
               </el-table-column>
-              <el-table-column align="center" prop="flowCode" width="120" label="流程定义编码"></el-table-column>
-              <el-table-column align="center" prop="categoryName" label="流程分类"></el-table-column>
-              <el-table-column align="center" prop="nodeName" label="任务名称"></el-table-column>
+              <el-table-column align="center" prop="flowCode" width="120" :label="$t('workflow.processInstance.processKey')"></el-table-column>
+              <el-table-column align="center" prop="categoryName" :label="$t('workflow.processInstance.processCategory')"></el-table-column>
+              <el-table-column align="center" prop="nodeName" :label="$t('workflow.processInstance.taskName')"></el-table-column>
               <el-table-column
                 align="center"
                 prop="createByName"
                 :show-overflow-tooltip="true"
-                label="申请人"
+                :label="$t('workflow.processInstance.applicant')"
               ></el-table-column>
-              <el-table-column align="center" prop="version" label="版本号" width="90">
+              <el-table-column align="center" prop="version" :label="$t('workflow.processInstance.versionColumn')" width="90">
                 <template #default="scope">v{{ scope.row.version }}.0</template>
               </el-table-column>
               <el-table-column
@@ -118,28 +118,28 @@
                 v-hasPermi="['workflow:instance:active']"
                 align="center"
                 prop="isSuspended"
-                label="状态"
+                :label="$t('workflow.processInstance.status')"
                 min-width="70"
               >
                 <template #default="scope">
-                  <el-tag v-if="!scope.row.isSuspended" type="success">激活</el-tag>
-                  <el-tag v-else type="danger">挂起</el-tag>
+                  <el-tag v-if="!scope.row.isSuspended" type="success">{{ $t('workflow.processInstance.active') }}</el-tag>
+                  <el-tag v-else type="danger">{{ $t('workflow.processInstance.suspended') }}</el-tag>
                 </template>
               </el-table-column>
-              <el-table-column align="center" label="流程状态" min-width="80">
+              <el-table-column align="center" :label="$t('workflow.processInstance.processStatus')" min-width="80">
                 <template #default="scope">
                   <dict-tag :options="wf_business_status" :value="scope.row.flowStatus"></dict-tag>
                 </template>
               </el-table-column>
-              <el-table-column align="center" prop="createTime" label="启动时间" width="160"></el-table-column>
+              <el-table-column align="center" prop="createTime" :label="$t('workflow.processInstance.startTime')" width="160"></el-table-column>
               <el-table-column
                 v-if="tab === 'finish'"
                 align="center"
                 prop="updateTime"
-                label="结束时间"
+                :label="$t('workflow.processInstance.endTime')"
                 width="160"
               ></el-table-column>
-              <el-table-column label="操作" align="center" :width="165" fixed="right">
+              <el-table-column :label="$t('action.operation')" align="center" :width="165" fixed="right">
                 <template #default="scope">
                   <el-row v-if="tab === 'running'" :gutter="10" class="mb8">
                     <el-col :span="1.5">
@@ -154,14 +154,14 @@
                           resize="none"
                           :rows="3"
                           type="textarea"
-                          placeholder="请输入作废原因"
+                          :placeholder="$t('workflow.processInstance.invalidReasonPlaceholder')"
                         />
                         <div style="text-align: right; margin: 5px 0px 0px 0px">
-                          <el-button size="small" text @click="cancelPopover(scope.$index)">取消</el-button>
-                          <el-button size="small" type="primary" @click="handleInvalid(scope.row)">确认</el-button>
+                          <el-button size="small" text @click="cancelPopover(scope.$index)">{{ $t('workflow.processInstance.cancel') }}</el-button>
+                          <el-button size="small" type="primary" @click="handleInvalid(scope.row)">{{ $t('workflow.processInstance.confirm') }}</el-button>
                         </div>
                         <template #reference>
-                          <el-button type="danger" size="small" icon="CircleClose">作废</el-button>
+                          <el-button type="danger" size="small" icon="CircleClose">{{ $t('workflow.processInstance.invalidate') }}</el-button>
                         </template>
                       </el-popover>
                     </el-col>
@@ -173,7 +173,7 @@
                         icon="Delete"
                         @click="handleDelete(scope.row)"
                       >
-                        删除
+                        {{ $t('action.delete') }}
                       </el-button>
                     </el-col>
                   </el-row>
@@ -186,7 +186,7 @@
                         icon="View"
                         @click="handleView(scope.row)"
                       >
-                        查看
+                        {{ $t('workflow.processInstance.view') }}
                       </el-button>
                     </el-col>
                     <el-col :span="1.5">
@@ -197,7 +197,7 @@
                         icon="Document"
                         @click="handleInstanceVariable(scope.row)"
                       >
-                        变量
+                        {{ $t('workflow.processInstance.variables') }}
                       </el-button>
                     </el-col>
                   </el-row>
@@ -222,39 +222,39 @@
       width="70%"
     >
       <el-table v-loading="loading" :data="processDefinitionHistoryList">
-        <el-table-column fixed align="center" type="index" label="序号" width="60"></el-table-column>
-        <el-table-column fixed align="center" prop="name" label="流程定义名称"></el-table-column>
-        <el-table-column fixed align="center" prop="nodeName" label="任务名称"></el-table-column>
-        <el-table-column align="center" prop="key" label="标识Key"></el-table-column>
-        <el-table-column align="center" prop="version" label="版本号" width="90">
+        <el-table-column fixed align="center" type="index" :label="$t('workflow.processInstance.serialNumber')" width="60"></el-table-column>
+        <el-table-column fixed align="center" prop="name" :label="$t('workflow.processInstance.processDefinitionNameColumn')"></el-table-column>
+        <el-table-column fixed align="center" prop="nodeName" :label="$t('workflow.processInstance.taskName')"></el-table-column>
+        <el-table-column align="center" prop="key" :label="$t('workflow.processInstance.processKeyColumn')"></el-table-column>
+        <el-table-column align="center" prop="version" :label="$t('workflow.processInstance.versionColumn')" width="90">
           <template #default="scope">v{{ scope.row.version }}.0</template>
         </el-table-column>
         <el-table-column
           v-hasPermi="['workflow:instance:active']"
           align="center"
           prop="suspensionState"
-          label="状态"
+          :label="$t('workflow.processInstance.status')"
           min-width="70"
         >
           <template #default="scope">
-            <el-tag v-if="scope.row.suspensionState == 1" type="success">激活</el-tag>
-            <el-tag v-else type="danger">挂起</el-tag>
+            <el-tag v-if="scope.row.suspensionState == 1" type="success">{{ $t('workflow.processInstance.active') }}</el-tag>
+            <el-tag v-else type="danger">{{ $t('workflow.processInstance.suspended') }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column
           align="center"
           prop="deploymentTime"
-          label="部署时间"
+          :label="$t('workflow.processInstance.deployTime')"
           :show-overflow-tooltip="true"
         ></el-table-column>
       </el-table>
     </el-dialog>
-    <!-- 流程变量开始 -->
+    <!-- Process variables start -->
     <el-dialog
       v-model="variableVisible"
       v-if="variableVisible"
       draggable
-      title="流程变量"
+      :title="$t('workflow.processInstance.processVariables')"
       width="60%"
       :close-on-click-modal="false"
     >
@@ -262,7 +262,7 @@
         <template #header>
           <div class="clearfix">
             <span>
-              流程定义名称：
+              {{ $t('workflow.processInstance.processDefinitionNameColumn') }}：
               <el-tag>{{ processDefinitionName }}</el-tag>
             </span>
           </div>
@@ -273,23 +273,23 @@
       </el-card>
       <el-card v-loading="variableLoading">
         <el-form ref="ruleFormRef" :model="form" :inline="true" :rules="rules" label-width="120px">
-          <el-form-item label="变量KEY" prop="key">
-            <el-input v-model="form.key" placeholder="请输入变量KEY" />
+          <el-form-item :label="$t('workflow.processInstance.variableKey')" prop="key">
+            <el-input v-model="form.key" :placeholder="$t('workflow.processInstance.variableKeyPlaceholder')" />
           </el-form-item>
-          <el-form-item label="变量值" prop="value">
-            <el-input v-model="form.value" placeholder="请输入变量值" />
+          <el-form-item :label="$t('workflow.processInstance.variableValue')" prop="value">
+            <el-input v-model="form.value" :placeholder="$t('workflow.processInstance.variableValuePlaceholder')" />
           </el-form-item>
           <el-form-item>
             <el-button v-hasPermi="['workflow:instance:variable']" type="primary" @click="handleVariable(ruleFormRef)">
-              确认
+              {{ $t('workflow.processInstance.confirm') }}
             </el-button>
           </el-form-item>
         </el-form>
       </el-card>
     </el-dialog>
-    <!-- 流程变量结束 -->
+    <!-- Process variables end -->
 
-    <!-- 申请人 -->
+    <!-- Applicant -->
     <UserSelect
       ref="userSelectRef"
       :multiple="true"
@@ -329,7 +329,9 @@ import { useTableSelection } from '@/hooks/table/useTableSelection';
 import { useTreeCollapsed } from '@/hooks/tree/useTreeCollapsed';
 import modal from '@/plugins/modal';
 import { useDict } from '@/utils/dict';
+import { useI18n } from 'vue-i18n';
 
+const { t } = useI18n();
 const { wf_business_status } = toRefs<any>(useDict('wf_business_status'));
 const queryFormRef = ref<ElFormInstance>();
 const treePanelRef = ref<InstanceType<typeof TreePanel>>();
@@ -354,34 +356,34 @@ const {
   handleSelectionChange
 } = useTableSelection<FlowInstanceVO>(item => item.id);
 const { showSearch } = useSearchToggle();
-// 总条数
+// total count
 const total = ref(0);
-// 实例id
+// instance id
 const instanceId = ref(undefined);
 
-// 流程变量是否显示
+// whether process variables are shown
 const variableVisible = ref(false);
 const variableLoading = ref(true);
 const variables = ref<string>('');
-//流程定义名称
+// process definition name
 const processDefinitionName = ref();
-// 模型定义表格数据
+// model definition table data
 const processInstanceList = ref<FlowInstanceVO[]>([]);
 const processDefinitionHistoryList = ref<Array<any>>([]);
 const categoryOptions = ref<CategoryTreeVO[]>([]);
 const { treeCollapsed } = useTreeCollapsed();
 
-const { dialog: processDefinitionDialog } = useDialogState('流程定义');
+const { dialog: processDefinitionDialog } = useDialogState(t('workflow.processInstance.processDefinitionHistory'));
 
 const tab = ref('running');
-// 作废原因
+// invalidation reason
 const deleteReason = ref('');
 
-//申请人id
+// applicant ids
 const selectUserIds = ref<Array<number | string>>([]);
-//申请人选择数量
+// applicant selection count
 const userSelectCount = ref(0);
-// 查询参数
+// query parameters
 const queryParams = ref<FlowInstanceQuery>({
   pageNum: 1,
   pageSize: 10,
@@ -392,7 +394,7 @@ const queryParams = ref<FlowInstanceQuery>({
   category: undefined
 });
 
-/** 节点单击事件 */
+/** Tree node click handler */
 const handleNodeClick = (data: CategoryTreeVO) => {
   queryParams.value.category = data.id;
   if (data.id === '0') {
@@ -400,13 +402,13 @@ const handleNodeClick = (data: CategoryTreeVO) => {
   }
   handleQuery();
 };
-/** 查询流程分类下拉树结构 */
+/** Query the process category dropdown tree structure */
 const getTreeselect = async () => {
   const res = await categoryTree();
   categoryOptions.value = res.data;
 };
 
-/** 搜索按钮操作 */
+/** Search button action */
 const handleQuery = () => {
   if ('running' === tab.value) {
     getProcessInstanceRunningList();
@@ -430,7 +432,7 @@ const { resetQuery } = useSearchReset({
     handleQuery();
   }
 });
-//分页
+// pagination
 const getProcessInstanceRunningList = () => {
   withLoading(async () => {
     const resp = await pageByRunning(queryParams.value);
@@ -438,7 +440,7 @@ const getProcessInstanceRunningList = () => {
     total.value = resp.data?.total;
   });
 };
-//分页
+// pagination
 const getProcessInstanceFinishList = () => {
   withLoading(async () => {
     const resp = await pageByFinish(queryParams.value);
@@ -447,10 +449,10 @@ const getProcessInstanceFinishList = () => {
   });
 };
 
-/** 删除按钮操作 */
+/** Delete button action */
 const handleDelete = async (row?: Partial<FlowInstanceVO>) => {
   const instanceIdList = row?.id ?? instanceIds.value;
-  await modal.confirm('是否确认删除？');
+  await modal.confirm(t('workflow.processInstance.deleteConfirm'));
   setLoading(true);
   if ('running' === tab.value) {
     await deleteByInstanceIds(instanceIdList).finally(() => setLoading(false));
@@ -459,7 +461,7 @@ const handleDelete = async (row?: Partial<FlowInstanceVO>) => {
     await deleteHisByInstanceIds(instanceIdList).finally(() => setLoading(false));
     getProcessInstanceFinishList();
   }
-  modal.msgSuccess('删除成功');
+  modal.msgSuccess(t('action.deleteSuccess'));
 };
 const changeTab = async (pane: TabsPaneContext) => {
   processInstanceList.value = [];
@@ -470,9 +472,9 @@ const changeTab = async (pane: TabsPaneContext) => {
     getProcessInstanceFinishList();
   }
 };
-/** 作废按钮操作 */
+/** Invalidate button action */
 const handleInvalid = async (row: Partial<FlowInstanceVO>) => {
-  await modal.confirm('是否确认作废？');
+  await modal.confirm(t('workflow.processInstance.invalidConfirm'));
   setLoading(true);
   if ('running' === tab.value) {
     const param = {
@@ -481,13 +483,13 @@ const handleInvalid = async (row: Partial<FlowInstanceVO>) => {
     };
     await invalid(param).finally(() => setLoading(false));
     getProcessInstanceRunningList();
-    modal.msgSuccess('操作成功');
+    modal.msgSuccess(t('workflow.processInstance.operationSuccess'));
   }
 };
 const cancelPopover = async (index: number) => {
   popoverRefs.value[index]?.hide?.();
 };
-/** 查看按钮操作 */
+/** View button action */
 const handleView = row => {
   const routerJumpVo = reactive<RouterJumpVo>({
     businessId: row.businessId,
@@ -499,7 +501,7 @@ const handleView = row => {
   workflowCommon.routerJump(routerJumpVo);
 };
 
-//查询流程变量
+// query process variables
 const handleInstanceVariable = async (row: Partial<FlowInstanceVO>) => {
   instanceId.value = row.id;
   variableLoading.value = true;
@@ -514,8 +516,8 @@ const handleInstanceVariable = async (row: Partial<FlowInstanceVO>) => {
 };
 
 /**
- * json转为对象
- * @param data 原始数据
+ * Convert JSON string to object
+ * @param data raw data
  */
 function formatToJsonObject(data: string) {
   try {
@@ -525,11 +527,11 @@ function formatToJsonObject(data: string) {
   }
 }
 
-//打开申请人选择
+// open applicant selection
 const openUserSelect = () => {
   userSelectRef.value.open();
 };
-//确认选择申请人
+// confirm applicant selection
 const userSelectCallBack = (data: UserVO[]) => {
   userSelectCount.value = 0;
   selectUserIds.value = [];
@@ -545,14 +547,14 @@ const rules = reactive<Record<string, any>>({
   key: [
     {
       required: true,
-      message: '请输入KEY',
+      message: t('workflow.processInstance.keyRequired'),
       trigger: 'blur'
     }
   ],
   value: [
     {
       required: true,
-      message: '请输入变量值',
+      message: t('workflow.processInstance.variableValueRequired'),
       trigger: 'blur'
     }
   ]
@@ -562,9 +564,9 @@ const handleVariable = async (formEl: FormInstance | undefined) => {
   await formEl.validate(async (valid, fields) => {
     if (valid) {
       form.value.instanceId = instanceId.value;
-      await modal.confirm('是否确认提交？');
+      await modal.confirm(t('workflow.processInstance.submitConfirm'));
       await updateVariable(form.value);
-      modal.msgSuccess('操作成功');
+      modal.msgSuccess(t('workflow.processInstance.operationSuccess'));
       const data = await instanceVariable(instanceId.value);
       variables.value = data.data.variable;
     }
