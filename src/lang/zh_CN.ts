@@ -1365,6 +1365,7 @@ export default {
       tmExclusionPlaceholder: "例如：国际机票",
       tmPriceSection: "价格",
       tmCurrency: "币种",
+      tmCurrencyUsdOnly: "方案只以美元（USD）报价。",
       tmTotalPrice: "总价",
       tmPerPerson: "人均",
       tmValidityDays: "有效天数",

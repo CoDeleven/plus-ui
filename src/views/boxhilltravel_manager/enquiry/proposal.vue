@@ -124,9 +124,8 @@
             <el-form :model="form" :rules="headerRules" label-position="top" :disabled="!editable">
               <div class="tm-grid tm-grid--4">
                 <el-form-item :label="bt('tmCurrency')">
-                  <el-select v-model="form.currency" style="width: 100%">
-                    <el-option v-for="code in CURRENCIES" :key="code" :label="code" :value="code" />
-                  </el-select>
+                  <el-input model-value="USD" disabled />
+                  <span class="bht-cell-sub">{{ bt('tmCurrencyUsdOnly') }}</span>
                 </el-form-item>
                 <el-form-item :label="bt('tmTotalPrice')" prop="totalPrice">
                   <el-input-number v-model="form.totalPrice" :min="0" :precision="2" :step="100" :controls="false" style="width: 100%" />
@@ -419,7 +418,8 @@ type HeaderModel = Omit<TmVersionHeaderForm, 'totalPrice' | 'adults' | 'hotelLev
   exclusions: string[];
 };
 
-const CURRENCIES = ['USD', 'AUD', 'EUR', 'GBP', 'CAD', 'NZD'];
+/** Tailor-made proposals are priced in USD only: the USD 500 deposit has no currency conversion */
+const PROPOSAL_CURRENCY = 'USD';
 
 const route = useRoute();
 const router = useRouter();
@@ -550,7 +550,7 @@ const applyVersion = (data: TmVersionDetailVO) => {
     introText: data.introText || '',
     inclusions: [...(data.inclusions || [])],
     exclusions: [...(data.exclusions || [])],
-    currency: data.currency || 'USD',
+    currency: PROPOSAL_CURRENCY,
     totalPrice: Number(data.totalPrice) > 0 ? Number(data.totalPrice) : undefined,
     cancellationPolicyCode: data.cancellationPolicyCode || DEFAULT_POLICY_CODE,
     validDays: data.validDays || DEFAULT_VALID_DAYS,
@@ -687,7 +687,7 @@ const headerPayload = (): TmVersionHeaderForm => ({
   introText: form.value.introText || undefined,
   inclusions: form.value.inclusions.map(s => s.trim()).filter(Boolean),
   exclusions: form.value.exclusions.map(s => s.trim()).filter(Boolean),
-  currency: form.value.currency || 'USD',
+  currency: PROPOSAL_CURRENCY,
   totalPrice: roundMoney(Number(form.value.totalPrice) || 0),
   // No non-refundable items for tailor-made (owner decision 2026-12-18); the API still has the fields
   nonRefundableAmount: 0,

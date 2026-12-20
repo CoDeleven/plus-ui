@@ -1365,6 +1365,7 @@ export default {
       tmExclusionPlaceholder: "E.g. International flights",
       tmPriceSection: "Price",
       tmCurrency: "Currency",
+      tmCurrencyUsdOnly: "Proposals are priced in USD only.",
       tmTotalPrice: "Total price",
       tmPerPerson: "Per person",
       tmValidityDays: "Valid for (days)",
