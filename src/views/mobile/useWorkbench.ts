@@ -16,6 +16,7 @@ export const WORKBENCH_PERMS = {
   messages: 'boxhilltravel_manager:contact_us:list',
   messageDetail: 'boxhilltravel_manager:contact_us:query',
   messageEdit: 'boxhilltravel_manager:contact_us:edit',
+  messageReply: 'boxhilltravel_manager:contact_us:reply',
   reviews: 'boxhilltravel_manager:review:list',
   reviewAudit: 'boxhilltravel_manager:review:audit',
   departures: 'boxhilltravel_manager:departure:list',

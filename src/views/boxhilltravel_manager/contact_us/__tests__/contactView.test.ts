@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { enquiryTypeKey, replyMailto } from '../contactView';
+import {
+  enquiryTypeKey,
+  hasReplyEmail,
+  isReplyFailed,
+  newestRepliesFirst,
+  replyEmailSubject,
+  replyMailto
+} from '../contactView';
 
 describe('enquiryTypeKey', () => {
   it('knows the website enquiry types, case-insensitively', () => {
@@ -19,5 +26,43 @@ describe('replyMailto', () => {
     expect(replyMailto('')).toBe('');
     expect(replyMailto('not an email')).toBe('');
     expect(replyMailto('x@y.com?bcc=evil@z.com')).not.toContain('?bcc');
+  });
+});
+
+describe('hasReplyEmail', () => {
+  it('accepts a usable address and rejects the rest', () => {
+    expect(hasReplyEmail(' jane@example.com ')).toBe(true);
+    expect(hasReplyEmail('')).toBe(false);
+    expect(hasReplyEmail(undefined)).toBe(false);
+    expect(hasReplyEmail('jane at example')).toBe(false);
+  });
+});
+
+describe('replyEmailSubject', () => {
+  it('matches the subject the backend sends', () => {
+    expect(replyEmailSubject('Tour Booking')).toBe('Re: Tour Booking [BoxHillTravel]');
+    expect(replyEmailSubject('')).toBe('Re: Your enquiry [BoxHillTravel]');
+    expect(replyEmailSubject('   ')).toBe('Re: Your enquiry [BoxHillTravel]');
+    expect(replyEmailSubject(undefined)).toBe('Re: Your enquiry [BoxHillTravel]');
+  });
+});
+
+describe('isReplyFailed', () => {
+  it('reads the backend send status', () => {
+    expect(isReplyFailed({ sendStatus: 'FAILED' })).toBe(true);
+    expect(isReplyFailed({ sendStatus: 'SUCCESS' })).toBe(false);
+    expect(isReplyFailed({})).toBe(false);
+  });
+});
+
+describe('newestRepliesFirst', () => {
+  it('puts the latest reply on top without changing the input', () => {
+    const input = [
+      { id: 1, sentAt: '2026-12-01 10:00:00' },
+      { id: 3, sentAt: '2026-12-03 09:00:00' },
+      { id: 2, sentAt: '2026-12-02 08:00:00' }
+    ];
+    expect(newestRepliesFirst(input).map(r => r.id)).toEqual([3, 2, 1]);
+    expect(input[0].id).toBe(1);
   });
 });

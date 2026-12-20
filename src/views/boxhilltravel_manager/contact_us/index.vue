@@ -132,7 +132,9 @@
         </el-table-column>
         <el-table-column :label="bt('replyHistory')" align="center" width="120">
           <template #default="scope">
-            <el-tag v-if="scope.row.lastRepliedAt" type="success" size="small">{{ bt('repliedAt') }}</el-tag>
+            <el-tooltip v-if="scope.row.lastRepliedAt" :content="parseTime(scope.row.lastRepliedAt) || ''" placement="top">
+              <el-tag type="success" size="small">{{ bt('replied') }}</el-tag>
+            </el-tooltip>
             <span v-else>-</span>
           </template>
         </el-table-column>
@@ -172,18 +174,20 @@
               <div class="detail-header-tags">
                 <el-tag :type="readStatusTagType(detail.readStatus)">{{ readStatusLabel(detail.readStatus) }}</el-tag>
                 <el-tag :type="handleStatusTagType(detail.handleStatus)">{{ handleStatusLabel(detail.handleStatus) }}</el-tag>
+                <el-tag v-if="detail.lastRepliedAt" type="success" data-testid="contact-replied-tag">{{ bt('repliedOn', { time: parseTime(detail.lastRepliedAt) }) }}</el-tag>
               </div>
             </div>
           </template>
           <div class="reply-actions">
             <el-button
-              v-if="replyMailto(detail.emailAddress, replySubject(detail))"
-              tag="a"
+              v-if="canReply"
               type="primary"
-              icon="Message"
-              :href="replyMailto(detail.emailAddress, replySubject(detail))"
+              icon="EditPen"
+              :disabled="!hasReplyEmail(detail.emailAddress)"
+              data-testid="contact-reply-open"
+              @click="replyDialogVisible = true"
             >
-              {{ bt('replyByEmail') }}
+              {{ bt('reply') }}
             </el-button>
             <el-button
               v-if="whatsappLink(detail.phoneNumber)"
@@ -196,6 +200,7 @@
             >
               {{ bt('openWhatsApp') }}
             </el-button>
+            <span v-if="canReply && !hasReplyEmail(detail.emailAddress)" class="muted">{{ bt('replyNoEmail') }}</span>
             <span v-if="detail.phoneNumber && !whatsappLink(detail.phoneNumber)" class="muted">{{ bt('whatsappNeedsCountryCode') }}</span>
           </div>
           <el-descriptions :column="2" border>
@@ -209,6 +214,8 @@
               <div class="message-box">{{ detail.message }}</div>
             </el-descriptions-item>
           </el-descriptions>
+
+          <contact-reply-history class="detail-section" :replies="replies" :loading="repliesLoading" />
 
           <div v-if="canEditReadStatus" class="workflow-panel">
             <h4>{{ bt('workflow') }}</h4>
@@ -248,41 +255,6 @@
             </div>
           </div>
 
-          <div v-hasPermi="['boxhilltravel_manager:contact_us:reply']" class="reply-panel">
-            <h4>{{ bt('replyFromAdmin') }}</h4>
-            <el-input
-              v-model="replyBody"
-              type="textarea"
-              :rows="4"
-              :placeholder="bt('replyMessagePlaceholder')"
-              maxlength="4000"
-              show-word-limit
-            />
-            <div class="reply-panel-actions">
-              <el-button type="primary" :loading="replySending" @click="handleSendReply">{{ bt('sendReply') }}</el-button>
-            </div>
-          </div>
-
-          <div class="reply-history">
-            <h4>{{ bt('replyHistory') }}</h4>
-            <el-timeline v-if="replies.length">
-              <el-timeline-item
-                v-for="item in replies"
-                :key="item.id"
-                :timestamp="parseTime(item.createTime) || ''"
-                :type="item.sendStatus === 'FAILED' ? 'danger' : 'primary'"
-              >
-                <div class="reply-history-body">{{ item.replyBody }}</div>
-                <div class="reply-history-meta">
-                  <span v-if="item.createByName">{{ item.createByName }} · </span>
-                  <span v-if="item.sendStatus === 'FAILED'" class="reply-failed">{{ bt('replySendFailed') }}<template v-if="item.errorMessage">: {{ item.errorMessage }}</template></span>
-                  <span v-else-if="item.sentAt">{{ bt('repliedAt') }} {{ parseTime(item.sentAt) }}</span>
-                </div>
-              </el-timeline-item>
-            </el-timeline>
-            <p v-else class="muted">{{ bt('noRepliesYet') }}</p>
-          </div>
-
           <!-- Technical fields staff rarely need: folded away -->
           <el-collapse class="tech-collapse">
             <el-collapse-item :title="bt('technicalDetails')" name="tech">
@@ -296,6 +268,8 @@
         </el-card>
       </div>
     </el-drawer>
+
+    <contact-reply-dialog v-model="replyDialogVisible" :message="detail" @sent="handleReplyDone" @failed="handleReplyDone" />
   </div>
 </template>
 
@@ -309,7 +283,6 @@ import {
   getCustomerContactUs,
   listCustomerContactUs,
   listCustomerContactUsReplies,
-  replyCustomerContactUs,
   updateCustomerContactUsStaffNote
 } from '@/api/boxhilltravel_manager/contact_us';
 import type { CustomerContactUsQuery, CustomerContactUsVO, HolidaysContactUsReplyVO } from '@/api/boxhilltravel_manager/contact_us/types';
@@ -326,10 +299,13 @@ import { useBoxhillI18n } from '../useBoxhillI18n';
 import { checkPermi } from '@/utils/permission';
 import { queryInt, queryText, useRouteFilter } from '../useRouteFilter';
 import { whatsappLink } from '../order/orderView';
-import { enquiryTypeKey, replyMailto } from './contactView';
+import { enquiryTypeKey, hasReplyEmail } from './contactView';
+import ContactReplyDialog from './ContactReplyDialog.vue';
+import ContactReplyHistory from './ContactReplyHistory.vue';
 
 const { bt } = useBoxhillI18n();
 const canEditReadStatus = checkPermi(['boxhilltravel_manager:contact_us:edit']);
+const canReply = checkPermi(['boxhilltravel_manager:contact_us:reply']);
 const staffOptions = ref<UserVO[]>([]);
 const staffNoteDraft = ref('');
 const staffNoteSaving = ref(false);
@@ -337,9 +313,9 @@ const staffNoteSaving = ref(false);
 const contactUsList = ref<CustomerContactUsVO[]>([]);
 const detail = ref<CustomerContactUsVO>();
 const detailVisible = ref(false);
-const replyBody = ref('');
-const replySending = ref(false);
+const replyDialogVisible = ref(false);
 const replies = ref<HolidaysContactUsReplyVO[]>([]);
+const repliesLoading = ref(false);
 const total = ref(0);
 const queryFormRef = ref<ElFormInstance>();
 const { loading, withLoading } = useLoading(true);
@@ -416,35 +392,34 @@ const handleView = async (row: CustomerContactUsVO) => {
   const res = await getCustomerContactUs(row.id);
   detail.value = res.data;
   detailVisible.value = true;
-  replyBody.value = '';
+  replies.value = [];
   staffNoteDraft.value = detail.value?.staffNote || '';
   await loadReplies(row.id);
 };
 
 const loadReplies = async (id: string | number) => {
-  const res = await listCustomerContactUsReplies(id);
-  replies.value = res.data || [];
+  repliesLoading.value = true;
+  try {
+    const res = await listCustomerContactUsReplies(id);
+    replies.value = res.data || [];
+  } finally {
+    repliesLoading.value = false;
+  }
 };
 
-const handleSendReply = async () => {
-  if (!detail.value) return;
-  const body = replyBody.value.trim();
-  if (!body) {
-    modal.msgWarning(bt('replyRequired'));
-    return;
-  }
-  replySending.value = true;
-  try {
-    await replyCustomerContactUs(detail.value.id, { replyBody: body });
-    modal.msgSuccess(bt('replySentSuccess'));
-    replyBody.value = '';
-    const res = await getCustomerContactUs(detail.value.id);
+/**
+ * After a send attempt (sent or failed): the backend has saved it in the history and, when sent,
+ * marked the message replied/read/in progress. Reload the message, its history and the list.
+ */
+const handleReplyDone = async () => {
+  const id = detail.value?.id;
+  if (id == null) return;
+  const [res] = await Promise.all([getCustomerContactUs(id), loadReplies(id)]);
+  if (detail.value?.id === id) {
     detail.value = res.data;
-    await loadReplies(detail.value.id);
-    await getList();
-  } finally {
-    replySending.value = false;
+    staffNoteDraft.value = res.data?.staffNote || staffNoteDraft.value;
   }
+  await getList();
 };
 
 const handleReadStatusChange = async (row: CustomerContactUsVO, value: string | number | boolean) => {
@@ -524,10 +499,6 @@ const enquiryTypeLabel = (type?: string) => {
   return key ? bt(key) : type || '-';
 };
 
-/** Subject of the reply email, in English: the customer reads it, not the staff. */
-const replySubject = (item: CustomerContactUsVO) =>
-  item.enquiryType ? `Re: ${item.enquiryType} – BoxHillTravel` : 'Re: Your enquiry – BoxHillTravel';
-
 const readStatusLabel = (status?: number) => readStatusOptions.value.find(item => item.value === status)?.label || '-';
 
 const readStatusTagType = (status?: number) => {
@@ -600,14 +571,11 @@ onMounted(() => {
   line-height: 1.7;
 }
 
-.reply-panel,
-.reply-history,
+.detail-section,
 .workflow-panel {
   margin-top: 16px;
 }
 
-.reply-panel h4,
-.reply-history h4,
 .workflow-panel h4 {
   margin: 0 0 8px;
   font-size: 14px;
@@ -636,20 +604,5 @@ onMounted(() => {
   display: flex;
   justify-content: flex-end;
   margin-top: 8px;
-}
-
-.reply-history-body {
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-.reply-history-meta {
-  margin-top: 4px;
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-}
-
-.reply-failed {
-  color: var(--el-color-danger);
 }
 </style>

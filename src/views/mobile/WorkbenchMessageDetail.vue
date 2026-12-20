@@ -35,10 +35,10 @@
       </section>
 
       <div class="wb-actions">
-        <a v-if="mailHref" class="wb-action primary" :href="mailHref" data-testid="wb-reply-email">
-          <el-icon><Message /></el-icon>
-          {{ bt('replyByEmail') }}
-        </a>
+        <button v-if="canReplyByEmail" type="button" class="wb-action primary" data-testid="wb-reply" @click="replyVisible = true">
+          <el-icon><EditPen /></el-icon>
+          {{ bt('reply') }}
+        </button>
         <a
           v-if="whatsHref"
           class="wb-action success"
@@ -55,7 +55,7 @@
           {{ bt('mwCall') }}
         </a>
       </div>
-      <p v-if="!mailHref && !whatsHref && !callHref" class="wb-note">{{ bt('mwNoContact') }}</p>
+      <p v-if="!canReplyByEmail && !whatsHref && !callHref" class="wb-note">{{ bt('mwNoContact') }}</p>
       <p v-else-if="item.phoneNumber && !whatsHref" class="wb-note">{{ bt('whatsappNeedsCountryCode') }}</p>
 
       <div v-if="canEdit" class="wb-actions">
@@ -67,18 +67,26 @@
           {{ isUnread ? bt('mwMarkRead') : bt('mwMarkUnread') }}
         </button>
       </div>
+
+      <section class="wb-card wb-gap">
+        <contact-reply-history :replies="replies" :loading="repliesLoading" />
+      </section>
+
+      <contact-reply-dialog v-model="replyVisible" :message="item" @sent="handleReplyDone" @failed="handleReplyDone" />
     </template>
   </div>
 </template>
 
 <script setup name="WorkbenchMessageDetail" lang="ts">
-import { ChatDotRound, Check, Message, Phone, RefreshLeft } from '@element-plus/icons-vue';
+import { ChatDotRound, Check, EditPen, Phone, RefreshLeft } from '@element-plus/icons-vue';
 import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
-import type { CustomerContactUsVO } from '@/api/boxhilltravel_manager/contact_us/types';
-import { changeCustomerContactUsStatus, getCustomerContactUs } from '@/api/boxhilltravel_manager/contact_us';
+import type { CustomerContactUsVO, HolidaysContactUsReplyVO } from '@/api/boxhilltravel_manager/contact_us/types';
+import { changeCustomerContactUsStatus, getCustomerContactUs, listCustomerContactUsReplies } from '@/api/boxhilltravel_manager/contact_us';
 import modal from '@/plugins/modal';
-import { replyMailto } from '@/views/boxhilltravel_manager/contact_us/contactView';
+import ContactReplyDialog from '@/views/boxhilltravel_manager/contact_us/ContactReplyDialog.vue';
+import ContactReplyHistory from '@/views/boxhilltravel_manager/contact_us/ContactReplyHistory.vue';
+import { hasReplyEmail } from '@/views/boxhilltravel_manager/contact_us/contactView';
 import { whatsappLink } from '@/views/boxhilltravel_manager/order/orderView';
 import { ENQUIRY_UNREAD, enquirySender, isForbidden } from '@/views/dashboard/homeData';
 import { canDo, useWorkbench } from './useWorkbench';
@@ -89,17 +97,19 @@ const ENQUIRY_READ = 1;
 const { bt, enquiryTypeLabel } = useWorkbench();
 const route = useRoute();
 const canEdit = canDo('messageEdit');
+const canReply = canDo('messageReply');
 
 const item = ref<CustomerContactUsVO>();
 const loading = ref(true);
 const forbidden = ref(false);
 const saving = ref(false);
+const replyVisible = ref(false);
+const replies = ref<HolidaysContactUsReplyVO[]>([]);
+const repliesLoading = ref(false);
 
 const isUnread = computed(() => item.value?.readStatus === ENQUIRY_UNREAD);
-/** Same subject as the desktop Messages page. */
-const replySubject = (value: CustomerContactUsVO) =>
-  value.enquiryType ? `Re: ${value.enquiryType} – BoxHillTravel` : 'Re: Your enquiry – BoxHillTravel';
-const mailHref = computed(() => (item.value ? replyMailto(item.value.emailAddress, replySubject(item.value)) : ''));
+/** Reply inside the admin (same dialog as the desktop Messages page) */
+const canReplyByEmail = computed(() => canReply && hasReplyEmail(item.value?.emailAddress));
 const whatsHref = computed(() => whatsappLink(item.value?.phoneNumber));
 const callHref = computed(() => telLink(item.value?.phoneNumber));
 
@@ -113,12 +123,33 @@ const load = async () => {
   try {
     const res = await getCustomerContactUs(String(route.params.id));
     item.value = res.data;
+    loadReplies(res.data.id);
   } catch (error) {
     forbidden.value = isForbidden(error);
     item.value = undefined;
   } finally {
     loading.value = false;
   }
+};
+
+const loadReplies = async (id: string | number) => {
+  repliesLoading.value = true;
+  try {
+    const res = await listCustomerContactUsReplies(id);
+    replies.value = res.data || [];
+  } catch {
+    replies.value = [];
+  } finally {
+    repliesLoading.value = false;
+  }
+};
+
+/** After a send attempt: reload the message (the backend marks it replied) and its history */
+const handleReplyDone = async () => {
+  if (!item.value) return;
+  const id = item.value.id;
+  const [res] = await Promise.all([getCustomerContactUs(id), loadReplies(id)]);
+  item.value = res.data;
 };
 
 const toggleRead = async () => {

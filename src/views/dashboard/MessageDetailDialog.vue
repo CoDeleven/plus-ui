@@ -23,8 +23,15 @@
       </div>
 
       <div class="detail-actions">
-        <el-button v-if="mailHref" tag="a" type="primary" icon="Message" :href="mailHref" data-testid="home-reply-email">
-          {{ bt('replyByEmail') }}
+        <el-button
+          v-if="canReply"
+          type="primary"
+          icon="EditPen"
+          :disabled="!hasReplyEmail(item.emailAddress)"
+          data-testid="home-reply"
+          @click="replyVisible = true"
+        >
+          {{ bt('reply') }}
         </el-button>
         <el-button
           v-if="whatsHref"
@@ -42,6 +49,7 @@
           {{ isUnread ? bt('mwMarkRead') : bt('mwMarkUnread') }}
         </el-button>
       </div>
+      <p v-if="canReply && !hasReplyEmail(item.emailAddress)" class="muted">{{ bt('replyNoEmail') }}</p>
       <p v-if="item.phoneNumber && !whatsHref" class="muted">{{ bt('whatsappNeedsCountryCode') }}</p>
 
       <el-descriptions :column="2" border class="detail-fields">
@@ -53,7 +61,11 @@
       </el-descriptions>
 
       <div class="message-box">{{ item.message }}</div>
+
+      <contact-reply-history :replies="replies" :loading="repliesLoading" />
     </div>
+
+    <contact-reply-dialog v-model="replyVisible" :message="item" @sent="handleReplyDone" @failed="handleReplyDone" />
 
     <template #footer>
       <el-button v-if="canList" link type="primary" data-testid="home-open-messages-page" @click="emit('open-page')">
@@ -71,11 +83,13 @@
  * backend menu. Same API calls as the Messages page and the mobile workbench.
  */
 import { computed, ref, watch } from 'vue';
-import type { CustomerContactUsVO } from '@/api/boxhilltravel_manager/contact_us/types';
-import { changeCustomerContactUsStatus, getCustomerContactUs } from '@/api/boxhilltravel_manager/contact_us';
+import type { CustomerContactUsVO, HolidaysContactUsReplyVO } from '@/api/boxhilltravel_manager/contact_us/types';
+import { changeCustomerContactUsStatus, getCustomerContactUs, listCustomerContactUsReplies } from '@/api/boxhilltravel_manager/contact_us';
 import modal from '@/plugins/modal';
 import { checkPermi } from '@/utils/permission';
-import { enquiryTypeKey, replyMailto } from '@/views/boxhilltravel_manager/contact_us/contactView';
+import ContactReplyDialog from '@/views/boxhilltravel_manager/contact_us/ContactReplyDialog.vue';
+import ContactReplyHistory from '@/views/boxhilltravel_manager/contact_us/ContactReplyHistory.vue';
+import { enquiryTypeKey, hasReplyEmail } from '@/views/boxhilltravel_manager/contact_us/contactView';
 import { whatsappLink } from '@/views/boxhilltravel_manager/order/orderView';
 import { useBoxhillI18n } from '@/views/boxhilltravel_manager/useBoxhillI18n';
 import { ENQUIRY_UNREAD, enquirySender, isForbidden } from '@/views/dashboard/homeData';
@@ -94,17 +108,17 @@ const emit = defineEmits<{
 const { bt } = useBoxhillI18n();
 const canEdit = checkPermi(['boxhilltravel_manager:contact_us:edit']);
 const canList = checkPermi(['boxhilltravel_manager:contact_us:list']);
+const canReply = checkPermi(['boxhilltravel_manager:contact_us:reply']);
 
 const item = ref<CustomerContactUsVO>();
 const loading = ref(false);
 const forbidden = ref(false);
 const saving = ref(false);
+const replyVisible = ref(false);
+const replies = ref<HolidaysContactUsReplyVO[]>([]);
+const repliesLoading = ref(false);
 
 const isUnread = computed(() => item.value?.readStatus === ENQUIRY_UNREAD);
-/** Same subject as the Messages page and the mobile workbench (in English: the customer reads it) */
-const replySubject = (value: CustomerContactUsVO) =>
-  value.enquiryType ? `Re: ${value.enquiryType} – BoxHillTravel` : 'Re: Your enquiry – BoxHillTravel';
-const mailHref = computed(() => (item.value ? replyMailto(item.value.emailAddress, replySubject(item.value)) : ''));
 const whatsHref = computed(() => whatsappLink(item.value?.phoneNumber));
 
 const enquiryTypeLabel = (type?: string) => {
@@ -119,12 +133,34 @@ const load = async () => {
   try {
     const res = await getCustomerContactUs(props.messageId);
     item.value = res.data;
+    loadReplies(res.data.id);
   } catch (error) {
     forbidden.value = isForbidden(error);
     item.value = undefined;
   } finally {
     loading.value = false;
   }
+};
+
+const loadReplies = async (id: string | number) => {
+  repliesLoading.value = true;
+  try {
+    const res = await listCustomerContactUsReplies(id);
+    replies.value = res.data || [];
+  } catch {
+    replies.value = [];
+  } finally {
+    repliesLoading.value = false;
+  }
+};
+
+/** After a send attempt: reload the message (the backend marks it replied) and its history */
+const handleReplyDone = async () => {
+  if (!item.value) return;
+  const id = item.value.id;
+  const [res] = await Promise.all([getCustomerContactUs(id), loadReplies(id)]);
+  item.value = res.data;
+  emit('changed', res.data);
 };
 
 const toggleRead = async () => {
@@ -146,6 +182,7 @@ watch(
   ([open]) => {
     if (open) {
       item.value = undefined;
+      replies.value = [];
       load();
     }
   },
