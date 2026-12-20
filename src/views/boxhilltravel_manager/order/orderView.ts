@@ -175,31 +175,6 @@ export const fetchAllPages = async <T>(
   }
 };
 
-/** Order statuses that still hold a place on a departure (pending payment, paid, confirmed, completed). */
-export const ACTIVE_ORDER_STATUSES = [ORDER_STATUS_PENDING, ORDER_STATUS_PAID, ORDER_STATUS_CONFIRMED, ORDER_STATUS_COMPLETED];
-
-export interface DepartureBookings {
-  orders: number;
-  travellers: number;
-  /** orders waiting for payment (included in `orders`) */
-  pending: number;
-}
-
-/** Active orders and travellers per departure id. */
-export const bookingsByDeparture = (orders: OrderVO[]): Map<string, DepartureBookings> => {
-  const result = new Map<string, DepartureBookings>();
-  for (const order of orders) {
-    if (!ACTIVE_ORDER_STATUSES.includes(order.status) || order.departureId == null) continue;
-    const key = String(order.departureId);
-    const entry = result.get(key) ?? { orders: 0, travellers: 0, pending: 0 };
-    entry.orders += 1;
-    entry.travellers += Number(order.travelerCount) || 0;
-    if (order.status === ORDER_STATUS_PENDING) entry.pending += 1;
-    result.set(key, entry);
-  }
-  return result;
-};
-
 type ContactPreference = Pick<
   OrderVO,
   'contactMessagingApp' | 'contactMessagingAppName' | 'contactMessagingId' | 'contactPreferredMethod'

@@ -1,12 +1,10 @@
 import { ElLoading, ElMessageBox } from 'element-plus';
 import { h } from 'vue';
-import { listOrder } from '@/api/boxhilltravel_manager/order';
-import type { OrderVO } from '@/api/boxhilltravel_manager/order/types';
+import { getDeparture } from '@/api/boxhilltravel_manager/departure';
 import { useAppStore } from '@/store/modules/app';
-import { bookingsByDeparture, fetchAllPages } from '../order/orderView';
-import type { DepartureBookings } from '../order/orderView';
 import { useBoxhillI18n } from '../useBoxhillI18n';
-import { discountOf } from './departureView';
+import { discountOf, sumDepartureBookings } from './departureView';
+import type { DepartureBookings } from './departureView';
 
 interface DepartureRow {
   id?: string | number;
@@ -15,17 +13,14 @@ interface DepartureRow {
 }
 
 /**
- * Active orders (pending payment, paid, confirmed, completed) per departure, read from the order
- * list. The order API has no departure filter yet, so every order is read and grouped here.
- * Undefined when the orders could not all be read (no permission, error, too many).
+ * Active orders (pending payment, paid, confirmed, completed) and their travellers on these
+ * departures, as counted by the backend (GET /departure/{id}).
+ * Undefined when they could not all be read (no permission, error, older backend).
  */
-export const loadDepartureBookings = async (): Promise<Map<string, DepartureBookings> | undefined> => {
+export const loadDepartureBookings = async (ids: Array<string | number>): Promise<DepartureBookings | undefined> => {
   try {
-    const { rows, complete } = await fetchAllPages<OrderVO>(
-      async (pageNum, pageSize) => (await listOrder({ pageNum, pageSize })).data,
-      { maxRows: 10000 }
-    );
-    return complete ? bookingsByDeparture(rows) : undefined;
+    const details = await Promise.all(ids.map(async id => (await getDeparture(id)).data));
+    return sumDepartureBookings(details);
   } catch {
     return undefined;
   }
@@ -60,33 +55,35 @@ export const useDepartureGuard = () => {
   const confirmWithBookings = async (action: 'delete' | 'cancel', rows: DepartureRow[]) => {
     const dates = rows.map(row => formatDate(row.departureDate)).join(', ');
     const checking = ElLoading.service({ text: bt('checkingOrders') });
-    const bookings = await loadDepartureBookings().finally(() => checking.close());
+    const ids = rows.map(row => row.id).filter((id): id is string | number => id !== undefined && id !== null && id !== '');
+    const bookings = await loadDepartureBookings(ids).finally(() => checking.close());
     const seats = rows.reduce((sum, row) => sum + (Number(row.bookedCount) || 0), 0);
-    const warning = bt(action === 'delete' ? 'departureDeleteWithOrdersWarning' : 'departureCancelWithOrdersWarning');
+    const title = bt(action === 'delete' ? 'deleteDeparture' : 'cancelDeparture');
     const lines: string[] = [bt(action === 'delete' ? 'confirmDeleteDepartureDate' : 'confirmCancelDepartureDate', { dates })];
     let strong = true;
-    if (bookings) {
-      const found = rows.map(row => bookings.get(String(row.id))).filter((item): item is DepartureBookings => Boolean(item));
-      const orders = found.reduce((sum, item) => sum + item.orders, 0);
-      const travellers = found.reduce((sum, item) => sum + item.travellers, 0);
-      const pending = found.reduce((sum, item) => sum + item.pending, 0);
-      if (orders > 0) {
-        lines.push(bt('departureHasOrders', { orders, travellers }));
-        if (pending > 0) lines.push(bt('departureHasPendingOrders', { n: pending }));
-        lines.push(warning);
-      } else if (seats > 0) {
-        lines.push(bt('departureSeatsButNoOrders', { seats }));
-      } else {
-        strong = false;
-        lines.push(bt('departureNoOrders'));
+    if (bookings && bookings.orders > 0) {
+      const booked = bt('departureHasOrders', { orders: bookings.orders, travellers: bookings.travellers });
+      if (action === 'delete') {
+        // The backend refuses to delete a departure with bookings: say so instead of offering a button that fails
+        const blocked = [bt('departureCannotDelete', { dates }), booked, bt('departureDeleteBlocked')];
+        await ElMessageBox.alert(h('div', { class: 'departure-confirm' }, blocked.map(line => h('p', line))), title, {
+          type: 'warning',
+          confirmButtonText: bt('confirm'),
+          customClass: 'departure-confirm-box'
+        });
+        throw 'cancel';
       }
+      lines.push(booked, bt('departureCancelWithOrdersWarning'));
+    } else if (bookings) {
+      strong = false;
+      lines.push(bt('departureNoOrders'));
     } else {
       lines.push(bt('departureOrdersUnknown', { seats }));
-      lines.push(warning);
+      lines.push(bt(action === 'delete' ? 'departureDeleteWithOrdersWarning' : 'departureCancelWithOrdersWarning'));
     }
     await ElMessageBox.confirm(
       h('div', { class: 'departure-confirm' }, lines.map(line => h('p', line))),
-      bt(action === 'delete' ? 'deleteDeparture' : 'cancelDeparture'),
+      title,
       {
         type: 'warning',
         confirmButtonText: bt(strong ? (action === 'delete' ? 'deleteAnyway' : 'cancelDepartureAnyway') : 'confirm'),

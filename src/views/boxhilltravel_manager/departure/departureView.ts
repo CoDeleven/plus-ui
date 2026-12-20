@@ -105,3 +105,25 @@ export const salePriceAboveBase = (draft: DepartureDraft): boolean => {
   const pay = payPercent(draft.basePrice, draft.salePrice);
   return pay !== undefined && Number(draft.salePrice) > Number(draft.basePrice);
 };
+
+export interface DepartureBookings {
+  orders: number;
+  travellers: number;
+}
+
+/**
+ * Adds up the active orders and travellers the backend returns with each departure (GET /{id}).
+ * Undefined when any departure could not be read or the backend did not return the counts.
+ */
+export const sumDepartureBookings = (
+  details: Array<{ activeOrderCount?: number | null; activeTravelerCount?: number | null } | undefined>
+): DepartureBookings | undefined => {
+  let orders = 0;
+  let travellers = 0;
+  for (const detail of details) {
+    if (!detail || detail.activeOrderCount == null) return undefined;
+    orders += Number(detail.activeOrderCount) || 0;
+    travellers += Number(detail.activeTravelerCount) || 0;
+  }
+  return { orders, travellers };
+};

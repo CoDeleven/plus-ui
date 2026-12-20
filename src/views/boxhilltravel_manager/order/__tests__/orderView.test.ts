@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { OrderVO } from '@/api/boxhilltravel_manager/order/types';
 import {
   backFromTrip,
-  bookingsByDeparture,
   buildCsv,
   extraTypeKey,
   fetchAllPages,
@@ -136,19 +135,6 @@ describe('booking review helpers', () => {
     expect(limited.complete).toBe(false);
     expect(limited.rows.length).toBe(200);
     expect((await fetchAllPages(async () => ({ rows: [], total: 0 }))).rows).toEqual([]);
-  });
-
-  it('bookingsByDeparture counts active orders and travellers per departure', () => {
-    const rows = [
-      { departureId: 7, status: 1, travelerCount: 2 },
-      { departureId: 7, status: 0, travelerCount: 1 },
-      { departureId: 7, status: 4, travelerCount: 3 },
-      { departureId: 7, status: 5, travelerCount: 3 },
-      { departureId: 8, status: 3, travelerCount: 4 }
-    ] as OrderVO[];
-    const map = bookingsByDeparture(rows);
-    expect(map.get('7')).toEqual({ orders: 2, travellers: 3, pending: 1 });
-    expect(map.get('8')).toEqual({ orders: 1, travellers: 4, pending: 0 });
   });
 });
 

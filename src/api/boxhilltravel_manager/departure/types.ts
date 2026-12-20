@@ -55,6 +55,14 @@ export interface DepartureVO {
    * 备注
    */
   remark: string;
+  /**
+   * 有效订单数（待付款、已支付、已确认、已完成），只在 GET /{id} 返回
+   */
+  activeOrderCount?: number;
+  /**
+   * 有效订单的旅客人数，只在 GET /{id} 返回
+   */
+  activeTravelerCount?: number;
 }
 
 export interface DepartureForm extends BaseEntity {
