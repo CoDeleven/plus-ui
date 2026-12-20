@@ -1536,7 +1536,7 @@ const extraTypeLabel = (extra: { extraType?: string; title?: string }) => {
 const handleExport = () => {
   requestDownload(
     'boxhilltravel_manager/order/export',
-    withDepartureRange(applyDateRange(queryParams.value)),
+    withDepartureRange(applyDateRange({ ...queryParams.value, excludeAbandoned: hidingAbandoned.value })),
     `orders_${parseTime(new Date(), '{y}{m}{d}_{h}{i}')}.xlsx`
   );
 };
@@ -1670,7 +1670,10 @@ const handleMarkCompleted = async (row: OrderVO) => {
       })
     );
   }
-  await markOrderCompleted(row.id);
+  // The backend refuses an order until the day after its return date (by the server's own date) unless
+  // forced. This screen already allows it from the return day on (staff's local date) and asked to
+  // confirm, so pass `force` rather than fail on the return day or just after midnight.
+  await markOrderCompleted(row.id, state === 'ok');
   modal.msgSuccess(bt('markedAsTraveled'));
   toMarkRows.value = toMarkRows.value.filter(order => order.id !== row.id);
   if (!toMarkMode.value) await getList();

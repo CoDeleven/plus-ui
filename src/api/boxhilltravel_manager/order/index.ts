@@ -33,10 +33,15 @@ export const getOrder = (id: string | number): AxiosPromise<OrderVO> => {
   });
 };
 
-export const markOrderCompleted = (id: string | number): AxiosPromise<void> => {
+/**
+ * Mark an order as traveled (completed). The backend refuses an order whose return date is today or
+ * later unless `force` is set.
+ */
+export const markOrderCompleted = (id: string | number, force = false): AxiosPromise<void> => {
   return request({
     url: '/boxhilltravel_manager/order/' + id + '/markCompleted',
-    method: 'put'
+    method: 'put',
+    params: force ? { force: true } : undefined
   });
 };
 

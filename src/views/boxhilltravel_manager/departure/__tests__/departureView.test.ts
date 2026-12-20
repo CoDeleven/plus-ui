@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { departureErrors, discountOf, isPastDeparture, payPercent, salePriceAboveBase, sortByDepartureDate, tripDays } from '../departureView';
+import { departureErrors, discountOf, isPastDeparture, payPercent, salePriceAboveBase, sortByDepartureDate, sumDepartureBookings, tripDays } from '../departureView';
 
 describe('tripDays', () => {
   it('counts departure and return day (as the tour editor does)', () => {
@@ -67,5 +67,19 @@ describe('departure list', () => {
     expect(isPastDeparture('2026-12-10', today)).toBe(false);
     expect(isPastDeparture('2026-12-09', today)).toBe(true);
     expect(isPastDeparture(undefined, today)).toBe(false);
+  });
+});
+
+describe('sumDepartureBookings', () => {
+  it('adds up the counts the backend returns per departure', () => {
+    expect(sumDepartureBookings([{ activeOrderCount: 2, activeTravelerCount: 5 }, { activeOrderCount: 1, activeTravelerCount: 1 }])).toEqual({
+      orders: 3,
+      travellers: 6
+    });
+    expect(sumDepartureBookings([{ activeOrderCount: 0, activeTravelerCount: 0 }])).toEqual({ orders: 0, travellers: 0 });
+  });
+  it('is unknown when a departure could not be read or has no counts', () => {
+    expect(sumDepartureBookings([{ activeOrderCount: 1, activeTravelerCount: 2 }, undefined])).toBeUndefined();
+    expect(sumDepartureBookings([{}])).toBeUndefined();
   });
 });
