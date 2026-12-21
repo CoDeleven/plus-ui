@@ -106,6 +106,22 @@ export const updateOrderTraveler = (id: string | number, travelerId: string | nu
   });
 };
 
+/** Lock the traveller details on the customer's behalf (holidays#79). */
+export const lockOrderTravelerDetails = (id: string | number): AxiosPromise<void> => {
+  return request({
+    url: '/boxhilltravel_manager/order/' + id + '/travelers/lock',
+    method: 'put'
+  });
+};
+
+/** Unlock the traveller details so the customer can edit and confirm them again (holidays#79). */
+export const unlockOrderTravelerDetails = (id: string | number): AxiosPromise<void> => {
+  return request({
+    url: '/boxhilltravel_manager/order/' + id + '/travelers/unlock',
+    method: 'put'
+  });
+};
+
 export const updateOrderStaffRemark = (id: string | number, staffRemark: string): AxiosPromise<void> => {
   return request({
     url: '/boxhilltravel_manager/order/' + id + '/staffRemark',

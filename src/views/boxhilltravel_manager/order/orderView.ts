@@ -267,3 +267,36 @@ export const balancePaidTime = (order: Pick<OrderVO, 'payment' | 'payments'>) =>
   const rows = [...(order.payments || []), ...(order.payment ? [order.payment] : [])];
   return rows.find(row => row.paymentType === 'BALANCE' && row.paidTime)?.paidTime;
 };
+
+/**
+ * Where an order's traveller details stand (holidays#79):
+ * - 'locked': confirmed by the customer, locked by staff, or auto-locked at the deadline
+ * - 'pending': every traveller is filled in, the customer has not confirmed yet
+ * - 'incomplete': at least one traveller is missing passport details
+ * - 'unknown': the API did not return a status (older backend)
+ */
+export type TravelerDetailsState = 'locked' | 'pending' | 'incomplete' | 'unknown';
+
+export const travelerDetailsState = (order?: Pick<OrderVO, 'travelerStatus'>): TravelerDetailsState => {
+  const status = String(order?.travelerStatus || '')
+    .trim()
+    .toUpperCase();
+  if (status === 'CONFIRMED') return 'locked';
+  if (status === 'PENDING_CONFIRMATION') return 'pending';
+  if (status === 'INCOMPLETE') return 'incomplete';
+  return 'unknown';
+};
+
+/** Who locked the details: the customer (they confirmed), or staff / the deadline job. */
+export const travelerLockedBy = (order: Pick<OrderVO, 'travelerStatus' | 'travelerConfirmedBy'>): 'customer' | 'staffOrAuto' | undefined => {
+  if (travelerDetailsState(order) !== 'locked') return undefined;
+  return order.travelerConfirmedBy != null && order.travelerConfirmedBy !== '' ? 'customer' : 'staffOrAuto';
+};
+
+/** Staff can lock / unlock traveller details while the booking is still active (not cancelled,
+ * refunded or completed), matching the statuses the backend's lock jobs look at. */
+export const canChangeTravelerLock = (order?: Pick<OrderVO, 'status'>) =>
+  order?.status === ORDER_STATUS_PENDING ||
+  order?.status === ORDER_STATUS_DEPOSIT_PAID ||
+  order?.status === ORDER_STATUS_PAID ||
+  order?.status === ORDER_STATUS_CONFIRMED;

@@ -170,6 +170,19 @@
             <span v-else>-</span>
           </template>
         </el-table-column>
+        <el-table-column :label="bt('travellerDetailsShort')" align="center" width="115">
+          <template #default="scope">
+            <el-tag
+              v-if="travelerDetailsState(scope.row) !== 'unknown'"
+              :type="travelerDetailsTagType(scope.row)"
+              size="small"
+              :title="travelerDetailsTooltip(scope.row)"
+            >
+              {{ travelerDetailsLabel(scope.row) }}
+            </el-tag>
+            <span v-else>-</span>
+          </template>
+        </el-table-column>
         <el-table-column :label="bt('totalAmount')" align="right" width="125" class-name="amount-col">
           <template #default="scope">
             <span>{{ formatMoney(scope.row.totalAmount, scope.row.currency) }}</span>
@@ -527,8 +540,57 @@
 
         <el-card shadow="never">
           <template #header>
-            <h3>{{ bt('travellers') }}</h3>
+            <div class="detail-header">
+              <h3>{{ bt('travellers') }}</h3>
+              <div v-if="canChangeTravelerLock(detail)">
+                <el-button
+                  v-if="travelerDetailsState(detail) === 'locked'"
+                  v-hasPermi="['boxhilltravel_manager:order:edit']"
+                  icon="Unlock"
+                  :loading="travelerLockSubmitting"
+                  data-testid="order-unlock-traveller-details"
+                  @click="handleUnlockTravelerDetails(detail)"
+                >
+                  {{ bt('unlockTravellerDetails') }}
+                </el-button>
+                <el-button
+                  v-else-if="travelerDetailsState(detail) !== 'unknown'"
+                  v-hasPermi="['boxhilltravel_manager:order:edit']"
+                  icon="Lock"
+                  :loading="travelerLockSubmitting"
+                  data-testid="order-lock-traveller-details"
+                  @click="handleLockTravelerDetails(detail)"
+                >
+                  {{ bt('lockTravellerDetails') }}
+                </el-button>
+              </div>
+            </div>
           </template>
+          <el-descriptions v-if="travelerDetailsState(detail) !== 'unknown'" :column="3" border class="mb-3">
+            <el-descriptions-item :label="bt('travellerDetailsStatus')">
+              <el-tag :type="travelerDetailsTagType(detail)" size="small">{{ travelerDetailsLabel(detail) }}</el-tag>
+            </el-descriptions-item>
+            <el-descriptions-item :label="bt('travellerDetailsLockedAt')">
+              <template v-if="travelerDetailsState(detail) === 'locked'">
+                {{ parseTime(detail.travelerConfirmedAt) || '-' }}
+                <span v-if="travelerLockedBy(detail)" class="muted">
+                  ({{ travelerLockedBy(detail) === 'customer' ? bt('travellerLockedByCustomer') : bt('travellerLockedByStaffOrAuto') }})
+                </span>
+              </template>
+              <span v-else>-</span>
+            </el-descriptions-item>
+            <el-descriptions-item :label="bt('travellerDetailsDeadline')">
+              {{ parseTime(detail.travelerLockDeadline, '{y}-{m}-{d}') || '-' }}
+            </el-descriptions-item>
+          </el-descriptions>
+          <el-alert
+            v-if="travelerDetailsState(detail) === 'locked'"
+            type="info"
+            show-icon
+            :closable="false"
+            class="mb-3"
+            :title="bt('travellerDetailsLockedNotice')"
+          />
           <el-alert
             v-if="passportIssueCount > 0"
             type="warning"
@@ -918,11 +980,13 @@ import {
   listOrder,
   listOrderEvents,
   listOrderRefunds,
+  lockOrderTravelerDetails,
   markOrderCompleted,
   quoteCancellation,
   refundOrder,
   resendBalanceLink,
   resendOrderConfirmation,
+  unlockOrderTravelerDetails,
   updateOrderStaffRemark,
   updateOrderTraveler
 } from '@/api/boxhilltravel_manager/order';
@@ -941,6 +1005,7 @@ import { queryInt, queryText, useRouteFilter } from '../useRouteFilter';
 import {
   BALANCE_DUE_SOON_DAYS,
   backFromTrip,
+  canChangeTravelerLock,
   balancePaidTime,
   balanceState,
   extraTypeKey,
@@ -958,6 +1023,8 @@ import {
   passportExpiryState,
   preferredContactLabel,
   refundReasonKey,
+  travelerDetailsState,
+  travelerLockedBy,
   whatsappLink
 } from './orderView';
 import { getRefundBalance, minorToAmount, moneyToMinor, refundAmountError } from './refund';
@@ -1059,6 +1126,66 @@ const refundRules = computed<FormRules<OrderRefundForm>>(() => ({
     }
   ]
 }));
+
+// holidays#79: traveller details confirmation / lock
+const travelerLockSubmitting = ref(false);
+
+const TRAVELER_DETAILS_LABEL_KEYS: Record<string, string> = {
+  locked: 'travellerDetailsLocked',
+  pending: 'travellerDetailsPending',
+  incomplete: 'travellerDetailsIncomplete'
+};
+
+const travelerDetailsLabel = (order: OrderVO) => {
+  const key = TRAVELER_DETAILS_LABEL_KEYS[travelerDetailsState(order)];
+  return key ? bt(key) : '-';
+};
+
+const travelerDetailsTagType = (order: OrderVO): TagProps['type'] => {
+  const state = travelerDetailsState(order);
+  if (state === 'locked') return 'success';
+  if (state === 'incomplete') return 'danger';
+  return 'warning';
+};
+
+const travelerDetailsTooltip = (order: OrderVO) => {
+  if (travelerDetailsState(order) === 'locked') {
+    return order.travelerConfirmedAt ? bt('travellerDetailsLockedAt') + ': ' + parseTime(order.travelerConfirmedAt) : '';
+  }
+  return order.travelerLockDeadline ? bt('travellerDetailsDeadline') + ': ' + parseTime(order.travelerLockDeadline, '{y}-{m}-{d}') : '';
+};
+
+const refreshDetailAfterTravelerLock = async (order: OrderVO) => {
+  if (detailVisible.value && detail.value?.id === order.id) {
+    updateOpenDetail((await getOrder(order.id)).data);
+    await loadOrderEvents(order.id);
+  }
+  await getList();
+};
+
+const handleLockTravelerDetails = async (order: OrderVO) => {
+  await modal.confirm(bt('confirmLockTravellerDetails', { orderNo: order.orderNo }));
+  travelerLockSubmitting.value = true;
+  try {
+    await lockOrderTravelerDetails(order.id);
+    modal.msgSuccess(bt('lockTravellerDetailsSuccess'));
+    await refreshDetailAfterTravelerLock(order);
+  } finally {
+    travelerLockSubmitting.value = false;
+  }
+};
+
+const handleUnlockTravelerDetails = async (order: OrderVO) => {
+  await modal.confirm(bt('confirmUnlockTravellerDetails', { orderNo: order.orderNo }));
+  travelerLockSubmitting.value = true;
+  try {
+    await unlockOrderTravelerDetails(order.id);
+    modal.msgSuccess(bt('unlockTravellerDetailsSuccess'));
+    await refreshDetailAfterTravelerLock(order);
+  } finally {
+    travelerLockSubmitting.value = false;
+  }
+};
 
 // #134: confirm / resend confirmation
 const confirmSubmitting = ref(false);
@@ -1465,8 +1592,16 @@ const handleSaveStaffRemark = async () => {
 };
 
 // #134: order history
+const TRAVELER_LOCK_EVENT_KEYS: Record<string, string> = {
+  TRAVELER_DETAILS_CONFIRMED: 'eventTravellerDetailsConfirmed',
+  TRAVELER_DETAILS_LOCKED: 'eventTravellerDetailsLocked',
+  TRAVELER_DETAILS_UNLOCKED: 'eventTravellerDetailsUnlocked',
+  TRAVELER_DETAILS_AUTO_LOCKED: 'eventTravellerDetailsAutoLocked'
+};
+
 const eventSummary = (event: OrderEventVO) => {
   if (event.eventType === 'TRAVELER_EDITED') return bt('eventTravelerEdited');
+  if (TRAVELER_LOCK_EVENT_KEYS[event.eventType]) return bt(TRAVELER_LOCK_EVENT_KEYS[event.eventType]);
   if (BOOKING_CHANGE_EVENT_KEYS[event.eventType]) return bt(BOOKING_CHANGE_EVENT_KEYS[event.eventType]);
   if (event.statusFrom != null && event.statusTo != null) {
     return bt('eventStatusChange', { from: orderStatusLabel(event.statusFrom), to: orderStatusLabel(event.statusTo) });

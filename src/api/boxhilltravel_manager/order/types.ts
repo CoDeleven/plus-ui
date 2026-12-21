@@ -148,6 +148,16 @@ export interface OrderVO {
   /** When staff were told the balance is overdue (set by the nightly job). */
   balanceOverdueNotifiedAt?: string;
   createTime?: string;
+  /** INCOMPLETE, PENDING_CONFIRMATION or CONFIRMED (holidays#79). CONFIRMED means the details are
+   * locked: the customer can no longer edit them, only staff can. */
+  travelerStatus?: string;
+  /** When the traveller details were confirmed / locked. */
+  travelerConfirmedAt?: string;
+  /** Customer user id when the customer confirmed; empty when staff locked them or the deadline
+   * auto-locked them. */
+  travelerConfirmedBy?: string | number;
+  /** Date the details lock automatically (departure date minus 30 days, YYYY-MM-DD). */
+  travelerLockDeadline?: string;
   /** True when every traveller has a passport number and expiry date on file. Only set on the
    * list view; undefined on the single-order detail view. */
   passportComplete?: boolean;
