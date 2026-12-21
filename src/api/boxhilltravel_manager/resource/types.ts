@@ -367,6 +367,10 @@ export interface RateCardRules {
   vehicleKmPerDay?: number;
   /** Without a private vehicle guests pay their own transport: no cost line */
   publicTransportPaidByGuests?: boolean;
+  /** The guide rides public transport with the guests: count the guide in PUBLIC_TRANSPORT_PP_DAY */
+  publicTransportCountsGuide?: boolean;
+  /** Soft warning when public transport is chosen for more guests than this (default 6) */
+  publicTransportMaxGuests?: number;
   /** New cost sheets include driver tips (DRIVER_TIP_<class>) */
   driverTipDefault?: boolean;
   /** Default holiday surcharge in %, applied pro rata to the holiday share of the trip, after margin */
@@ -447,7 +451,12 @@ export interface CostLine {
 }
 
 /** What staff enter per day of the trip */
+/** In-city transport of a day: private car with driver, public transport (metro, taxi), or none (walking / free day) */
+export type DayTransport = 'CAR' | 'PUBLIC' | 'NONE';
+
 export interface CostDayInput {
+  /** Empty = the sheet default (private car, or public transport when the vehicle switch is off) */
+  transport?: DayTransport;
   /** Only a transfer: no guide meal allowance that day */
   transferOnly?: boolean;
   vehicleOvertimeHours?: number;

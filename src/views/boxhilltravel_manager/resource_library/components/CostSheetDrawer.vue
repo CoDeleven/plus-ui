@@ -45,7 +45,8 @@
               </template>
               <span v-else class="bht-cell-sub">{{ firstCard?.rules.publicTransportPaidByGuests ? bt('csPublicPaidByGuests') : bt('csPublicTransport') }}</span>
             </div>
-            <div v-if="inputs.withVehicle && autoPlan" class="bht-cell-sub cs-plan"><el-icon><Van /></el-icon>{{ autoPlan }}</div>
+            <div class="bht-cell-sub cs-plan">{{ bt('csVehicleDefaultHint') }}</div>
+            <div v-if="carDayCount && autoPlan" class="bht-cell-sub cs-plan"><el-icon><Van /></el-icon>{{ autoPlan }}</div>
           </div>
         </el-form-item>
         <el-form-item :label="bt('csGuide')">
@@ -117,6 +118,19 @@
                 </template>
               </template>
             </el-table-column>
+            <el-table-column :label="bt('csInCity')" min-width="200">
+              <template #default="{ row }">
+                <template v-if="!row.input.transferOnly">
+                  <el-select :model-value="row.mode" size="small" :disabled="!editable" style="width: 150px" @update:model-value="(v: any) => setDay(row.day, 'transport', v)">
+                    <el-option v-for="m in TRANSPORT_MODES" :key="m" :label="bt(`csMode${m}`)" :value="m" />
+                  </el-select>
+                  <el-button v-if="editable && row.sameCityDays > 1" link type="primary" size="small" @click="applyToCity(row.day, row.mode)">{{ bt('csApplyCity', { city: row.city }) }}</el-button>
+                  <div v-for="w in row.warnings" :key="w" class="cs-warning"><el-icon><WarningFilled /></el-icon>{{ w }}</div>
+                  <div v-if="row.mode === 'PUBLIC' && row.paidByGuests" class="bht-cell-sub">{{ bt('csPaidLocally') }}</div>
+                </template>
+                <span v-else class="bht-cell-sub">{{ bt('csTransfersOnlyDay') }}</span>
+              </template>
+            </el-table-column>
             <el-table-column :label="bt('csTransferOnly')" width="96" align="center">
               <template #default="{ row }">
                 <el-checkbox :model-value="!!row.input.transferOnly" :disabled="!editable" @update:model-value="(v: any) => setDay(row.day, 'transferOnly', !!v)" />
@@ -124,12 +138,12 @@
             </el-table-column>
             <el-table-column :label="bt('csTransfers')" width="110">
               <template #default="{ row }">
-                <el-input-number :model-value="row.input.transfers ?? (row.input.transferOnly ? 1 : 0)" :min="0" :max="6" size="small" :disabled="!editable || !inputs.withVehicle" controls-position="right" style="width: 100%" @update:model-value="(v: any) => setDay(row.day, 'transfers', v)" />
+                <el-input-number :model-value="row.input.transfers ?? (row.input.transferOnly ? 1 : 0)" :min="0" :max="6" size="small" :disabled="!editable" controls-position="right" style="width: 100%" @update:model-value="(v: any) => setDay(row.day, 'transfers', v)" />
               </template>
             </el-table-column>
             <el-table-column :label="bt('csVehicleOtHours')" width="110">
               <template #default="{ row }">
-                <el-input-number :model-value="row.input.vehicleOvertimeHours ?? 0" :min="0" :max="24" size="small" :disabled="!editable || !inputs.withVehicle" controls-position="right" style="width: 100%" @update:model-value="(v: any) => setDay(row.day, 'vehicleOvertimeHours', v)" />
+                <el-input-number :model-value="row.input.vehicleOvertimeHours ?? 0" :min="0" :max="24" size="small" :disabled="!editable || row.mode !== 'CAR' || row.input.transferOnly" controls-position="right" style="width: 100%" @update:model-value="(v: any) => setDay(row.day, 'vehicleOvertimeHours', v)" />
               </template>
             </el-table-column>
             <el-table-column :label="bt('csGuideOtHours')" width="110">
@@ -139,12 +153,13 @@
             </el-table-column>
             <el-table-column v-if="hasKmLimit" :label="bt('csExtraKm')" width="110">
               <template #default="{ row }">
-                <el-input-number :model-value="row.input.extraKm ?? 0" :min="0" :max="2000" size="small" :disabled="!editable || !inputs.withVehicle" controls-position="right" style="width: 100%" @update:model-value="(v: any) => setDay(row.day, 'extraKm', v)" />
+                <el-input-number :model-value="row.input.extraKm ?? 0" :min="0" :max="2000" size="small" :disabled="!editable || row.mode !== 'CAR' || row.input.transferOnly" controls-position="right" style="width: 100%" @update:model-value="(v: any) => setDay(row.day, 'extraKm', v)" />
               </template>
             </el-table-column>
           </el-table>
         </el-collapse-item>
       </el-collapse>
+      <el-alert v-if="publicSaving" type="success" :closable="false" show-icon class="cs-alert" :title="bt('csPublicSaving', { days: dayRangesText(publicSaving.days), pp: money(publicSaving.perPerson), total: money(publicSaving.total) })" />
 
       <!-- Lines -->
       <el-table :data="sortedLines" border size="small" class="data-table cs-lines" :row-class-name="rowClass">
@@ -299,8 +314,13 @@ import {
   dayPlace,
   defaultInputs,
   groupOf,
+  dayRanges,
+  dayTransport,
   holidayDays,
   lineTotal,
+  publicTransportSaving,
+  publicTransportWarnings,
+  transportDays,
   linesForLevel,
   mergeLines,
   packageCoverage,
@@ -355,6 +375,7 @@ const CATEGORY_TAG: Record<CostCategory, 'primary' | 'success' | 'warning' | 'in
   OTHER: 'info'
 };
 const TEXT_KEYS = ['includes', 'excludes', 'notes'] as const;
+const TRANSPORT_MODES = ['CAR', 'PUBLIC', 'NONE'] as const;
 
 const visible = ref(false);
 const loading = ref(false);
@@ -400,6 +421,10 @@ const holidayName = (day: CostingDay) => {
 };
 const dayRows = computed(() =>
   props.days.map(day => ({
+    mode: dayTransport(day, inputs.value),
+    sameCityDays: props.days.filter(d => String(dayPlace(d)) === String(dayPlace(day))).length,
+    warnings: dayTransport(day, inputs.value) === 'PUBLIC' ? publicTransportWarnings(day, cardOfPlace(dayPlace(day)), inputs.value.travellers).map(w => bt(w.key, w.params)) : [],
+    paidByGuests: !!cardOfPlace(dayPlace(day))?.rules.publicTransportPaidByGuests,
     day,
     city: placeName(dayPlace(day)),
     from: placeName(day.fromDestinationId),
@@ -415,6 +440,23 @@ const dayTotals = computed(() => {
   const sum = (key: 'vehicleOvertimeHours' | 'guideOvertimeHours' | 'extraKm' | 'transfers') => all.reduce((n, d) => n + (Number(d[key]) || 0), 0);
   return { transfer: all.filter(d => d.transferOnly).length, transfers: sum('transfers'), vehicle: sum('vehicleOvertimeHours'), guide: sum('guideOvertimeHours'), km: sum('extraKm'), holiday: holidayDayCount.value };
 });
+/** "Apply to all days in this city" */
+const applyToCity = (day: CostingDay, mode: string) => {
+  props.days.filter(d => String(dayPlace(d)) === String(dayPlace(day))).forEach(d => setDay(d, 'transport', mode));
+};
+const byMode = computed(() => transportDays(props.days, inputs.value));
+const carDayCount = computed(() => byMode.value.CAR.length);
+const dayRangesText = (numbers: number[]) => dayRanges(numbers);
+/** Customer wording of the car category in the one-page overview */
+const carDetail = () => {
+  const parts: string[] = [];
+  if (byMode.value.CAR.length) parts.push(bt('ovByCar', { days: dayRanges(byMode.value.CAR) }));
+  if (byMode.value.PUBLIC.length) parts.push(bt('ovByPublic', { days: dayRanges(byMode.value.PUBLIC) }));
+  if (byMode.value.NONE.length) parts.push(bt('ovOnFoot', { days: dayRanges(byMode.value.NONE) }));
+  return byMode.value.PUBLIC.length || byMode.value.NONE.length ? parts.join(' · ') : bt('ovCar');
+};
+/** What the non-car days save per guest against a private car on the same days */
+const publicSaving = computed(() => (snapshot.value ? publicTransportSaving(costingInput(), snapshot.value, inputs.value.levels[0], t) : undefined));
 const setDay = (day: CostingDay, key: string, value: unknown) => {
   const id = String(day.dayNumber);
   inputs.value.days = { ...inputs.value.days, [id]: { ...inputs.value.days?.[id], [key]: value } };
@@ -470,7 +512,7 @@ const sizeRows = computed(() => {
   const place = props.days[0] ? dayPlace(props.days[0]) : undefined;
   return pricesByGroupSize(costingInput(), snapshot.value, lines.value, priceOpts.value, t).map(row => ({
     size: row.size,
-    vehicles: inputs.value.withVehicle
+    vehicles: carDayCount.value
       ? vehiclePlan(firstCard.value, groupOf(firstCard.value, place), row.size)
           .vehicles.map(v => `${v.count} × ${v.cls.label}`)
           .join(' + ')
@@ -588,7 +630,7 @@ const openOverview = () => {
   const input = costingInput();
   const generic = {
     TRANSFER: bt('ovTransfer'),
-    CAR: bt('ovCar'),
+    CAR: carDetail(),
     GUIDE: inputs.value.otherLanguageGuide ? bt('ovGuideOther') : bt('ovGuide'),
     MEALS: bt('ovMeals'),
     OTHER: bt('ovOther')

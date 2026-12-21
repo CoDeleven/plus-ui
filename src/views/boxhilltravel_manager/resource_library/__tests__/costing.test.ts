@@ -12,7 +12,10 @@ import {
   lineTotal,
   mergeLines,
   snapshotRequestFor,
+  dayRanges,
   estimateTransfers,
+  publicTransportSaving,
+  transportDays,
   holidayDays,
   linesForLevel,
   packageCoverage,
@@ -24,6 +27,7 @@ import {
   vehicleClassFor,
   type CostingDay
 } from '@/api/boxhilltravel_manager/resource/costing';
+import { generateTexts } from '@/api/boxhilltravel_manager/resource/quoteTexts';
 import type { CostSheetInputs, CostingSnapshot, RateCardVO } from '@/api/boxhilltravel_manager/resource/types';
 
 const CARD: RateCardVO = {
@@ -415,5 +419,61 @@ describe('transfer estimates and the default group', () => {
     expect(groupOf(card, 12)).toBe('B');
     expect(groupOf(card, 77)).toBe('B');
     expect(groupOf(card, 11)).toBe('A');
+  });
+});
+
+describe('in-city transport per day', () => {
+  const pub = (n: string) => ({ [n]: { transport: 'PUBLIC' as const } });
+  it('a public-transport day has no hire, overtime, km or tip lines, but keeps its transfers', () => {
+    const lines = vnLines({ days: { ...pub('2'), '2': { transport: 'PUBLIC', extraKm: 50, vehicleOvertimeHours: 2, transfers: 1 } } });
+    expect(lines.find(l => l.key === 'VEHICLE:2:A:S')?.quantity).toBe(2); // days 1 and 3 by car
+    expect(lines.find(l => l.key.startsWith('VEHICLE:KM'))).toBeUndefined();
+    expect(lines.find(l => l.key.startsWith('VEHICLE:OT'))).toBeUndefined();
+    expect(lines.find(l => l.key === 'VEHICLE:TIP:2:A:S')?.quantity).toBe(2);
+    expect(lines.find(l => l.category === 'TRANSFER')?.quantity).toBe(1);
+    expect(lines.find(l => l.key === 'GUIDE:NO_VEHICLE:2:A')?.quantity).toBe(1);
+  });
+  it('paid by guests: no public line; otherwise per person per day, with the guide when the card says so', () => {
+    expect(vnLines({ days: pub('3') }).some(l => l.key.startsWith('PUBLIC'))).toBe(false);
+    const card = { ...VN, rules: { ...VN.rules, publicTransportPaidByGuests: false, publicTransportCountsGuide: true }, rates: { A: { ...VN.rates.A, PUBLIC_TRANSPORT_PP_DAY: 2 } } };
+    const snap = { ...VSNAP, rateCards: { '2': card } };
+    const lines = buildCostLines({ days: vnDays, tripHotelLevel: 'SUPERIOR_4', inputs: inputs({ guideTravels: true, days: pub('3') }) }, snap);
+    expect(lines.find(l => l.key.startsWith('PUBLIC'))).toMatchObject({ quantity: 3, unitRate: 2 }); // 2 guests + guide
+  });
+  it('warns softly for big groups and city-change days', () => {
+    const card = { ...VN, rules: { ...VN.rules, publicTransportPaidByGuests: false, publicTransportMaxGuests: 6 }, rates: { A: { ...VN.rates.A, PUBLIC_TRANSPORT_PP_DAY: 2 } } };
+    const lines = buildCostLines({ days: vnDays, tripHotelLevel: 'SUPERIOR_4', inputs: inputs({ travellers: 8, rooms: 4, days: pub('2') }) }, { ...VSNAP, rateCards: { '2': card } });
+    expect(lines.find(l => l.key.startsWith('PUBLIC'))?.warning).toBe('csPublicBigGroup {"n":8,"max":6} csPublicLuggage {"day":2}');
+  });
+  it('"none" days have no transport line but the no-vehicle guide surcharge', () => {
+    const lines = vnLines({ days: { '3': { transport: 'NONE' } } });
+    expect(lines.find(l => l.key === 'VEHICLE:2:A:S')?.quantity).toBe(2);
+    expect(lines.find(l => l.key === 'GUIDE:NO_VEHICLE:2:A')?.quantity).toBe(1);
+  });
+  it('groups days by mode, writes ranges and shows the saving against a private car', () => {
+    const sheet = inputs({ guideTravels: true, days: { '2': { transport: 'PUBLIC' }, '3': { transport: 'NONE' } } });
+    expect(transportDays(vnDays, sheet)).toEqual({ CAR: [1], PUBLIC: [2], NONE: [3] });
+    expect(dayRanges([4, 3, 6, 7, 8])).toBe('3-4, 6-8');
+    const saving = publicTransportSaving({ days: vnDays, tripHotelLevel: 'SUPERIOR_4', inputs: sheet }, VSNAP);
+    expect(saving?.days).toEqual([2, 3]);
+    expect(saving!.perPerson).toBeGreaterThan(0);
+    expect(publicTransportSaving({ days: vnDays, tripHotelLevel: 'SUPERIOR_4', inputs: inputs() }, VSNAP)).toBeUndefined();
+  });
+});
+
+describe('generated texts for public transport', () => {
+  it('Vietnam-style: fares paid locally go to Not included', () => {
+    const sheet = inputs({ guideTravels: true, days: { '2': { transport: 'PUBLIC' }, '3': { transport: 'PUBLIC' } } });
+    const input = { days: vnDays, tripHotelLevel: 'SUPERIOR_4', inputs: sheet };
+    const texts = generateTexts(input, buildCostLines(input, VSNAP), VSNAP);
+    expect(texts.excludes).toContain('ciPublicPaidLocally {"days":"2-3"}');
+    expect(texts.includes).toContain('ciCarDays {"days":"1"}');
+  });
+  it('China-style: fares included with the guide', () => {
+    const card = { ...VN, rules: { ...VN.rules, publicTransportPaidByGuests: false } };
+    const snap = { ...VSNAP, rateCards: { '2': card } };
+    const sheet = inputs({ guideTravels: true, days: { '2': { transport: 'PUBLIC' } } });
+    const input = { days: vnDays, tripHotelLevel: 'SUPERIOR_4', inputs: sheet };
+    expect(generateTexts(input, buildCostLines(input, snap), snap).includes).toContain('ciPublicIncluded {"days":"2"}');
   });
 });

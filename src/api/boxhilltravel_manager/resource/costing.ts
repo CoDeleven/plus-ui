@@ -18,6 +18,7 @@ import type {
   AnyResource,
   CostCategory,
   CostGroup,
+  DayTransport,
   PriceOption,
   CostLine,
   CostSheetInputs,
@@ -155,6 +156,57 @@ export const hasLongLeg = (days: CostingDay[], snap: CostingSnapshot): boolean =
     const km = leg?.record.distanceKm;
     return km === undefined || km === null || Number(km) > limit;
   });
+
+/** In-city transport of a day: the staff choice, else the sheet default */
+export const dayTransport = (day: CostingDay, inputs: Pick<CostSheetInputs, 'days' | 'withVehicle'>): DayTransport =>
+  inputs.days?.[String(day.dayNumber)]?.transport || (inputs.withVehicle ? 'CAR' : 'PUBLIC');
+
+/** Soft warnings for public transport: a big group, or a day the group moves city with luggage */
+export const publicTransportWarnings = (day: CostingDay, card: RateCardVO | undefined, travellers: number): Array<{ key: string; params?: Record<string, unknown> }> => {
+  const max = Number(card?.rules.publicTransportMaxGuests ?? 6);
+  const out: Array<{ key: string; params?: Record<string, unknown> }> = [];
+  if (travellers > max) out.push({ key: 'csPublicBigGroup', params: { n: travellers, max } });
+  if (changesCity(day)) out.push({ key: 'csPublicLuggage', params: { day: day.dayNumber } });
+  return out;
+};
+
+/** "3-4, 6" from day numbers */
+export const dayRanges = (numbers: number[]): string => {
+  const sorted = [...new Set(numbers)].toSorted((a, b) => a - b);
+  const parts: string[] = [];
+  for (let i = 0; i < sorted.length; i++) {
+    let j = i;
+    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j++;
+    parts.push(i === j ? String(sorted[i]) : `${sorted[i]}-${sorted[j]}`);
+    i = j;
+  }
+  return parts.join(', ');
+};
+
+/** Day numbers per in-city transport (transfer-only days count as car days) */
+export const transportDays = (days: CostingDay[], inputs: Pick<CostSheetInputs, 'days' | 'withVehicle'>) => {
+  const result: Record<DayTransport, number[]> = { CAR: [], PUBLIC: [], NONE: [] };
+  days.forEach(day => result[inputs.days?.[String(day.dayNumber)]?.transferOnly ? 'CAR' : dayTransport(day, inputs)].push(day.dayNumber));
+  return result;
+};
+
+/**
+ * What the public-transport / walking days save per guest against a private car on the same days
+ * (the sheet built again with those days by car). Undefined when every day is by car.
+ */
+export const publicTransportSaving = (input: CostingInput, snap: CostingSnapshot, level?: string, t: Translate = plainT): { days: number[]; perPerson: number; total: number } | undefined => {
+  const byMode = transportDays(input.days, input.inputs);
+  const days = [...byMode.PUBLIC, ...byMode.NONE];
+  if (!days.length) return undefined;
+  const asCar = { ...input.inputs, withVehicle: true, days: { ...input.inputs.days } };
+  days.forEach(n => (asCar.days[String(n)] = { ...asCar.days[String(n)], transport: 'CAR' }));
+  const levels = input.inputs.levels?.length ? input.inputs.levels : [''];
+  const lvl = level ?? levels[0];
+  const total = (inputs: CostSheetInputs) => linesForLevel(buildCostLines({ ...input, inputs }, snap, t), lvl, levels).reduce((n, l) => n + lineTotal(l), 0);
+  const saving = Math.round((total(asCar) - total(input.inputs)) * 100) / 100;
+  const travellers = Math.max(1, Number(input.inputs.travellers) || 1);
+  return { days, total: saving, perPerson: Math.round((saving / travellers) * 100) / 100 };
+};
 
 /** Day numbers whose night (and meals, when the package includes them) a package covers */
 export const packageCoverage = (days: CostingDay[], snap: CostingSnapshot): Map<number, { name: string; meals: boolean }> => {
@@ -438,18 +490,19 @@ export const buildCostLines = (input: CostingInput, snap: CostingSnapshot, t: Tr
   const dayIn = (day: CostingDay) => inputs.days?.[String(day.dayNumber)] || {};
   const tally: Record<string, number> = {};
   const vehicleNotes = new Set<string>();
+  const publicNotes: string[] = [];
   days.forEach(day => {
     const place = dayPlace(day);
     const card = cardOf(snap, place);
     const group = groupOf(card, place);
-    if (inputs.withVehicle) {
-      const din = dayIn(day);
-      // A transfer-only day has transfers instead of a day hire; other days may add transfers too
-      const transfers = din.transferOnly ? Math.max(1, Number(din.transfers) || 1) : Number(din.transfers) || 0;
-      const plan = vehiclePlan(card, group, travellers, inputs.vehicleClass, inputs.vehicleCount);
-      if (plan.note) vehicleNotes.add(t(plan.note.key, plan.note.params));
+    const din = dayIn(day);
+    const mode = dayTransport(day, inputs);
+    // Airport / station / pier transfers are always by private car (staff remove them by setting 0)
+    const transfers = din.transferOnly ? Math.max(1, Number(din.transfers) || 1) : Number(din.transfers) || 0;
+    const plan = vehiclePlan(card, group, travellers, inputs.vehicleClass, inputs.vehicleCount);
+    if (mode === 'CAR' && plan.note) vehicleNotes.add(t(plan.note.key, plan.note.params));
+    if (transfers > 0) {
       plan.vehicles.forEach(({ cls, count }) => {
-        if (transfers <= 0) return;
         const supplier = localSupplier(snap, 'VEHICLE', place, r => r.vehicleClass === `VEHICLE_${cls.code}` || r.vehicleClass === cls.code);
         const row = supplier ? costRowFor(supplier.costs, 'TRANSFER', day.dayDate) : undefined;
         const unit = row ? toUsd(row.costAdult, row.currency, card, 'VEHICLE') : rateOf(card, group, `TRANSFER_${cls.code}`);
@@ -468,7 +521,33 @@ export const buildCostLines = (input: CostingInput, snap: CostingSnapshot, t: Tr
           source: supplier ? { type: 'VEHICLE', id: supplier.record.id } : { type: 'RATE_CARD', id: card?.id }
         }).basis = t('csBasisTransfers', { n: tally[key] });
       });
-      if (din.transferOnly) return;
+    }
+    if (din.transferOnly || mode === 'NONE') return;
+    if (mode === 'PUBLIC') {
+      // Public transport per person per day (the guide too when the card says so), unless guests pay it themselves
+      const warnings = publicTransportWarnings(day, card, travellers).map(w => t(w.key, w.params));
+      if (card?.rules.publicTransportPaidByGuests) {
+        if (warnings.length) publicNotes.push(...warnings);
+        return;
+      }
+      const riders = travellers + (inputs.withGuide && card?.rules.publicTransportCountsGuide ? 1 : 0);
+      const key = `PUBLIC:${card?.countryId ?? '-'}:${group}`;
+      tally[key] = (tally[key] || 0) + 1;
+      const unit = rateOf(card, group, 'PUBLIC_TRANSPORT_PP_DAY');
+      const line = add(lines, {
+        key,
+        category: 'VEHICLE',
+        label: t('csLinePublicTransport', { group: group || '-' }),
+        basis: '',
+        quantity: riders,
+        unitRate: unit ?? 0,
+        warning: unit === undefined ? missing(ctx, t('csLinePublicTransport', { group: group || '-' })) : warnings.join(' ') || undefined,
+        source: { type: 'RATE_CARD', id: card?.id }
+      });
+      line.basis = riders > travellers ? t('csBasisPublicGuide', { travellers, days: tally[key] }) : t('csBasisPersonDays', { travellers, days: tally[key] });
+      return;
+    }
+    {
       // City-change day: the vehicle of the city left behind too, when staff confirm it is paid
       if (din.bothCities && day.fromDestinationId !== undefined && String(day.fromDestinationId) !== String(place)) {
         const fromCard = cardOf(snap, day.fromDestinationId);
@@ -527,22 +606,12 @@ export const buildCostLines = (input: CostingInput, snap: CostingSnapshot, t: Tr
           perVehicle('TIP', 'csLineDriverTip', `DRIVER_TIP_${cls.code}`, 1, 'csBasisVehicleDays2');
         }
       });
-    } else if (!card?.rules.publicTransportPaidByGuests) {
-      const key = `PUBLIC:${card?.countryId ?? '-'}:${group}`;
-      tally[key] = (tally[key] || 0) + 1;
-      const unit = rateOf(card, group, 'PUBLIC_TRANSPORT_PP_DAY');
-      add(lines, {
-        key,
-        category: 'VEHICLE',
-        label: t('csLinePublicTransport', { group: group || '-' }),
-        basis: '',
-        quantity: travellers,
-        unitRate: unit ?? 0,
-        warning: unit === undefined ? missing(ctx, t('csLinePublicTransport', { group: group || '-' })) : undefined,
-        source: { type: 'RATE_CARD', id: card?.id }
-      }).basis = t('csBasisPersonDays', { travellers, days: tally[key] });
     }
   });
+  if (publicNotes.length) {
+    const first = lines.find(l => l.category === 'GUIDE') || lines[0];
+    if (first) first.warning = [first.warning, ...new Set(publicNotes)].filter(Boolean).join(' ');
+  }
   if (vehicleNotes.size) {
     const first = lines.find(l => l.category === 'VEHICLE');
     if (first) first.warning = [...vehicleNotes].join(' ');
@@ -617,7 +686,8 @@ export const buildCostLines = (input: CostingInput, snap: CostingSnapshot, t: Tr
       days.filter(day => !dayIn(day).transferOnly).forEach(day => guideLine('MEALS', 'csLineGuideMeals', 'GUIDE_MEAL_ALLOWANCE', day, mealsPerDay, 'csBasisMealsN'));
     }
     // 4. No private vehicle
-    if (!inputs.withVehicle) days.forEach(day => guideLine('NO_VEHICLE', 'csLineGuideNoVehicle', 'GUIDE_NO_VEHICLE_DAY', day, 1, 'csBasisDaysN'));
+    // 4. Days without the private car (public transport or walking), not transfer-only days
+    days.filter(day => dayTransport(day, inputs) !== 'CAR' && !dayIn(day).transferOnly).forEach(day => guideLine('NO_VEHICLE', 'csLineGuideNoVehicle', 'GUIDE_NO_VEHICLE_DAY', day, 1, 'csBasisDaysN'));
     // 5. Holiday allowance per holiday day (cards that have the rate)
     days.filter(day => onHoliday(cardOf(snap, dayPlace(day)), day.dayDate)).forEach(day => {
       if (rateOf(cardOf(snap, dayPlace(day)), groupOf(cardOf(snap, dayPlace(day)), dayPlace(day)), 'GUIDE_HOLIDAY_DAY') !== undefined) {
@@ -681,7 +751,7 @@ export const buildCostLines = (input: CostingInput, snap: CostingSnapshot, t: Tr
     const legs = snap.resources.filter(r => r.type === 'TRANSPORT' && String(r.record.cityId) === String(from) && String(r.record.toCityId) === String(to));
     const leg = legs.find(r => r.record.mode === 'TRAIN') || legs[0];
     // A road leg is driven by the trip's own vehicle: no ticket line
-    if (leg && inputs.withVehicle && (leg.record.mode === 'CAR' || leg.record.mode === 'BUS')) return;
+    if (leg && dayTransport(day, inputs) === 'CAR' && (leg.record.mode === 'CAR' || leg.record.mode === 'BUS')) return;
     const minKm = Number(card?.rules.intercityMinKm ?? 0);
     if (leg && leg.record.distanceKm !== undefined && leg.record.distanceKm !== null && Number(leg.record.distanceKm) <= minKm) return;
     const row = leg ? costRowFor(leg.costs, 'FARE', day.dayDate) : undefined;

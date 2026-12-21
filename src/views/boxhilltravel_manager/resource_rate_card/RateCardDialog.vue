@@ -88,6 +88,12 @@
             <el-form-item :label="bt('rcPublicPaidByGuests')">
               <el-switch v-model="card.rules.publicTransportPaidByGuests" />
             </el-form-item>
+            <el-form-item :label="bt('rcPublicCountsGuide')">
+              <el-switch v-model="card.rules.publicTransportCountsGuide" :disabled="card.rules.publicTransportPaidByGuests" />
+            </el-form-item>
+            <el-form-item :label="bt('rcPublicMaxGuests')">
+              <el-input-number v-model="card.rules.publicTransportMaxGuests" :min="1" :max="99" controls-position="right" placeholder="6" />
+            </el-form-item>
             <el-form-item :label="bt('rcDriverTipDefault')">
               <el-switch v-model="card.rules.driverTipDefault" />
             </el-form-item>

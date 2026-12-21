@@ -3,7 +3,7 @@
  * afterwards), and the rows of the one-page overview. Customer-facing text only: names, counts and
  * group subtotals, never a line's unit price or a cost price.
  */
-import { GROUP_OF, GROUP_ORDER, changesCity, costedMeals, dayPlace, linesForLevel, packageCoverage, type CostingInput, type Translate, plainT } from './costing';
+import { GROUP_OF, GROUP_ORDER, changesCity, costedMeals, dayPlace, dayRanges, dayTransport, linesForLevel, packageCoverage, transportDays, type CostingInput, type Translate, plainT } from './costing';
 import type { CostGroup, CostLine, CostingSnapshot, PriceOption, QuoteTexts } from './types';
 
 const unique = (items: string[]) => [...new Set(items.filter(Boolean))];
@@ -52,7 +52,21 @@ export const generateTexts = (input: CostingInput, lines: CostLine[], snap: Cost
       })
   );
   if (of('TRANSFER').length) includes.push(t('ciTransfers'));
-  if (of('VEHICLE').some(line => line.key.startsWith('VEHICLE:') && !line.key.startsWith('VEHICLE:OT') && !line.key.startsWith('VEHICLE:KM') && !line.key.startsWith('VEHICLE:TIP'))) includes.push(t('ciCar'));
+  // In-city transport per day: car, public transport (fares included, or paid locally), on foot
+  const byMode = transportDays(input.days, input.inputs);
+  const hasHire = of('VEHICLE').some(line => line.key.startsWith('VEHICLE:') && !/^VEHICLE:(OT|KM|TIP):/.test(line.key));
+  if (hasHire) includes.push(byMode.PUBLIC.length || byMode.NONE.length ? t('ciCarDays', { days: dayRanges(byMode.CAR) }) : t('ciCar'));
+  const cardOfDay = (n: number) => {
+    const day = input.days.find(d => d.dayNumber === n);
+    const place = day ? dayPlace(day) : undefined;
+    return place === undefined ? undefined : snap.rateCards[String(snap.cityCountry[String(place)] ?? place)];
+  };
+  const publicDays = input.days.filter(day => !input.inputs.days?.[String(day.dayNumber)]?.transferOnly && dayTransport(day, input.inputs) === 'PUBLIC').map(d => d.dayNumber);
+  const paidLocally = publicDays.filter(n => cardOfDay(n)?.rules.publicTransportPaidByGuests);
+  const included = publicDays.filter(n => !paidLocally.includes(n));
+  if (included.length) includes.push(t(input.inputs.withGuide ? 'ciPublicIncluded' : 'ciPublicIncludedNoGuide', { days: dayRanges(included) }));
+  if (paidLocally.length) excludes.push(t('ciPublicPaidLocally', { days: dayRanges(paidLocally) }));
+  if (byMode.NONE.length) notes.push(t('ciNoCarDays', { days: dayRanges(byMode.NONE) }));
   if (of('GUIDE').length) includes.push(input.inputs.otherLanguageGuide ? t('ciGuideOther') : t('ciGuide'));
   of('TRANSPORT').forEach(line => includes.push(t('ciLeg', { leg: line.label })));
   const modeOf = (line: CostLine) => snap.resources.find(r => r.type === 'TRANSPORT' && String(r.record.id) === String(line.source?.id))?.record.mode;

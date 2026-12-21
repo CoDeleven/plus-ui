@@ -625,6 +625,8 @@ export const seedRateCards = (): RateCardVO[] => {
       intercityMinKm: 80,
       driverTipDefault: false,
       holidaySurchargePct: 30,
+      publicTransportCountsGuide: true,
+      publicTransportMaxGuests: 6,
       sellPriceStep: 10,
       transferEstimatePct: 50,
       transferEstimateStep: 5
@@ -712,6 +714,7 @@ export const seedRateCards = (): RateCardVO[] => {
       guideMealAllowanceMaxGuests: 7,
       intercityMinKm: 80,
       publicTransportPaidByGuests: true,
+      publicTransportMaxGuests: 6,
       driverTipDefault: true,
       holidaySurchargePct: 0,
       sellPriceStep: 10,
