@@ -45,6 +45,65 @@ export interface TmDayActivity {
   subtitle?: string;
   description?: string;
   icon?: string;
+  /** "Good to know" under the visit, ≤ 200 (quote page, holidays#240 2026-12-21; not in the API yet) */
+  tip?: string | null;
+}
+
+/* ---- Quote page sections approved 2026-12-21 (holidays#240, website PR holidays#249). Exact shapes the website reads. ---- */
+
+export type TmTransportMode = 'TRAIN' | 'FLIGHT' | 'CAR' | 'BOAT';
+
+/** days[].transport[] */
+export interface TmTransportLeg {
+  mode: TmTransportMode;
+  number?: string | null;
+  className?: string | null;
+  from: string;
+  to: string;
+  /** "HH:mm", local time */
+  departTime?: string | null;
+  arriveTime?: string | null;
+  note?: string | null;
+}
+
+/** version.highlights[]: unique experiences, the page shows at most 7 */
+export interface TmHighlight {
+  title: string;
+  summary?: string | null;
+  imageUrl?: string | null;
+  dayNumber?: number | null;
+}
+
+/** version.addOns[]: optional extras, USD per person, never added to the total or the deposit */
+export interface TmAddOn {
+  title: string;
+  description?: string | null;
+  pricePerPerson: number;
+  dayNumber?: number | null;
+  durationText?: string | null;
+  imageUrl?: string | null;
+}
+
+/** advisor (top level on the customer VO) */
+export interface TmAdvisor {
+  name: string;
+  role?: string | null;
+  yearsExperience?: number | null;
+  photoUrl?: string | null;
+  /** digits only, with country code */
+  whatsapp?: string | null;
+  email?: string | null;
+  /** Staff user the profile was picked from (admin side only) */
+  userId?: string | number | null;
+}
+
+/** The quote page fields kept on a version */
+export interface TmQuoteSections {
+  headline?: string | null;
+  advisorLetter?: string | null;
+  advisor?: TmAdvisor | null;
+  highlights?: TmHighlight[];
+  addOns?: TmAddOn[];
 }
 
 /** HolidaysTmProposalDayVo / TmProposalDayBo */
@@ -61,6 +120,8 @@ export interface TmDay {
   hotelName?: string;
   hotelLevel?: string;
   activities?: TmDayActivity[];
+  /** Transport legs of the day (quote page; not in the API yet) */
+  transport?: TmTransportLeg[];
   /** OSS id(s) from the image upload, or a URL */
   imageUrl?: string;
   sortOrder?: number;
@@ -73,7 +134,7 @@ export interface TmNonRefundableItem {
 }
 
 /** TmProposalVersionDetailVo (GET /versions/{id} and GET /versions/{id}/preview) */
-export interface TmVersionDetailVO {
+export interface TmVersionDetailVO extends TmQuoteSections {
   id: string | number;
   proposalId: string | number;
   proposalNo?: string;
@@ -122,7 +183,7 @@ export interface TmCreateForm {
 }
 
 /** PUT /versions/{id} (TmProposalVersionHeaderBo). The title is not part of it (set on create only). */
-export interface TmVersionHeaderForm {
+export interface TmVersionHeaderForm extends TmQuoteSections {
   basedOnTourId?: string | number;
   startDate?: string;
   endDate?: string;

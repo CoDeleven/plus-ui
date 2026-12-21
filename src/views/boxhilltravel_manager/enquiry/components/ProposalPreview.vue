@@ -3,7 +3,8 @@
     <!-- Hero -->
     <header class="pp-hero" :style="heroImage ? { backgroundImage: `linear-gradient(rgba(15,23,42,.35), rgba(15,23,42,.65)), url(${heroImage})` } : undefined">
       <p class="pp-eyebrow">{{ T.personalQuote }}{{ customerName ? ` ${T.forName} ${customerName}` : '' }}</p>
-      <h1>{{ title || T.untitled }}</h1>
+      <h1>{{ version.headline || title || T.untitled }}</h1>
+      <p v-if="version.headline && title" class="pp-subtitle">{{ title }}</p>
       <p class="pp-facts">
         <span v-if="dateRange">{{ dateRange }}</span>
         <span v-if="version.nights !== undefined && version.nights !== null">{{ version.nights + 1 }} {{ T.days }} / {{ version.nights }} {{ T.nights }}</span>
@@ -22,6 +23,34 @@
     <section v-if="version.customerMessage || version.introText" class="pp-card">
       <p v-if="version.customerMessage" class="pp-message">{{ version.customerMessage }}</p>
       <p v-if="version.introText" class="pp-intro">{{ version.introText }}</p>
+    </section>
+
+    <!-- Letter from the advisor -->
+    <section v-if="version.advisorLetter" class="pp-letter">
+      <div v-if="version.advisor?.name" class="pp-advisor">
+        <img v-if="version.advisor.photoUrl" :src="version.advisor.photoUrl" alt="" class="pp-advisor-photo" />
+        <span v-else class="pp-advisor-photo pp-advisor-initials">{{ initials(version.advisor.name) }}</span>
+        <div>
+          <strong>{{ version.advisor.name }}</strong>
+          <span class="pp-muted">{{ [version.advisor.role, version.advisor.yearsExperience ? `${version.advisor.yearsExperience} ${T.yearsExperience}` : ''].filter(Boolean).join(' · ') }}</span>
+        </div>
+      </div>
+      <p v-for="(para, i) in paragraphs(version.advisorLetter)" :key="i" class="pp-letter-para">{{ para }}</p>
+      <p class="pp-letter-para">{{ T.warmRegards }}<br />{{ version.advisor?.name ? version.advisor.name.split(' ')[0] : '' }}</p>
+    </section>
+
+    <!-- Unique experiences -->
+    <section v-if="version.highlights?.length" class="pp-section">
+      <h2>{{ T.highlights }}</h2>
+      <div class="pp-highlights">
+        <div v-for="(item, i) in version.highlights.slice(0, 7)" :key="i" class="pp-highlight">
+          <img v-if="item.imageUrl" :src="item.imageUrl" alt="" />
+          <div v-else class="pp-highlight-img"></div>
+          <strong>{{ item.title }}</strong>
+          <span v-if="item.summary" class="pp-muted">{{ item.summary }}</span>
+          <span v-if="item.dayNumber" class="pp-small pp-muted">{{ T.day }} {{ item.dayNumber }}</span>
+        </div>
+      </div>
     </section>
 
     <!-- Summary -->
@@ -56,6 +85,12 @@
               <span v-if="route(day)"> · {{ route(day) }}</span>
             </p>
             <h3>{{ day.title }}</h3>
+            <p v-for="(leg, i) in day.transport" :key="`t${i}`" class="pp-leg">
+              <strong>{{ MODE_TEXT[leg.mode] || leg.mode }}<template v-if="leg.number"> {{ leg.number }}</template></strong>
+              {{ leg.from }} → {{ leg.to }}<template v-if="leg.departTime || leg.arriveTime"> · {{ leg.departTime || '' }}–{{ leg.arriveTime || '' }}</template>
+              <template v-if="leg.className"> · {{ leg.className }}</template>
+              <template v-if="leg.note"> · {{ leg.note }}</template>
+            </p>
             <img v-if="imageOf(day.imageUrl)" class="pp-day-img" :src="imageOf(day.imageUrl)" alt="" />
             <p v-if="day.description" class="pp-day-desc">{{ day.description }}</p>
             <ul v-if="day.activities?.length" class="pp-acts">
@@ -63,6 +98,7 @@
                 <strong>{{ act.title }}</strong>
                 <span v-if="act.subtitle" class="pp-muted"> — {{ act.subtitle }}</span>
                 <p v-if="act.description">{{ act.description }}</p>
+                <p v-if="act.tip" class="pp-tip"><strong>{{ T.goodToKnow }}</strong> {{ act.tip }}</p>
               </li>
             </ul>
             <p class="pp-day-foot">
@@ -128,6 +164,20 @@
           <li v-for="(item, i) in filled(version.exclusions)" :key="i">{{ item }}</li>
         </ul>
         <p v-if="!filled(version.exclusions).length" class="pp-muted">—</p>
+      </div>
+    </section>
+
+    <!-- Optional extras: never in the total or the deposit -->
+    <section v-if="version.addOns?.length" class="pp-section">
+      <h2>{{ T.addOns }}</h2>
+      <p class="pp-muted">{{ T.addOnsIntro }}</p>
+      <div v-for="(item, i) in version.addOns" :key="i" class="pp-addon">
+        <div>
+          <strong>{{ item.title }}</strong>
+          <p v-if="item.description" class="pp-muted">{{ item.description }}</p>
+          <span class="pp-small pp-muted">{{ [item.dayNumber ? `${T.day} ${item.dayNumber}` : '', item.durationText].filter(Boolean).join(' · ') }}</span>
+        </div>
+        <span class="pp-addon-price">{{ money(item.pricePerPerson) }} {{ T.perPerson }}</span>
       </div>
     </section>
 
@@ -216,7 +266,13 @@ const T = {
   policyRef: 'Policy',
   accept: 'Accept this proposal',
   requestChanges: 'Request changes',
-  previewOnly: 'Preview only: the buttons work on the website.'
+  previewOnly: 'Preview only: the buttons work on the website.',
+  yearsExperience: 'years of experience',
+  warmRegards: 'Warm regards,',
+  highlights: 'Unique experiences',
+  goodToKnow: 'Good to know:',
+  addOns: 'Optional extras',
+  addOnsIntro: 'Not included in your price. Ask us to add any of them.'
 };
 
 /** Standard cancellation table (owner decision 2026-12-10, policy STD-2026-12-10) */
@@ -227,6 +283,21 @@ const CANCELLATION_BANDS: Array<[string, string]> = [
   ['15–29 days', '50%'],
   ['0–14 days or no-show', '100%']
 ];
+
+const MODE_TEXT: Record<string, string> = { TRAIN: 'Train', FLIGHT: 'Flight', CAR: 'Car', BOAT: 'Boat' };
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map(part => part[0].toUpperCase())
+    .join('');
+/** Blank line = new paragraph */
+const paragraphs = (text: string) =>
+  text
+    .split(/\n\s*\n/)
+    .map(p => p.trim())
+    .filter(Boolean);
 
 const HOTEL_TEXT: Record<string, string> = {
   STANDARD_3: '3-star / Standard',
@@ -514,6 +585,108 @@ watch(
 .pp-day-desc {
   margin: 0 0 8px;
   white-space: pre-wrap;
+}
+
+.pp-subtitle {
+  margin: -4px 0 10px;
+  font-size: 16px;
+  opacity: 0.9;
+}
+
+.pp-letter {
+  margin-top: 18px;
+  padding: 20px 22px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+}
+
+.pp-letter-para {
+  margin: 0 0 10px;
+  white-space: pre-wrap;
+}
+
+.pp-advisor {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.pp-advisor div {
+  display: flex;
+  flex-direction: column;
+}
+
+.pp-advisor-photo {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.pp-advisor-initials {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-weight: 700;
+  background: #1e5f74;
+}
+
+.pp-highlights {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.pp-highlight {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 14px;
+}
+
+.pp-highlight img,
+.pp-highlight-img {
+  width: 100%;
+  height: 110px;
+  margin-bottom: 6px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: linear-gradient(135deg, #cbd5e1, #e2e8f0);
+}
+
+.pp-leg {
+  margin: 0 0 6px;
+  padding: 6px 10px;
+  font-size: 13px;
+  border-radius: 6px;
+  background: #f1f5f9;
+}
+
+.pp-tip {
+  margin: 4px 0 0;
+  padding: 4px 8px;
+  font-size: 13px;
+  border-left: 3px solid #d97706;
+  background: #fffbeb;
+}
+
+.pp-addon {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.pp-addon p {
+  margin: 2px 0;
+}
+
+.pp-addon-price {
+  white-space: nowrap;
+  font-weight: 600;
 }
 
 .pp-acts {

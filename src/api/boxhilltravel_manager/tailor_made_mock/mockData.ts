@@ -52,7 +52,8 @@ export const SAMPLE_TOUR_DAYS: Array<Omit<TmDay, 'dayNumber'>> = [
     description: 'Meet your driver at the airport and transfer to your hotel in Shinjuku. Free evening to explore.',
     toDestinationId: DEST.tokyo,
     meals: '[]',
-    activities: [{ title: 'Private airport transfer', subtitle: 'About 60 minutes' }]
+    activities: [{ title: 'Private airport transfer', subtitle: 'About 60 minutes', tip: 'Your driver waits in the arrivals hall with a name sign.' }],
+    transport: [{ mode: 'FLIGHT', number: 'NH 212', className: 'Economy', from: 'London Heathrow', to: 'Tokyo Haneda', departTime: '19:05', arriveTime: '15:20', note: 'Flight booked by you' }]
   },
   {
     title: 'Tokyo old and new',
@@ -61,7 +62,7 @@ export const SAMPLE_TOUR_DAYS: Array<Omit<TmDay, 'dayNumber'>> = [
     toDestinationId: DEST.tokyo,
     meals: '["1"]',
     activities: [
-      { title: 'Senso-ji Temple', subtitle: 'Guided visit', description: 'The oldest temple in Tokyo.' },
+      { title: 'Senso-ji Temple', subtitle: 'Guided visit', description: 'The oldest temple in Tokyo.', tip: 'Come before 9:00 to see it quiet; the shops open at 10:00.' },
       { title: 'Shibuya Crossing', subtitle: 'Free time' }
     ]
   },
@@ -71,7 +72,8 @@ export const SAMPLE_TOUR_DAYS: Array<Omit<TmDay, 'dayNumber'>> = [
     fromDestinationId: DEST.tokyo,
     toDestinationId: DEST.kyoto,
     meals: '["1"]',
-    activities: [{ title: 'Shinkansen, reserved seats', subtitle: 'About 2 hours 15 minutes' }]
+    activities: [{ title: 'Shinkansen, reserved seats', subtitle: 'About 2 hours 15 minutes' }],
+    transport: [{ mode: 'TRAIN', number: 'Nozomi 21', className: 'Ordinary car, reserved seats', from: 'Tokyo', to: 'Kyoto', departTime: '09:30', arriveTime: '11:45', note: 'Large bags go ahead by courier' }]
   },
   {
     title: 'Kyoto temples',
@@ -357,6 +359,20 @@ export const seedProposals = (): { proposals: MockProposal[]; versions: MockVers
       nonRefundableItems: [],
       sentTime: isoDateTime(daysFromNow(-1, 15)),
       validUntil: isoDateTime(daysFromNow(13, 15)),
+      headline: 'A Slow Honeymoon Through Tokyo and Kyoto',
+      advisorLetter:
+        'Dear Hannah and Jonas,\n\nCongratulations on your wedding! I have kept the days relaxed, with early starts only where it makes a difference, and one night in a family-run ryokan in Kyoto.\n\nEverything here can still change: tell me what you would like more or less of.',
+      advisor: { name: 'Emma Chen', role: 'Japan travel advisor', yearsExperience: 9, photoUrl: null, whatsapp: '447700900456', email: 'info@boxhilltravel.com', userId: 3 },
+      highlights: [
+        { title: 'Senso-ji before the crowds', summary: 'A private early visit with a local guide', imageUrl: null, dayNumber: 2 },
+        { title: 'A night in a ryokan', summary: 'Kaiseki dinner and a private onsen bath', imageUrl: null, dayNumber: 4 },
+        { title: 'Fushimi Inari at dawn', summary: 'Thousands of red gates, almost to yourselves', imageUrl: null, dayNumber: 4 },
+        { title: 'Bullet train to Kyoto', summary: 'Reserved seats, luggage sent ahead', imageUrl: null, dayNumber: 3 }
+      ],
+      addOns: [
+        { title: 'Tea ceremony in Uji', description: 'A private tea ceremony with a tea master, with matcha tasting.', pricePerPerson: 85, dayNumber: 4, durationText: 'About 2 hours', imageUrl: null },
+        { title: 'Sumo morning practice', description: 'Watch a morning training session at a sumo stable.', pricePerPerson: 120, dayNumber: 2, durationText: 'About 3 hours', imageUrl: null }
+      ],
       viewCount: 2,
       firstViewedTime: isoDateTime(daysFromNow(-1, 18)),
       days: japanDays(start103, true)

@@ -32,6 +32,7 @@
         <!-- Main column -->
         <div class="tm-main">
           <el-alert v-if="!editable" type="info" show-icon :closable="false" class="mb-3" :title="readOnlyReason" />
+          <el-alert v-if="dropped.length" type="warning" show-icon :closable="false" class="mb-3" :title="bt('tmQDroppedTitle')" :description="bt('tmQDroppedText', { sections: droppedNames })" />
           <el-alert v-if="version.changeRequest" type="warning" show-icon :closable="false" class="mb-3" :title="bt('tmCustomerAskedChanges', { date: parseTime(version.changeRequestTime, '{y}-{m}-{d} {h}:{i}') || '' })">
             <template #default>
               <p class="tm-change-text">{{ version.changeRequest }}</p>
@@ -43,9 +44,16 @@
             <template #header><span class="tm-card-title">{{ bt('tmTripSection') }}</span></template>
             <el-form ref="headerFormRef" :model="form" :rules="headerRules" label-position="top" :disabled="!editable">
               <div class="tm-grid tm-grid--4">
-                <el-form-item :label="bt('tmTitle')" class="tm-span-4">
+                <el-form-item :label="bt('tmTitle')" class="tm-span-2">
                   <el-input :model-value="proposal.title" disabled />
                   <span class="bht-cell-sub">{{ bt('tmTitleFixed') }}</span>
+                </el-form-item>
+                <el-form-item :label="bt('tmQHeadline')" prop="headline" class="tm-span-2">
+                  <el-input v-model="form.headline" :maxlength="QUOTE_LIMITS.headline" show-word-limit :placeholder="bt('tmQHeadlinePlaceholder')" />
+                  <span class="bht-cell-sub">
+                    {{ bt('tmQHeadlineHint') }}
+                    <el-tag v-if="dropped.includes('headline')" type="warning" size="small" disable-transitions>{{ bt('tmQNotStored') }}</el-tag>
+                  </span>
                 </el-form-item>
                 <el-form-item :label="bt('tmBasedOnTour')" class="tm-span-3">
                   <el-select
@@ -102,6 +110,9 @@
             <template #header><span class="tm-card-title">{{ bt('tmDaysSection') }}</span></template>
             <proposal-days ref="daysRef" v-model="days" :disabled="!editable" />
           </el-card>
+
+          <!-- Quote page: letter, advisor, unique experiences, optional extras (holidays#240) -->
+          <quote-page-sections v-model="quote" :disabled="!editable" :staff-options="staffOptions" :day-count="days.length" :dropped="dropped" />
 
           <!-- Included / excluded -->
           <el-card shadow="never" class="tm-card">
@@ -303,6 +314,7 @@
         </dl>
         <p v-if="hasSentVersion" class="bht-cell-sub">{{ bt('tmSendSupersedes') }}</p>
         <p v-if="dirty" class="bht-cell-sub">{{ bt('tmSendSavesFirst') }}</p>
+        <p v-if="dropped.length" class="tm-warn">{{ bt('tmQSendDropped', { sections: droppedNames }) }}</p>
         <el-checkbox v-model="sendForm.sendEmail">{{ bt('tmSendEmail') }}</el-checkbox>
         <el-input v-model="sendForm.message" type="textarea" class="mt-2" maxlength="2000" show-word-limit :autosize="{ minRows: 2, maxRows: 6 }" :placeholder="bt('tmSendMessagePlaceholder')" />
       </template>
@@ -362,7 +374,8 @@
 </template>
 
 <script setup name="TmProposalEditor" lang="ts">
-import { getEnquiry } from '@/api/boxhilltravel_manager/enquiry';
+import { getEnquiry, listEnquiryStaffOptions } from '@/api/boxhilltravel_manager/enquiry';
+import type { StaffOptionVO } from '@/api/boxhilltravel_manager/enquiry/types';
 import type { EnquiryDetailVO } from '@/api/boxhilltravel_manager/enquiry/types';
 import { listTour, getTour } from '@/api/boxhilltravel_manager/tour';
 import { tailorMadeMockOn } from '@/api/boxhilltravel_manager/tailor_made_mock/tmRequest';
@@ -390,6 +403,17 @@ import { useMenuNav } from '../useMenuNav';
 import EditableList from './components/EditableList.vue';
 import ProposalDays from './components/ProposalDays.vue';
 import ProposalPreview from './components/ProposalPreview.vue';
+import QuotePageSections from './components/QuotePageSections.vue';
+import {
+  QUOTE_LIMITS,
+  type QuoteSectionKey,
+  type QuoteSectionsModel,
+  cleanQuoteSections,
+  cleanTransport,
+  droppedSections,
+  keepDropped,
+  quoteSectionProblems
+} from './quoteSections';
 import {
   DEFAULT_DEPOSIT_PER_PERSON,
   DEFAULT_POLICY_CODE,
@@ -416,6 +440,7 @@ type HeaderModel = Omit<TmVersionHeaderForm, 'totalPrice' | 'adults' | 'hotelLev
   hotelLevel?: string;
   inclusions: string[];
   exclusions: string[];
+  headline?: string | null;
 };
 
 /** Tailor-made proposals are priced in USD only: the USD 500 deposit has no currency conversion */
@@ -459,9 +484,20 @@ const emptyForm = (): HeaderModel => ({
   cancellationPolicyCode: DEFAULT_POLICY_CODE,
   validDays: DEFAULT_VALID_DAYS,
   customerMessage: '',
-  internalNote: ''
+  internalNote: '',
+  headline: ''
 });
 const form = ref<HeaderModel>(emptyForm());
+/** Quote page sections of the version (letter, advisor, highlights, extras) */
+const emptyQuote = (): QuoteSectionsModel => ({ advisorLetter: '', advisor: {}, highlights: [], addOns: [] });
+const quote = ref<QuoteSectionsModel>(emptyQuote());
+/** Sections the server did not keep on the last save (today's backend ignores them) */
+const dropped = ref<QuoteSectionKey[]>([]);
+const droppedNames = computed(() => dropped.value.map(key => bt(`tmQSection_${key}`)).join(', '));
+const staffOptions = ref<StaffOptionVO[]>([]);
+listEnquiryStaffOptions()
+  .then(res => (staffOptions.value = res.data || []))
+  .catch(() => undefined);
 const days = ref<EditorDay[]>([]);
 const savedSnapshot = ref('');
 const headerFormRef = ref<ElFormInstance>();
@@ -531,7 +567,7 @@ watch(
 );
 
 /* ---------- loading ---------- */
-const snapshot = () => snapshotOf({ form: form.value, days: days.value.map(({ key, ...rest }) => rest) });
+const snapshot = () => snapshotOf({ form: form.value, quote: quote.value, days: days.value.map(({ key, ...rest }) => rest) });
 const dirty = computed(() => !!version.value && editable.value && snapshot() !== savedSnapshot.value);
 
 const applyVersion = (data: TmVersionDetailVO) => {
@@ -555,11 +591,24 @@ const applyVersion = (data: TmVersionDetailVO) => {
     cancellationPolicyCode: data.cancellationPolicyCode || DEFAULT_POLICY_CODE,
     validDays: data.validDays || DEFAULT_VALID_DAYS,
     customerMessage: data.customerMessage || '',
-    internalNote: data.internalNote || ''
+    internalNote: data.internalNote || '',
+    headline: data.headline || ''
+  };
+  quote.value = {
+    advisorLetter: data.advisorLetter || '',
+    advisor: { ...data.advisor },
+    highlights: (data.highlights || []).map(item => ({ ...item })),
+    addOns: (data.addOns || []).map(item => ({ ...item }))
   };
   days.value = (data.days || [])
     .toSorted((a, b) => a.dayNumber - b.dayNumber)
-    .map(day => ({ ...day, meals: day.meals || '[]', activities: (day.activities || []).map(act => ({ ...act })), key: newDayKey() }));
+    .map(day => ({
+      ...day,
+      meals: day.meals || '[]',
+      activities: (day.activities || []).map(act => ({ ...act, tip: act.tip ?? '' })),
+      transport: (day.transport || []).map(leg => ({ ...leg })),
+      key: newDayKey()
+    }));
   ensureTourOption(data.basedOnTourId);
   nextTick(() => {
     savedSnapshot.value = snapshot();
@@ -588,6 +637,7 @@ const pickVersionId = (p: TmProposalWithVersionsVO) => {
 };
 
 const load = async () => {
+  dropped.value = [];
   const enquiryId = String(route.query.enquiryId || '');
   if (!enquiryId) {
     proposal.value = undefined;
@@ -695,8 +745,12 @@ const headerPayload = (): TmVersionHeaderForm => ({
   cancellationPolicyCode: form.value.cancellationPolicyCode || DEFAULT_POLICY_CODE,
   validDays: form.value.validDays || DEFAULT_VALID_DAYS,
   customerMessage: form.value.customerMessage || undefined,
-  internalNote: form.value.internalNote || undefined
+  internalNote: form.value.internalNote || undefined,
+  // Quote page sections (holidays#240), in the exact shapes the website reads; empty = null / []
+  ...quoteSectionsPayload()
 });
+
+const quoteSectionsPayload = () => cleanQuoteSections({ headline: form.value.headline, ...quote.value } as any);
 
 const daysPayload = () =>
   days.value.map(({ key, ...day }, index) => ({
@@ -704,7 +758,10 @@ const daysPayload = () =>
     dayNumber: index + 1,
     sortOrder: index,
     title: day.title.trim(),
-    activities: (day.activities || []).filter(act => act.title?.trim() || act.description?.trim()).map(act => ({ ...act, title: act.title.trim() }))
+    transport: cleanTransport(day.transport),
+    activities: (day.activities || [])
+      .filter(act => act.title?.trim() || act.description?.trim())
+      .map(act => ({ ...act, title: act.title.trim(), tip: act.tip?.trim() || null }))
   }));
 
 /** Saves header and days. Returns false when something blocks the save. */
@@ -720,14 +777,31 @@ const saveDraft = async (silent = false): Promise<boolean> => {
     modal.msgWarning(bt('tmDayTitleRequired'));
     return false;
   }
+  const quoteProblems = quoteSectionProblems({ headline: form.value.headline, ...quote.value } as any, days.value);
+  if (quoteProblems.length) {
+    if (quoteProblems.includes('tmQProblemTransportFromTo')) daysRef.value?.openFirstInvalid();
+    modal.msgWarning(quoteProblems.map(key => bt(key)).join(' '));
+    return false;
+  }
   saving.value = true;
   try {
     const versionId = version.value.id;
+    const sentDays = daysPayload();
+    const sent = { ...quoteSectionsPayload(), days: sentDays };
     await updateProposalVersion(versionId, headerPayload());
-    if (days.value.length) await replaceProposalDays(versionId, daysPayload());
+    if (days.value.length) await replaceProposalDays(versionId, sentDays);
     else if (version.value.days?.length) modal.msgWarning(bt('tmCannotClearDays'));
     await reloadCurrent(versionId);
-    if (!silent) modal.msgSuccess(bt('tmDraftSaved'));
+    // Today's backend accepts but ignores the quote page fields: keep them on screen and say so
+    const lost = droppedSections(sent, version.value ?? {});
+    dropped.value = lost;
+    if (lost.length) {
+      await nextTick();
+      const kept = keepDropped({ headline: form.value.headline, ...quote.value } as any, days.value, sent, lost);
+      form.value.headline = kept.headline;
+      quote.value = { advisorLetter: kept.advisorLetter, advisor: { ...kept.advisor }, highlights: kept.highlights || [], addOns: kept.addOns || [] };
+      modal.msgWarning(bt('tmQDroppedText', { sections: droppedNames.value }));
+    } else if (!silent) modal.msgSuccess(bt('tmDraftSaved'));
     return true;
   } catch {
     return false;

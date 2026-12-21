@@ -140,8 +140,26 @@ const proposalVo = (p: MockProposal): TmProposalWithVersionsVO => ({
     .map(v => ({ id: v.id, versionNo: v.versionNo, status: v.status, sentTime: v.sentTime, validUntil: v.validUntil, totalPrice: v.totalPrice, currency: v.currency }))
 });
 
+/**
+ * Set localStorage tmMockLegacyBackend = '1' to behave like the backend of 2026-12-19, which
+ * ignores the quote page fields (headline, advisor, advisorLetter, highlights, addOns, day
+ * transport, activity tip) without an error.
+ */
+const legacyBackend = () => typeof localStorage !== 'undefined' && localStorage.getItem('tmMockLegacyBackend') === '1';
+const QUOTE_HEADER_KEYS = ['headline', 'advisor', 'advisorLetter', 'highlights', 'addOns'];
+const stripQuoteFields = (body: any) => {
+  if (!legacyBackend()) return body;
+  const copy = clone(body);
+  QUOTE_HEADER_KEYS.forEach(key => delete copy[key]);
+  (copy.days || []).forEach((day: any) => {
+    delete day.transport;
+    (day.activities || []).forEach((act: any) => delete act.tip);
+  });
+  return copy;
+};
+
 const versionVo = (v: MockVersion): TmVersionDetailVO => ({
-  ...clone(v),
+  ...stripQuoteFields({ ...clone(v), days: v.days }),
   expired: !!v.validUntil && new Date(v.validUntil.replace(' ', 'T')).getTime() < Date.now()
 });
 
@@ -183,7 +201,8 @@ const createProposal = (body: any) => {
   return id;
 };
 
-const updateHeader = (versionId: unknown, body: any) => {
+const updateHeader = (versionId: unknown, rawBody: any) => {
+  const body = stripQuoteFields(rawBody);
   const version = draftVersion(versionId);
   if (!body.adults || body.adults < 1) fail('At least one adult is required');
   if (!body.hotelLevel) fail('Hotel level is required');
@@ -199,7 +218,8 @@ const updateHeader = (versionId: unknown, body: any) => {
   });
 };
 
-const replaceDays = (versionId: unknown, body: any) => {
+const replaceDays = (versionId: unknown, rawBody: any) => {
+  const body = stripQuoteFields(rawBody);
   const version = draftVersion(versionId);
   const days: TmDay[] = body?.days || [];
   if (!days.length) fail('At least one day is required');
@@ -214,8 +234,11 @@ const copyFromTour = (versionId: unknown, body: any) => {
   const start = body.startDate || version.startDate;
   const copied = SAMPLE_TOUR_DAYS.map((day, index) => {
     const dayNumber = existing.length + index + 1;
+    // A tour itinerary has no transport legs or tips: the real copy-from-tour does not fill them
+    const { transport, ...rest } = clone(day);
     return {
-      ...clone(day),
+      ...rest,
+      activities: (rest.activities || []).map(({ tip, ...act }) => act),
       id: nextId(),
       dayNumber,
       dayDate: start ? isoDate(new Date(new Date(`${start}T00:00:00`).getTime() + (dayNumber - 1) * 86400000)) : undefined

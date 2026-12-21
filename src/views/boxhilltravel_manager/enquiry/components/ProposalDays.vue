@@ -24,6 +24,7 @@
         <span class="tm-day-meta">
           <el-tag v-for="meal in mealLabels(day.meals)" :key="meal" size="small" type="info" effect="plain" disable-transitions>{{ meal }}</el-tag>
           <span v-if="day.hotelName" class="bht-cell-sub">{{ day.hotelName }}</span>
+          <span v-if="day.transport?.length" class="bht-cell-sub tm-day-leg" :title="legSummary(day)">{{ legSummary(day) }}</span>
         </span>
         <span v-if="!disabled" class="tm-day-tools" @click.stop>
           <el-tooltip :content="bt('teMoveUp')" placement="top" :show-after="400">
@@ -74,6 +75,46 @@
           </div>
         </el-form>
 
+        <!-- Transport of the day (quote page route line) -->
+        <div class="tm-transport">
+          <div class="tm-subhead">
+            <span>{{ bt('tmQTransport') }}</span>
+            <el-button v-if="!disabled" link type="primary" icon="Plus" @click="addLeg(day)">{{ bt('tmQAddLeg') }}</el-button>
+          </div>
+          <p v-if="!day.transport?.length" class="bht-cell-sub">{{ bt('tmQNoTransport') }}</p>
+          <div v-for="(leg, lIndex) in day.transport" :key="lIndex" class="tm-leg">
+            <el-form label-position="top" :disabled="disabled" class="tm-leg-grid">
+              <el-form-item :label="bt('tmQMode')">
+                <el-select v-model="leg.mode" style="width: 100%">
+                  <el-option v-for="mode in TRANSPORT_MODES" :key="mode" :label="bt(`tmQMode${mode}`)" :value="mode" />
+                </el-select>
+              </el-form-item>
+              <el-form-item :label="bt('tmQNumber')">
+                <el-input v-model="leg.number" maxlength="20" placeholder="G87" />
+              </el-form-item>
+              <el-form-item :label="bt('tmQFrom')" required>
+                <el-input v-model="leg.from" maxlength="80" :placeholder="bt('tmQFromPlaceholder')" />
+              </el-form-item>
+              <el-form-item :label="bt('tmQTo')" required>
+                <el-input v-model="leg.to" maxlength="80" :placeholder="bt('tmQToPlaceholder')" />
+              </el-form-item>
+              <el-form-item :label="bt('tmQDepart')">
+                <el-time-select v-model="leg.departTime" start="00:00" step="00:05" end="23:55" format="HH:mm" :placeholder="'HH:mm'" style="width: 100%" />
+              </el-form-item>
+              <el-form-item :label="bt('tmQArrive')">
+                <el-time-select v-model="leg.arriveTime" start="00:00" step="00:05" end="23:55" format="HH:mm" :placeholder="'HH:mm'" style="width: 100%" />
+              </el-form-item>
+              <el-form-item :label="bt('tmQClass')" class="tm-leg-span-2">
+                <el-input v-model="leg.className" maxlength="80" :placeholder="bt('tmQClassPlaceholder')" />
+              </el-form-item>
+              <el-form-item :label="bt('tmQNote')" class="tm-leg-span-4">
+                <el-input v-model="leg.note" maxlength="200" :placeholder="bt('tmQNotePlaceholder')" />
+              </el-form-item>
+            </el-form>
+            <el-button v-if="!disabled" link type="danger" icon="Delete" class="tm-leg-delete" @click="day.transport?.splice(lIndex, 1)" />
+          </div>
+        </div>
+
         <div class="tm-activities">
           <div class="tm-subhead">
             <span>{{ bt('teActivities') }}</span>
@@ -90,6 +131,9 @@
               </el-form-item>
               <el-form-item :label="bt('description')" class="tm-span-2">
                 <el-input v-model="act.description" type="textarea" :autosize="{ minRows: 1, maxRows: 6 }" :placeholder="bt('enterContent')" />
+              </el-form-item>
+              <el-form-item :label="bt('tmQTip')" class="tm-span-2">
+                <el-input v-model="act.tip" maxlength="200" show-word-limit :placeholder="bt('tmQTipPlaceholder')" />
               </el-form-item>
             </el-form>
             <span v-if="!disabled" class="tm-activity-tools">
@@ -112,6 +156,7 @@ import { formatDay, moveItem, parseMealValues, stringifyMealValues } from '../..
 import { useDragSort } from '../../tour_editor/useDragSort';
 import { useBoxhillI18n } from '../../useBoxhillI18n';
 import { type EditorDay, HOTEL_LEVELS, newDayKey } from '../tailorMade';
+import { TRANSPORT_MODES } from '../quoteSections';
 import { useTailorMadeLabels } from '../useTailorMadeLabels';
 
 const props = defineProps<{ disabled?: boolean }>();
@@ -177,7 +222,16 @@ const move = (from: number, to: number) => {
 const drag = useDragSort(move);
 
 const addActivity = (day: EditorDay) => {
-  day.activities = [...(day.activities || []), { title: '', subtitle: '', description: '' }];
+  day.activities = [...(day.activities || []), { title: '', subtitle: '', description: '', tip: '' }];
+};
+/** "Train G87 Beijing West → Xi'an North" for the day header */
+const legSummary = (day: EditorDay) =>
+  (day.transport || [])
+    .map(leg => [bt(`tmQMode${leg.mode}`), leg.number, leg.from && leg.to ? `${leg.from} → ${leg.to}` : leg.from || leg.to].filter(Boolean).join(' '))
+    .join(' · ');
+/** A new leg starts where the day's route starts, by train */
+const addLeg = (day: EditorDay) => {
+  day.transport = [...(day.transport || []), { mode: 'TRAIN', number: '', className: '', from: '', to: '', departTime: null, arriveTime: null, note: '' }];
 };
 const moveActivity = (day: EditorDay, from: number, to: number) => {
   day.activities = moveItem(day.activities || [], from, to);
@@ -185,7 +239,9 @@ const moveActivity = (day: EditorDay, from: number, to: number) => {
 
 /** Opens the first day that has no title (used when a save is refused) */
 const openFirstInvalid = () => {
-  const bad = days.value.find(day => !day.title?.trim() || day.activities?.some(act => !act.title?.trim()));
+  const bad = days.value.find(
+    day => !day.title?.trim() || day.activities?.some(act => !act.title?.trim()) || day.transport?.some(leg => !leg.from?.trim() || !leg.to?.trim())
+  );
   if (bad) openKeys.value = new Set([...openKeys.value, bad.key]);
 };
 
@@ -258,6 +314,13 @@ defineExpose({ openFirstInvalid });
   font-weight: 500;
 }
 
+.tm-day-leg {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .tm-day-meta {
   display: inline-flex;
   align-items: center;
@@ -310,6 +373,38 @@ defineExpose({ openFirstInvalid });
   justify-content: space-between;
   margin: 4px 0 8px;
   font-weight: 500;
+}
+
+.tm-transport {
+  margin-bottom: 6px;
+}
+
+.tm-leg {
+  position: relative;
+  padding: 8px 34px 0 10px;
+  margin-bottom: 8px;
+  border-radius: 6px;
+  background: var(--el-fill-color-lighter);
+}
+
+.tm-leg-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0 12px;
+}
+
+.tm-leg-span-2 {
+  grid-column: span 2;
+}
+
+.tm-leg-span-4 {
+  grid-column: span 4;
+}
+
+.tm-leg-delete {
+  position: absolute;
+  top: 6px;
+  right: 8px;
 }
 
 .tm-activity {
