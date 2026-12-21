@@ -12,6 +12,7 @@ import { type CostingDay, buildCostLines, defaultInputs, holidayDays, priceOptio
 import { generateTexts } from '../quoteTexts';
 import type { BookingItemVO, OrderCostSnapshotVO } from '../../order_ops/types';
 import { MOCK_TRIP_ORDERS, createTripMock } from '../../order_trip/mockTrip';
+import { createStaffMock } from '../../order_staff/mockStaff';
 import { buildBookingItems } from '../../order_ops/bookingItems';
 import { addDays } from '../../order_trip/tripProgress';
 import type { GuideExpenseReportVO, SupplierDocStateVO } from '../../supplier_docs/types';
@@ -366,6 +367,7 @@ type Handler = (match: RegExpMatchArray, params: Record<string, any>, body: any)
 const T = '(hotel|sight|experience|restaurant|vehicle|guide|transport|service|package)';
 const routes: Array<[string, RegExp, Handler]> = [
   ...createTripMock({ bookingItems: db.bookingItems, docStates: db.docStates, fail, now: nowText }),
+  ...createStaffMock({ fail, now: nowText }),
   ['get', /^\/boxhilltravel_manager\/order\/(\d+)\/supplier-docs$/, m => db.docStates[m[1]] || []],
   ['put', /^\/boxhilltravel_manager\/order\/(\d+)\/supplier-docs\/(.+)$/, (m, _p, b) => saveDocState(m[1], decodeURIComponent(m[2]), b)],
   ['get', /^\/boxhilltravel_manager\/order\/(\d+)\/guide-expenses$/, m => db.guideExpenses[m[1]] ?? null],

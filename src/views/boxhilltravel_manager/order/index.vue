@@ -18,6 +18,11 @@
           clearable
         />
       </el-form-item>
+      <el-form-item v-if="staffOn" :label="bt('osSource')" prop="orderSource">
+        <el-select v-model="queryParams.orderSource" clearable :placeholder="bt('osAll')" data-testid="order-source-filter" @change="handleQuery">
+          <el-option v-for="s in ORDER_SOURCES" :key="s" :label="bt(`osSource_${s}`)" :value="s" />
+        </el-select>
+      </el-form-item>
       <el-form-item class="bht-filter-span-2" :label="bt('created')">
         <el-date-picker
           v-model="dateRange"
@@ -50,6 +55,7 @@
             <h3>{{ bt('orders') }}</h3>
           </div>
           <div class="toolbar-actions">
+            <el-button v-if="staffOn && canCreateOrder" type="primary" icon="Plus" data-testid="order-create" @click="createOpen = true">{{ bt('coTitle') }}</el-button>
             <el-button
               v-hasPermi="['boxhilltravel_manager:order:export']"
               type="info"
@@ -79,6 +85,18 @@
         </el-select>
       </div>
       <p v-if="progressFilter && pageOnlyFilter" class="muted list-note">{{ bt('tpFilterPageOnly') }}</p>
+      <div v-if="staffOn && sourceCounts.length" class="source-counts" data-testid="order-source-counts">
+        <span class="muted">{{ bt('osCountTitle') }}</span>
+        <el-check-tag
+          v-for="c in sourceCounts"
+          :key="c.source"
+          :checked="queryParams.orderSource === c.source"
+          @change="toggleSource(c.source)"
+        >
+          {{ bt(`osSource_${c.source}`) }} {{ c.count }}
+        </el-check-tag>
+        <span v-if="pageOnlyFilter" class="muted">{{ bt('osPageOnly') }}</span>
+      </div>
       <p v-if="hidingAbandoned" class="muted list-note" data-testid="orders-hiding-abandoned">
         {{ bt('hiddenAbandoned') }}
       </p>
@@ -162,6 +180,12 @@
             <div v-else-if="scope.row.contactPhone" class="bht-cell-sub cell-line">{{ scope.row.contactPhone }}</div>
           </template>
         </el-table-column>
+        <el-table-column v-if="staffOn" :label="bt('osSource')" align="center" width="96">
+          <template #default="scope">
+            <el-tag size="small" :type="sourceOf(scope.row).startsWith('WEB') ? 'info' : 'success'" effect="plain">{{ bt(`osSource_${sourceOf(scope.row)}`) }}</el-tag>
+            <div v-if="scope.row.createdByStaffName" class="bht-cell-sub cell-line">{{ bt('osByStaff') }}</div>
+          </template>
+        </el-table-column>
         <el-table-column :label="bt('tour')" prop="tourName" min-width="140" show-overflow-tooltip />
         <el-table-column :label="bt('departure')" align="center" prop="departureDate" width="115">
           <template #default="scope">
@@ -215,6 +239,8 @@
           </template>
         </el-table-column>
       </el-table>
+
+      <create-order-dialog v-model:visible="createOpen" @created="getList" />
 
       <pagination
         v-show="shownTotal > 0"
@@ -294,6 +320,11 @@
             </el-descriptions-item>
           </el-descriptions>
           <p v-if="detail.status === ORDER_STATUS_CONFIRMED" class="muted list-note">{{ bt('orderStatusNotice') }}</p>
+        </el-card>
+
+        <!-- Order source and payments received outside the website -->
+        <el-card v-if="staffOn" shadow="never">
+          <offline-payments :order="detail" @changed="getList" />
         </el-card>
 
         <!-- Trip operations: progress, trip details, final confirmation, WhatsApp messages -->
@@ -911,6 +942,11 @@ import type { RefundResult } from '@/api/boxhilltravel_manager/order_ops/refundR
 import OrderCostBooking from './components/OrderCostBooking.vue';
 import OrderTripPanel from './components/OrderTripPanel.vue';
 import SupplierDocuments from './components/SupplierDocuments.vue';
+import CreateOrderDialog from './components/CreateOrderDialog.vue';
+import OfflinePayments from './components/OfflinePayments.vue';
+import { countOrdersBySource, staffOrderApiOn } from '@/api/boxhilltravel_manager/order_staff';
+import { countBySource, sourceOf } from '@/api/boxhilltravel_manager/order_staff/rules';
+import { ORDER_SOURCES, type OrderSource, type SourceCountVO } from '@/api/boxhilltravel_manager/order_staff/types';
 import TripProgressStrip from './components/TripProgressStrip.vue';
 import { listTripSummaries, tripApiOn } from '@/api/boxhilltravel_manager/order_trip';
 import { PROGRESS_FILTERS, type ProgressFilter, TRIP_STATUSES, computeProgress, matchesProgressFilter, openChanges } from '@/api/boxhilltravel_manager/order_trip/tripProgress';
@@ -955,10 +991,10 @@ const visibleOrderList = computed(() => {
     return toMarkRows.value.slice(start, start + queryParams.value.pageSize);
   }
   // The backend already excludes abandoned checkouts from orderList/total when hidingAbandoned is set.
-  if (progressFilter.value && pageOnlyFilter) {
-    return orderList.value.filter(o => matchesProgressFilter(progressFilter.value, tripSteps(o), tripChangeCount(o)));
-  }
-  return orderList.value;
+  let rows = orderList.value;
+  if (progressFilter.value && pageOnlyFilter) rows = rows.filter(o => matchesProgressFilter(progressFilter.value, tripSteps(o), tripChangeCount(o)));
+  if (queryParams.value.orderSource && pageOnlyFilter) rows = rows.filter(o => sourceOf(o) === queryParams.value.orderSource);
+  return rows;
 });
 const shownTotal = computed(() => (toMarkMode.value ? toMarkRows.value.length : total.value));
 const revealedPassports = ref(new Set<string | number>());
@@ -1024,6 +1060,18 @@ const resendSubmitting = ref(false);
 const cancelOrderDetail = ref<OrderVO>();
 /** Tailor-made cost sheet and to-book list on the order detail (cost permission only) */
 const canSeeCost = checkPermi(['boxhilltravel_manager:resource:cost']);
+
+/* Staff-created orders, order source, offline payments (see staffOrderApiOn) */
+const staffOn = staffOrderApiOn();
+const canCreateOrder = checkPermi(['boxhilltravel_manager:order:create']);
+const createOpen = ref(false);
+const sourceCountsFromApi = ref<SourceCountVO[]>([]);
+/** With the mock the real list cannot be counted: count the loaded page */
+const sourceCounts = computed(() => (resourceMockOn() ? countBySource(orderList.value) : sourceCountsFromApi.value).filter(c => c.count > 0));
+const toggleSource = (source: OrderSource) => {
+  queryParams.value.orderSource = queryParams.value.orderSource === source ? undefined : source;
+  handleQuery();
+};
 
 /* Trip progress (columns, filter, detail panel); only once the trip API exists (see tripApiOn) */
 const tripOn = tripApiOn();
@@ -1160,6 +1208,10 @@ const getList = async () => {
     orderList.value = res.data?.rows || [];
     total.value = res.data?.total || 0;
     await refreshTripSummaries().catch(() => undefined);
+    if (staffOn && !resourceMockOn()) {
+      const query = withDepartureRange(applyDateRange({ ...queryParams.value, excludeAbandoned: hidingAbandoned.value, pageNum: undefined, pageSize: undefined, orderSource: undefined }));
+      sourceCountsFromApi.value = (await countOrdersBySource(query).catch(() => null))?.data || [];
+    }
   });
 };
 
@@ -1840,6 +1892,14 @@ onMounted(() => {
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 12px;
+}
+
+.source-counts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
 }
 
 .trip-filter {

@@ -84,6 +84,11 @@ export interface OrderPaymentVO {
 export interface OrderVO {
   id: string | number;
   orderNo: string;
+  /** Where the booking came from: WEBSITE (default), WHATSAPP, EMAIL, REFERRAL, OTHER */
+  orderSource?: string;
+  sourceNote?: string;
+  /** Created by staff for the customer (name of the staff member) */
+  createdByStaffName?: string;
   customerUserId: string | number;
   customerUsername: string;
   customerEmail: string;
@@ -144,6 +149,8 @@ export interface OrderQuery extends PageQuery {
   /** Departure-date range filter, inclusive. */
   fromDepartureDate?: string;
   toDepartureDate?: string;
+  /** WEBSITE, WHATSAPP, EMAIL, REFERRAL, OTHER (backend: staff-created orders issue) */
+  orderSource?: string;
   /** Trip progress filter (DETAILS_MISSING, BALANCE_DUE, TO_BOOK, NOT_RELEASED, DOCS_NOT_SENT, CHANGED, ...); backend: trip details issue */
   tripProgress?: string;
   params?: any;
