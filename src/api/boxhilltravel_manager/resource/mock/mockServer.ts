@@ -11,6 +11,7 @@ import { findDuplicate, pickFrom } from '../rules';
 import { type CostingDay, buildCostLines, defaultInputs, holidayDays, priceOptions, snapshotRequestFor } from '../costing';
 import { generateTexts } from '../quoteTexts';
 import type { BookingItemVO, OrderCostSnapshotVO } from '../../order_ops/types';
+import { createTripMock } from '../../order_trip/mockTrip';
 import i18n from '@/lang';
 import type { AnyResource, CostSheetVO, CostingSnapshot, HotelVO, RateCardVO, ResourceCostVO, ResourceType, ResourceVO, SnapshotRequest } from '../types';
 import type { ResRequestConfig } from './resRequest';
@@ -314,6 +315,7 @@ const saveBooking = (orderId: string, body: any) => {
 type Handler = (match: RegExpMatchArray, params: Record<string, any>, body: any) => unknown;
 const T = '(hotel|sight|experience|restaurant|vehicle|guide|transport|service|package)';
 const routes: Array<[string, RegExp, Handler]> = [
+  ...createTripMock({ bookingItems: db.bookingItems, fail, now: nowText }),
   ['get', /^\/boxhilltravel_manager\/resource\/picker$/, (_m, p) => {
     const type = (String(p.type || 'HOTEL').toUpperCase() as ResourceType) || 'HOTEL';
     const dest = place(p.destinationId);

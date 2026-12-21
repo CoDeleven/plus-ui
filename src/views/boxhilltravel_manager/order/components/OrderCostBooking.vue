@@ -109,6 +109,7 @@ import { useTailorMadeLabels } from '../../enquiry/useTailorMadeLabels';
 import { useBoxhillI18n } from '../../useBoxhillI18n';
 
 const props = defineProps<{ orderId: string | number; orderNo?: string }>();
+const emit = defineEmits<{ saved: [] }>();
 const { bt } = useBoxhillI18n();
 const { hotelLevelLabel } = useTailorMadeLabels();
 const t = (key: string, params?: Record<string, unknown>) => bt(key, params);
@@ -170,6 +171,7 @@ const saveList = async () => {
   try {
     await saveBookingItems(props.orderId, items.value);
     modal.msgSuccess(bt('ocSaved'));
+    emit('saved');
   } finally {
     saving.value = false;
   }

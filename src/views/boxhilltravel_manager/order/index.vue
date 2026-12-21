@@ -74,7 +74,11 @@
           <el-radio-button value="toMark">{{ bt('toMarkTraveledTab') }}</el-radio-button>
         </el-radio-group>
         <el-switch v-if="statusTab === 'all'" v-model="showAbandoned" :active-text="bt('showAllOrders')" />
+        <el-select v-if="tripOn" v-model="progressFilter" clearable :placeholder="bt('tpFilter')" class="trip-filter" data-testid="order-trip-filter" @change="handleQuery">
+          <el-option v-for="f in PROGRESS_FILTERS" :key="f" :label="bt(`tpFilter${f}`)" :value="f" />
+        </el-select>
       </div>
+      <p v-if="progressFilter && pageOnlyFilter" class="muted list-note">{{ bt('tpFilterPageOnly') }}</p>
       <p v-if="hidingAbandoned" class="muted list-note" data-testid="orders-hiding-abandoned">
         {{ bt('hiddenAbandoned') }}
       </p>
@@ -111,6 +115,17 @@
         <el-table-column :label="bt('status')" align="center" prop="status" width="100">
           <template #default="scope">
             <el-tag size="small" :type="statusTagType(scope.row.status)">{{ orderStatusLabel(scope.row.status) }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column v-if="tripOn" :label="bt('tpTitle')" align="center" width="150">
+          <template #default="scope">
+            <trip-progress-strip
+              v-if="TRIP_STATUSES.includes(Number(scope.row.status))"
+              compact
+              :steps="tripSteps(scope.row as OrderVO)"
+              :changes="tripChangeCount(scope.row as OrderVO)"
+            />
+            <span v-else class="bht-cell-sub">-</span>
           </template>
         </el-table-column>
         <el-table-column :label="bt('customer')" min-width="205">
@@ -279,6 +294,11 @@
             </el-descriptions-item>
           </el-descriptions>
           <p v-if="detail.status === ORDER_STATUS_CONFIRMED" class="muted list-note">{{ bt('orderStatusNotice') }}</p>
+        </el-card>
+
+        <!-- Trip operations: progress, trip details, final confirmation, WhatsApp messages -->
+        <el-card v-if="tripOn && TRIP_STATUSES.includes(Number(detail.status))" shadow="never">
+          <order-trip-panel ref="tripPanelRef" :order="detail" @changed="refreshTripSummaries" />
         </el-card>
 
         <el-card shadow="never">
@@ -582,7 +602,7 @@
 
         <!-- Tailor-made orders: frozen cost sheet and "to book" list (staff with the cost permission) -->
         <el-card v-if="canSeeCost" shadow="never">
-          <order-cost-booking :order-id="detail.id" :order-no="detail.orderNo" />
+          <order-cost-booking :order-id="detail.id" :order-no="detail.orderNo" @saved="onBookingSaved" />
         </el-card>
 
         <el-card shadow="never">
@@ -884,6 +904,13 @@ import {
 import { getRefundBalance, minorToAmount, moneyToMinor, refundAmountError } from './refund';
 import type { RefundResult } from '@/api/boxhilltravel_manager/order_ops/refundRule';
 import OrderCostBooking from './components/OrderCostBooking.vue';
+import OrderTripPanel from './components/OrderTripPanel.vue';
+import TripProgressStrip from './components/TripProgressStrip.vue';
+import { listTripSummaries, tripApiOn } from '@/api/boxhilltravel_manager/order_trip';
+import { PROGRESS_FILTERS, type ProgressFilter, TRIP_STATUSES, computeProgress, matchesProgressFilter, openChanges } from '@/api/boxhilltravel_manager/order_trip/tripProgress';
+import type { OrderTripVO } from '@/api/boxhilltravel_manager/order_trip/types';
+import { todayEastern } from '@/api/boxhilltravel_manager/order_ops/refundRule';
+import { resourceMockOn } from '@/api/boxhilltravel_manager/resource/mock/flag';
 import RefundCalculator from './components/RefundCalculator.vue';
 
 const { bt } = useBoxhillI18n();
@@ -922,6 +949,9 @@ const visibleOrderList = computed(() => {
     return toMarkRows.value.slice(start, start + queryParams.value.pageSize);
   }
   // The backend already excludes abandoned checkouts from orderList/total when hidingAbandoned is set.
+  if (progressFilter.value && pageOnlyFilter) {
+    return orderList.value.filter(o => matchesProgressFilter(progressFilter.value, tripSteps(o), tripChangeCount(o)));
+  }
   return orderList.value;
 });
 const shownTotal = computed(() => (toMarkMode.value ? toMarkRows.value.length : total.value));
@@ -988,6 +1018,29 @@ const resendSubmitting = ref(false);
 const cancelOrderDetail = ref<OrderVO>();
 /** Tailor-made cost sheet and to-book list on the order detail (cost permission only) */
 const canSeeCost = checkPermi(['boxhilltravel_manager:resource:cost']);
+
+/* Trip progress (columns, filter, detail panel); only once the trip API exists (see tripApiOn) */
+const tripOn = tripApiOn();
+const tripToday = todayEastern();
+const tripSummaries = ref<Record<string, OrderTripVO>>({});
+const progressFilter = ref<ProgressFilter>();
+const tripPanelRef = ref<{ reload: () => Promise<void> }>();
+/** The mock cannot filter the real order list: the filter is applied to the loaded page */
+const pageOnlyFilter = resourceMockOn();
+const tripT = (key: string, params?: Record<string, unknown>) => bt(key, params as Record<string, string | number>);
+const tripSteps = (order: OrderVO) => computeProgress(order, tripSummaries.value[String(order.id)], tripToday, tripT);
+const tripChangeCount = (order: OrderVO) => openChanges(tripSummaries.value[String(order.id)]?.details).length;
+const refreshTripSummaries = async () => {
+  if (!tripOn) return;
+  const ids = orderList.value.filter(o => TRIP_STATUSES.includes(Number(o.status))).map(o => o.id);
+  if (!ids.length) return;
+  const rows = (await listTripSummaries(ids)).data || [];
+  tripSummaries.value = { ...tripSummaries.value, ...Object.fromEntries(rows.map(r => [String(r.orderId), r])) };
+};
+const onBookingSaved = () => {
+  tripPanelRef.value?.reload();
+  refreshTripSummaries();
+};
 const cancelSubmitting = ref(false);
 const cancelPreviewLoading = ref(false);
 const cancelQuote = ref<CancellationQuoteVO>();
@@ -1084,9 +1137,10 @@ const getList = async () => {
       toMarkPartial.value = !complete;
       return;
     }
-    const res = await listOrder(withDepartureRange(applyDateRange({ ...queryParams.value, excludeAbandoned: hidingAbandoned.value })));
+    const res = await listOrder(withDepartureRange(applyDateRange({ ...queryParams.value, excludeAbandoned: hidingAbandoned.value, tripProgress: progressFilter.value })));
     orderList.value = res.data?.rows || [];
     total.value = res.data?.total || 0;
+    await refreshTripSummaries().catch(() => undefined);
   });
 };
 
@@ -1767,6 +1821,10 @@ onMounted(() => {
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 12px;
+}
+
+.trip-filter {
+  width: 200px;
 }
 
 .status-tabs {

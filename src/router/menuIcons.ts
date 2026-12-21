@@ -30,6 +30,7 @@ const PAGE_ICONS: Record<string, string> = {
   'boxhilltravel_manager/destination_page_content': 'documentation',
   'boxhilltravel_manager/destination_tag': 'tab',
   'boxhilltravel_manager/order': 'shopping',
+  'boxhilltravel_manager/order_arrivals': 'guide',
   'boxhilltravel_manager/customer_user': 'peoples',
   'boxhilltravel_manager/review': 'rate',
   'boxhilltravel_manager/contact_us': 'email',
