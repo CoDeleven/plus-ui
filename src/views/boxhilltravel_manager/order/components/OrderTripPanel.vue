@@ -170,7 +170,8 @@ const props = defineProps<{ order: OrderVO }>();
 const emit = defineEmits<{ changed: [] }>();
 const { bt } = useBoxhillI18n();
 const canEdit = checkPermi(['boxhilltravel_manager:order:edit']);
-const canConfirm = checkPermi(['boxhilltravel_manager:order:confirm']) || canEdit;
+/** Release to My trips (holidays#255: its own permission) */
+const canConfirm = checkPermi(['boxhilltravel_manager:order:final_release']);
 
 const loading = ref(false);
 const saving = ref(false);

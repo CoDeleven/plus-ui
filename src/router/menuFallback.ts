@@ -86,7 +86,7 @@ export const FALLBACK_PAGES: FallbackPage[] = [
     name: 'BhtFallbackOrderArrivals',
     title: 'Arrivals & departures',
     icon: 'guide',
-    permission: 'boxhilltravel_manager:order:list',
+    permission: 'boxhilltravel_manager:order:arrivals',
     mockOnly: resourceMockOn
   },
   // Resource library: shown here only with VITE_RESOURCE_LIBRARY_MOCK on the dev server. In
