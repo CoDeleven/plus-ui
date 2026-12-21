@@ -144,6 +144,8 @@ export interface OrderQuery extends PageQuery {
   /** Departure-date range filter, inclusive. */
   fromDepartureDate?: string;
   toDepartureDate?: string;
+  /** Trip progress filter (DETAILS_MISSING, BALANCE_DUE, TO_BOOK, NOT_RELEASED, DOCS_NOT_SENT, CHANGED, ...); backend: trip details issue */
+  tripProgress?: string;
   params?: any;
 }
 

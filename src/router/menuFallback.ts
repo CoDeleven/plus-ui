@@ -79,6 +79,16 @@ export const FALLBACK_PAGES: FallbackPage[] = [
     icon: 'documentation',
     permission: 'boxhilltravel_manager:tm_proposal:query'
   },
+  {
+    // Trip operations: no backend menu row yet (developer issue "trip details after booking")
+    component: 'boxhilltravel_manager/order_arrivals',
+    path: '/boxhilltravel_manager/order_arrivals',
+    name: 'BhtFallbackOrderArrivals',
+    title: 'Arrivals & departures',
+    icon: 'guide',
+    permission: 'boxhilltravel_manager:order:list',
+    mockOnly: resourceMockOn
+  },
   // Resource library: shown here only with VITE_RESOURCE_LIBRARY_MOCK on the dev server. In
   // production the menu rows come from the backend migration (developer issue in CoDeleven/holidays).
   {
