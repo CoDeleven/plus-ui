@@ -298,7 +298,7 @@
 
         <!-- Trip operations: progress, trip details, final confirmation, WhatsApp messages -->
         <el-card v-if="tripOn && TRIP_STATUSES.includes(Number(detail.status))" shadow="never">
-          <order-trip-panel ref="tripPanelRef" :order="detail" @changed="refreshTripSummaries" />
+          <order-trip-panel ref="tripPanelRef" :order="detail" @changed="onTripChanged" />
         </el-card>
 
         <el-card shadow="never">
@@ -602,7 +602,12 @@
 
         <!-- Tailor-made orders: frozen cost sheet and "to book" list (staff with the cost permission) -->
         <el-card v-if="canSeeCost" shadow="never">
-          <order-cost-booking :order-id="detail.id" :order-no="detail.orderNo" @saved="onBookingSaved" />
+          <order-cost-booking ref="costBookingRef" :order-id="detail.id" :order-no="detail.orderNo" @saved="onBookingSaved" />
+        </el-card>
+
+        <!-- Supplier booking documents (hotel, vehicle, guide, restaurant, tickets, arrivals, welcome sign) -->
+        <el-card v-if="tripOn && TRIP_STATUSES.includes(Number(detail.status))" shadow="never">
+          <supplier-documents ref="supplierDocsRef" :order="detail" @changed="onDocsChanged" />
         </el-card>
 
         <el-card shadow="never">
@@ -905,6 +910,7 @@ import { getRefundBalance, minorToAmount, moneyToMinor, refundAmountError } from
 import type { RefundResult } from '@/api/boxhilltravel_manager/order_ops/refundRule';
 import OrderCostBooking from './components/OrderCostBooking.vue';
 import OrderTripPanel from './components/OrderTripPanel.vue';
+import SupplierDocuments from './components/SupplierDocuments.vue';
 import TripProgressStrip from './components/TripProgressStrip.vue';
 import { listTripSummaries, tripApiOn } from '@/api/boxhilltravel_manager/order_trip';
 import { PROGRESS_FILTERS, type ProgressFilter, TRIP_STATUSES, computeProgress, matchesProgressFilter, openChanges } from '@/api/boxhilltravel_manager/order_trip/tripProgress';
@@ -1037,7 +1043,20 @@ const refreshTripSummaries = async () => {
   const rows = (await listTripSummaries(ids)).data || [];
   tripSummaries.value = { ...tripSummaries.value, ...Object.fromEntries(rows.map(r => [String(r.orderId), r])) };
 };
+const costBookingRef = ref<{ reload: () => Promise<void> }>();
+const supplierDocsRef = ref<{ reload: () => Promise<void> }>();
 const onBookingSaved = () => {
+  tripPanelRef.value?.reload();
+  supplierDocsRef.value?.reload();
+  refreshTripSummaries();
+};
+const onTripChanged = () => {
+  supplierDocsRef.value?.reload();
+  refreshTripSummaries();
+};
+/** A document was sent or confirmed: the to-book list and the progress changed */
+const onDocsChanged = () => {
+  costBookingRef.value?.reload();
   tripPanelRef.value?.reload();
   refreshTripSummaries();
 };

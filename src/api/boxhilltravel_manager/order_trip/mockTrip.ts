@@ -4,6 +4,7 @@
  */
 import { bookingProgress } from '../order_ops/bookingItems';
 import type { BookingItemVO } from '../order_ops/types';
+import type { SupplierDocStateVO } from '../supplier_docs/types';
 import { type ArrivalOrder, buildArrivalRows } from './arrivals';
 import { canRelease } from './confirmation';
 import { diffTripDetails } from './tripProgress';
@@ -13,13 +14,14 @@ type Handler = (match: RegExpMatchArray, params: Record<string, any>, body: any)
 
 export interface TripMockContext {
   bookingItems: Record<string, BookingItemVO[]>;
+  docStates: Record<string, SupplierDocStateVO[]>;
   fail: (message: string) => never;
   now: () => string;
 }
 
 /** Made-up demo orders (the same ids are used by the screenshot script's order list) */
 export const MOCK_TRIP_ORDERS: Array<Omit<ArrivalOrder, 'details' | 'confirmation'> & { booking: BookingCountsVO }> = [
-  { orderId: 9101, orderNo: 'BH2612010001', leadName: 'Emma Walsh', departureDate: '2027-01-08', returnDate: '2027-01-15', firstCity: 'Hanoi', lastCity: 'Hoi An', booking: { total: 14, toBook: 2, requested: 3, confirmed: 9 } },
+  { orderId: 9101, orderNo: 'BH2612010001', leadName: 'Emma Walsh', departureDate: '2027-01-08', returnDate: '2027-01-13', firstCity: 'Hanoi', lastCity: 'Hoi An', booking: { total: 14, toBook: 2, requested: 3, confirmed: 9 } },
   { orderId: 9102, orderNo: 'BH2612030002', leadName: 'Sofia Martin', departureDate: '2027-01-10', returnDate: '2027-01-19', firstCity: 'Beijing', lastCity: 'Shanghai', booking: { total: 11, toBook: 0, requested: 0, confirmed: 11 } },
   { orderId: 9103, orderNo: 'BH2612070003', leadName: 'Noah Becker', departureDate: '2027-02-02', returnDate: '2027-02-09', firstCity: 'Ho Chi Minh City', lastCity: 'Hanoi', booking: { total: 0, toBook: 0, requested: 0, confirmed: 0 } },
   { orderId: 9104, orderNo: 'BH2611200004', leadName: 'Olivia Chen', departureDate: '2026-12-28', returnDate: '2027-01-06', firstCity: 'Beijing', lastCity: 'Guilin', booking: { total: 12, toBook: 0, requested: 0, confirmed: 12 } }
@@ -31,7 +33,7 @@ const seedDetails = (): Record<string, OrderTripDetailsVO> => ({
   '9101': {
     orderId: 9101,
     travellers: [
-      { travelerNo: 1, name: 'Emma Walsh', passportStatus: 'ENTERED', arrival: leg('2027-01-08', '14:35', 'XY 801', 'HAN', 'Singapore', 'T2'), departure: leg('2027-01-15', '11:20', 'XY 806', 'DAD', 'Singapore'), diet: 'NONE' },
+      { travelerNo: 1, name: 'Emma Walsh', passportStatus: 'ENTERED', arrival: leg('2027-01-08', '14:35', 'XY 801', 'HAN', 'Singapore', 'T2'), departure: leg('2027-01-13', '16:20', 'XY 806', 'DAD', 'Singapore'), diet: 'NONE' },
       { travelerNo: 2, name: 'Liam Walsh', passportStatus: 'MISSING', arrival: leg('2027-01-08', '14:35', 'XY 801', 'HAN', 'Singapore', 'T2'), diet: 'VEGETARIAN', allergies: 'Peanuts' }
     ],
     roomType: 'DOUBLE',
@@ -130,7 +132,8 @@ export const createTripMock = (ctx: TripMockContext): Array<[string, RegExp, Han
     booking: counts(id),
     confirmation: confirmations[id] ?? null,
     documentsSentAt: documents[id]?.at,
-    documentsSentByName: documents[id]?.by
+    documentsSentByName: documents[id]?.by,
+    docsToResend: (ctx.docStates[id] || []).filter(s => s.needsResend).length
   });
 
   const saveDetails = (id: string, body: OrderTripDetailsVO) => {
@@ -140,7 +143,13 @@ export const createTripMock = (ctx: TripMockContext): Array<[string, RegExp, Han
     const at = ctx.now();
     // Changes count once a supplier was requested or confirmed
     const changes = booking.requested + booking.confirmed > 0 ? diffTripDetails(before, body, 'STAFF', at, 'Admin').map(c => ({ ...c, id: ++seq })) : [];
-    details[id] = { ...body, orderId: id, updatedBy: 'STAFF', updatedByName: 'Admin', updateTime: at, changes: [...(before?.changes || []), ...changes] };
+    details[id] = { ...body, orderId: id, editUntil: before?.editUntil, updatedBy: 'STAFF', updatedByName: 'Admin', updateTime: at, changes: [...(before?.changes || []), ...changes] };
+    // Documents sent with the old flights / rooms / travellers must be sent again
+    const affects = (key: string) =>
+      changes.some(c =>
+        /\.(arrival|departure)$/.test(c.field) ? /^(HOTEL|VEHICLE|GUIDE|ARRIVALS)/.test(key) : c.field === 'roomType' ? key.startsWith('HOTEL') : /\.(diet|mobility)$/.test(c.field) ? /^(HOTEL|GUIDE|RESTAURANT)/.test(key) : false
+      );
+    ctx.docStates[id] = (ctx.docStates[id] || []).map(s => (s.status !== 'NOT_SENT' && affects(s.key) ? { ...s, needsResend: true } : s));
     return details[id];
   };
 
@@ -168,6 +177,14 @@ export const createTripMock = (ctx: TripMockContext): Array<[string, RegExp, Han
     ['get', /^\/boxhilltravel_manager\/order\/arrivals$/, (_m, p) => arrivals(p)],
     ['get', /^\/boxhilltravel_manager\/order\/(\d+)\/trip$/, m => trip(m[1])],
     ['put', /^\/boxhilltravel_manager\/order\/(\d+)\/trip-details$/, (m, _p, b) => saveDetails(m[1], b)],
+    [
+      'put',
+      /^\/boxhilltravel_manager\/order\/(\d+)\/trip-details\/edit-until$/,
+      (m, _p, b) => {
+        if (b?.editUntil && !/^\d{4}-\d{2}-\d{2}$/.test(b.editUntil)) ctx.fail('Date as YYYY-MM-DD');
+        details[m[1]] = { ...(details[m[1]] || { orderId: m[1], travellers: [], changes: [] }), editUntil: b?.editUntil || undefined };
+      }
+    ],
     [
       'put',
       /^\/boxhilltravel_manager\/order\/(\d+)\/trip-changes\/acknowledge$/,

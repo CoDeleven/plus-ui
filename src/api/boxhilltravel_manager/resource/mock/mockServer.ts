@@ -11,7 +11,10 @@ import { findDuplicate, pickFrom } from '../rules';
 import { type CostingDay, buildCostLines, defaultInputs, holidayDays, priceOptions, snapshotRequestFor } from '../costing';
 import { generateTexts } from '../quoteTexts';
 import type { BookingItemVO, OrderCostSnapshotVO } from '../../order_ops/types';
-import { createTripMock } from '../../order_trip/mockTrip';
+import { MOCK_TRIP_ORDERS, createTripMock } from '../../order_trip/mockTrip';
+import { buildBookingItems } from '../../order_ops/bookingItems';
+import { addDays } from '../../order_trip/tripProgress';
+import type { GuideExpenseReportVO, SupplierDocStateVO } from '../../supplier_docs/types';
 import i18n from '@/lang';
 import type { AnyResource, CostSheetVO, CostingSnapshot, HotelVO, RateCardVO, ResourceCostVO, ResourceType, ResourceVO, SnapshotRequest } from '../types';
 import type { ResRequestConfig } from './resRequest';
@@ -38,6 +41,8 @@ const db: {
   rateCards: RateCardVO[];
   costSheets: Record<string, CostSheetVO>;
   bookingItems: Record<string, BookingItemVO[]>;
+  docStates: Record<string, SupplierDocStateVO[]>;
+  guideExpenses: Record<string, GuideExpenseReportVO>;
   seq: number;
 } = {
   rows: {
@@ -55,6 +60,8 @@ const db: {
   rateCards: seedRateCards(),
   costSheets: {},
   bookingItems: {},
+  docStates: {},
+  guideExpenses: {},
   seq: 20000
 };
 
@@ -265,11 +272,18 @@ const ORDER_DAYS: CostingDay[] = [
   { dayNumber: 2, dayDate: '2027-03-03', fromDestinationId: 2201, toDestinationId: 2202, meals: '[]', activities: [{ title: 'Ha Long Bay overnight cruise', resourceType: 'PACKAGE', resourceId: 1102 }, { title: 'Ha Long Bay cruise route', resourceType: 'SIGHT', resourceId: 413 }] },
   { dayNumber: 3, dayDate: '2027-03-04', fromDestinationId: 2202, toDestinationId: 2201, meals: '["2"]', hotelName: 'Old Quarter Boutique Hotel', hotelLevel: 'SUPERIOR_4', hotelResourceId: 309 },
   { dayNumber: 4, dayDate: '2027-03-05', fromDestinationId: 2201, toDestinationId: 2204, meals: '[]', hotelLevel: 'SUPERIOR_4' },
-  { dayNumber: 5, dayDate: '2027-03-06', fromDestinationId: 2204, toDestinationId: 2203, meals: '["3"]', hotelLevel: 'SUPERIOR_4', activities: [{ title: 'Hoi An Ancient Town', resourceType: 'SIGHT', resourceId: 414 }] },
+  { dayNumber: 5, dayDate: '2027-03-06', fromDestinationId: 2204, toDestinationId: 2203, meals: '["3"]', hotelLevel: 'SUPERIOR_4', activities: [{ title: 'Hoi An Ancient Town', resourceType: 'SIGHT', resourceId: 414 }, { title: 'Lantern Garden Kitchen', resourceType: 'RESTAURANT', resourceId: 605 }] },
   { dayNumber: 6, dayDate: '2027-03-07', fromDestinationId: 2203, toDestinationId: 2203, meals: '[]' }
 ];
 
+/** The demo trip, moved to the departure date of the demo order when there is one */
+const orderDays = (orderId: string): CostingDay[] => {
+  const dep = MOCK_TRIP_ORDERS.find(o => String(o.orderId) === orderId)?.departureDate;
+  return dep ? ORDER_DAYS.map(d => ({ ...d, dayDate: addDays(dep, d.dayNumber - 1) })) : ORDER_DAYS;
+};
+
 const orderSnapshot = (orderId: string): OrderCostSnapshotVO => {
+  const ORDER_DAYS = orderDays(orderId);
   const snap = snapshot(snapshotRequestFor(ORDER_DAYS));
   const card = snap.rateCards['103'];
   const inputs = {
@@ -310,12 +324,60 @@ const saveBooking = (orderId: string, body: any) => {
   });
 };
 
+/** Document status: SENT requests its to-book items, CONFIRMED confirms them with the number */
+const saveDocState = (orderId: string, key: string, body: SupplierDocStateVO & { bookingKeys?: string[]; supplier?: string }) => {
+  if (!['NOT_SENT', 'SENT', 'CONFIRMED'].includes(body?.status)) fail('Unknown document status');
+  if (body.status === 'CONFIRMED' && !body.confirmationNo?.trim()) fail('Enter the confirmation number');
+  const list = db.docStates[orderId] || [];
+  const old = list.find(s => s.key === key);
+  const sentNow = body.status !== 'NOT_SENT' && (old?.status === 'NOT_SENT' || !old || body.sentFingerprint !== old.sentFingerprint);
+  const state: SupplierDocStateVO = {
+    key,
+    status: body.status,
+    confirmationNo: body.confirmationNo,
+    language: body.language,
+    showPrice: body.showPrice,
+    sentFingerprint: body.sentFingerprint ?? old?.sentFingerprint,
+    sentAt: sentNow ? nowText() : old?.sentAt,
+    sentByName: sentNow ? 'Admin' : old?.sentByName,
+    confirmedAt: body.status === 'CONFIRMED' ? old?.confirmedAt || nowText() : undefined,
+    needsResend: sentNow ? false : old?.needsResend,
+    note: body.note
+  };
+  db.docStates[orderId] = [...list.filter(s => s.key !== key), state];
+  // Feed the to-book list (built from the snapshot when staff never saved it)
+  if (!db.bookingItems[orderId]?.length) {
+    const snap = orderSnapshot(orderId);
+    db.bookingItems[orderId] = buildBookingItems(snap.days, snap.sheet, snap.acceptedLevel, mockT).map(i => ({ ...i, id: nextId() }));
+  }
+  const keys = new Set(body.bookingKeys || []);
+  db.bookingItems[orderId] = db.bookingItems[orderId].map(item => {
+    if (!keys.has(item.key)) return item;
+    if (state.status === 'CONFIRMED') return { ...item, status: 'CONFIRMED', reference: state.confirmationNo, supplier: body.supplier || item.supplier, updateTime: nowText(), updateByName: 'Admin' };
+    if (state.status === 'SENT' && item.status === 'TO_BOOK') return { ...item, status: 'REQUESTED', supplier: body.supplier || item.supplier, updateTime: nowText(), updateByName: 'Admin' };
+    return item;
+  });
+  return state;
+};
+
 /* ---------------- router ---------------- */
 
 type Handler = (match: RegExpMatchArray, params: Record<string, any>, body: any) => unknown;
 const T = '(hotel|sight|experience|restaurant|vehicle|guide|transport|service|package)';
 const routes: Array<[string, RegExp, Handler]> = [
-  ...createTripMock({ bookingItems: db.bookingItems, fail, now: nowText }),
+  ...createTripMock({ bookingItems: db.bookingItems, docStates: db.docStates, fail, now: nowText }),
+  ['get', /^\/boxhilltravel_manager\/order\/(\d+)\/supplier-docs$/, m => db.docStates[m[1]] || []],
+  ['put', /^\/boxhilltravel_manager\/order\/(\d+)\/supplier-docs\/(.+)$/, (m, _p, b) => saveDocState(m[1], decodeURIComponent(m[2]), b)],
+  ['get', /^\/boxhilltravel_manager\/order\/(\d+)\/guide-expenses$/, m => db.guideExpenses[m[1]] ?? null],
+  [
+    'put',
+    /^\/boxhilltravel_manager\/order\/(\d+)\/guide-expenses$/,
+    (m, _p, b: GuideExpenseReportVO) => {
+      if ((b?.lines || []).some(l => l.actual !== undefined && l.actual !== null && Number(l.actual) < 0)) fail('Amounts cannot be negative');
+      db.guideExpenses[m[1]] = { ...clone(b), orderId: m[1], updateTime: nowText(), updateByName: 'Admin' };
+      return db.guideExpenses[m[1]];
+    }
+  ],
   ['get', /^\/boxhilltravel_manager\/resource\/picker$/, (_m, p) => {
     const type = (String(p.type || 'HOTEL').toUpperCase() as ResourceType) || 'HOTEL';
     const dest = place(p.destinationId);
