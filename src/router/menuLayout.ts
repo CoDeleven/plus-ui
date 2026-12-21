@@ -67,6 +67,14 @@ export const MENU_GROUPS: MenuGroup[] = [
     ]
   },
   {
+    // Hotels, sights and experiences staff pick when writing a tailor-made quote
+    title: 'group:library',
+    path: '/bht-library',
+    name: 'BhtLibrary',
+    icon: 'component',
+    pages: ['boxhilltravel_manager/resource_hotel', 'boxhilltravel_manager/resource_sight', 'boxhilltravel_manager/resource_experience']
+  },
+  {
     title: 'group:website',
     path: '/bht-website',
     name: 'BhtWebsite',

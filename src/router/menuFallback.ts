@@ -11,6 +11,7 @@
  */
 import type { RouteRecordRaw } from 'vue-router';
 import { normalizeMenuComponent } from '@/router/menuLayout';
+import { resourceMockOn } from '@/api/boxhilltravel_manager/resource/mock/flag';
 
 export interface FallbackPage {
   /** Component without `/index`, as in MENU_GROUPS */
@@ -23,6 +24,8 @@ export interface FallbackPage {
   title: string;
   icon: string;
   permission: string;
+  /** Only while the dev-server mock of its API is on (the backend and its menu rows do not exist yet) */
+  mockOnly?: () => boolean;
 }
 
 export const FALLBACK_PAGES: FallbackPage[] = [
@@ -75,6 +78,35 @@ export const FALLBACK_PAGES: FallbackPage[] = [
     title: 'Proposals',
     icon: 'documentation',
     permission: 'boxhilltravel_manager:tm_proposal:query'
+  },
+  // Resource library: shown here only with VITE_RESOURCE_LIBRARY_MOCK on the dev server. In
+  // production the menu rows come from the backend migration (developer issue in CoDeleven/holidays).
+  {
+    component: 'boxhilltravel_manager/resource_hotel',
+    path: '/boxhilltravel_manager/resource_hotel',
+    name: 'BhtFallbackResourceHotel',
+    title: 'Hotels',
+    icon: 'company',
+    permission: 'boxhilltravel_manager:resource_hotel:list',
+    mockOnly: resourceMockOn
+  },
+  {
+    component: 'boxhilltravel_manager/resource_sight',
+    path: '/boxhilltravel_manager/resource_sight',
+    name: 'BhtFallbackResourceSight',
+    title: 'Sights',
+    icon: 'eye-open',
+    permission: 'boxhilltravel_manager:resource_sight:list',
+    mockOnly: resourceMockOn
+  },
+  {
+    component: 'boxhilltravel_manager/resource_experience',
+    path: '/boxhilltravel_manager/resource_experience',
+    name: 'BhtFallbackResourceExperience',
+    title: 'Experiences',
+    icon: 'skill',
+    permission: 'boxhilltravel_manager:resource_experience:list',
+    mockOnly: resourceMockOn
   }
 ];
 
@@ -102,7 +134,7 @@ const componentsIn = (routes: RouteRecordRaw[] | undefined, found = new Set<stri
 /** The pages of FALLBACK_PAGES the backend menu lacks and the user may open */
 export const missingMenuPages = (routes: RouteRecordRaw[], hasPermission: (permission: string) => boolean): FallbackPage[] => {
   const present = componentsIn(routes);
-  return FALLBACK_PAGES.filter(page => !present.has(page.component) && hasPermission(page.permission));
+  return FALLBACK_PAGES.filter(page => (!page.mockOnly || page.mockOnly()) && !present.has(page.component) && hasPermission(page.permission));
 };
 
 /**

@@ -59,7 +59,12 @@
               <el-input v-model="day.description" type="textarea" :autosize="{ minRows: 3, maxRows: 10 }" :placeholder="bt('enterContent')" />
             </el-form-item>
             <el-form-item :label="bt('tmHotelName')" class="tm-span-2">
-              <el-input v-model="day.hotelName" maxlength="200" :placeholder="bt('tmHotelNamePlaceholder')" />
+              <el-input v-model="day.hotelName" maxlength="200" :placeholder="bt('tmHotelNamePlaceholder')" @input="unlinkHotel(day)">
+                <template v-if="!disabled && canPick" #append>
+                  <el-button icon="Collection" @click="pickHotel(day)">{{ bt('rlFromLibrary') }}</el-button>
+                </template>
+              </el-input>
+              <library-note v-if="!disabled" :linked="!!dayLib(day).hotelResourceId" :can-save="canSaveHotel && !!day.hotelName?.trim()" @save="saveHotel(day)" />
             </el-form-item>
             <el-form-item :label="bt('tmHotelLevelOverride')">
               <el-select v-model="day.hotelLevel" clearable :placeholder="bt('tmSameAsTrip')" style="width: 100%">
@@ -77,7 +82,13 @@
         <div class="tm-activities">
           <div class="tm-subhead">
             <span>{{ bt('teActivities') }}</span>
-            <el-button v-if="!disabled" link type="primary" icon="Plus" @click="addActivity(day)">{{ bt('addActivity') }}</el-button>
+            <span v-if="!disabled" class="tm-activity-adds">
+              <template v-if="canPick">
+                <el-button link type="primary" icon="Camera" @click="pickActivities(day, 'SIGHT')">{{ bt('rlAddSightBtn') }}</el-button>
+                <el-button link type="primary" icon="Star" @click="pickActivities(day, 'EXPERIENCE')">{{ bt('rlAddExperienceBtn') }}</el-button>
+              </template>
+              <el-button link type="primary" icon="Plus" @click="addActivity(day)">{{ canPick ? bt('rlTypeActivity') : bt('addActivity') }}</el-button>
+            </span>
           </div>
           <p v-if="!day.activities?.length" class="bht-cell-sub">{{ bt('teNoActivities') }}</p>
           <div v-for="(act, aIndex) in day.activities" :key="aIndex" class="tm-activity">
@@ -92,6 +103,13 @@
                 <el-input v-model="act.description" type="textarea" :autosize="{ minRows: 1, maxRows: 6 }" :placeholder="bt('enterContent')" />
               </el-form-item>
             </el-form>
+            <library-note
+              v-if="!disabled"
+              :linked="!!(act as PickedActivity).resourceId"
+              :can-save="(canSaveSight || canSaveExperience) && !!act.title?.trim()"
+              :save-types="saveActivityTypes"
+              @save="(type?: ResourceType) => saveActivity(day, act as PickedActivity, type)"
+            />
             <span v-if="!disabled" class="tm-activity-tools">
               <el-button link icon="ArrowUp" :disabled="aIndex === 0" @click="moveActivity(day, aIndex, aIndex - 1)" />
               <el-button link icon="ArrowDown" :disabled="aIndex === (day.activities?.length || 0) - 1" @click="moveActivity(day, aIndex, aIndex + 1)" />
@@ -101,6 +119,8 @@
         </div>
       </div>
     </div>
+    <resource-picker ref="pickerRef" />
+    <resource-edit-dialog ref="libraryRef" />
   </div>
 </template>
 
@@ -113,6 +133,15 @@ import { useDragSort } from '../../tour_editor/useDragSort';
 import { useBoxhillI18n } from '../../useBoxhillI18n';
 import { type EditorDay, HOTEL_LEVELS, newDayKey } from '../tailorMade';
 import { useTailorMadeLabels } from '../useTailorMadeLabels';
+// Resource library (pick hotels / sights / experiences; the quote keeps a copy)
+import type { ExperienceVO, HotelVO, ResourceType, SightVO } from '@/api/boxhilltravel_manager/resource/types';
+import { checkPermi } from '@/utils/permission';
+import LibraryNote from '../../resource_library/components/LibraryNote.vue';
+import ResourceEditDialog from '../../resource_library/components/ResourceEditDialog.vue';
+import ResourcePicker from '../../resource_library/components/ResourcePicker.vue';
+import { PICK_PERMISSIONS, perm } from '../../resource_library/config';
+import { type PickedActivity, activityToResource, firstOssId, hotelToResource, toDayActivity, toDayHotel } from '../../resource_library/snapshot';
+import { placeIds, resolvePlace } from '../../resource_library/usePlace';
 
 const props = defineProps<{ disabled?: boolean }>();
 const days = defineModel<EditorDay[]>({ default: () => [] });
@@ -187,6 +216,60 @@ const moveActivity = (day: EditorDay, from: number, to: number) => {
 const openFirstInvalid = () => {
   const bad = days.value.find(day => !day.title?.trim() || day.activities?.some(act => !act.title?.trim()));
   if (bad) openKeys.value = new Set([...openKeys.value, bad.key]);
+};
+
+/* ---------- Resource library ---------- */
+const pickerRef = ref<InstanceType<typeof ResourcePicker>>();
+const libraryRef = ref<InstanceType<typeof ResourceEditDialog>>();
+const canPick = checkPermi(PICK_PERMISSIONS);
+const canSaveHotel = checkPermi([perm('HOTEL', 'add')]);
+const canSaveSight = checkPermi([perm('SIGHT', 'add')]);
+const canSaveExperience = checkPermi([perm('EXPERIENCE', 'add')]);
+const saveActivityTypes = ([canSaveSight && 'SIGHT', canSaveExperience && 'EXPERIENCE'].filter(Boolean) as ResourceType[]);
+
+/** The day's place for the picker: where the day ends (its city), else where it starts */
+const dayPlace = (day: EditorDay) => day.toDestinationId || day.fromDestinationId;
+const dayLib = (day: EditorDay) => day as EditorDay & { hotelResourceId?: string | number };
+
+const pickHotel = (day: EditorDay) => {
+  pickerRef.value?.open({ types: ['HOTEL'], destinationId: dayPlace(day), dayDate: day.dayDate, title: bt('rlPickHotelTitle', { n: day.dayNumber }) }, (_type, row) => {
+    Object.assign(day, toDayHotel(row as HotelVO));
+  });
+};
+
+/** Typing over a picked hotel name makes it a hand-typed hotel again */
+const unlinkHotel = (day: EditorDay) => {
+  if (dayLib(day).hotelResourceId) dayLib(day).hotelResourceId = undefined;
+};
+
+const pickActivities = (day: EditorDay, first: 'SIGHT' | 'EXPERIENCE') => {
+  const types: ResourceType[] = first === 'SIGHT' ? ['SIGHT', 'EXPERIENCE'] : ['EXPERIENCE', 'SIGHT'];
+  pickerRef.value?.open(
+    { types, destinationId: dayPlace(day), dayDate: day.dayDate, title: bt('rlPickActivityTitle', { n: day.dayNumber }) },
+    (type, row) => {
+      day.activities = [...(day.activities || []), toDayActivity(type as 'SIGHT' | 'EXPERIENCE', row as SightVO | ExperienceVO)];
+      // The first picture picked becomes the day picture when the day has none
+      if (!day.imageUrl) day.imageUrl = firstOssId(row);
+    },
+    () => addActivity(day)
+  );
+};
+
+const saveHotel = async (day: EditorDay) => {
+  const place = placeIds(await resolvePlace(dayPlace(day)));
+  const saved = await libraryRef.value?.open('HOTEL', undefined, hotelToResource(day, place));
+  if (saved) {
+    day.hotelName = saved.name;
+    dayLib(day).hotelResourceId = saved.id;
+  }
+};
+
+const saveActivity = async (day: EditorDay, act: PickedActivity, type?: ResourceType) => {
+  const target = type || saveActivityTypes[0];
+  if (!target) return;
+  const place = placeIds(await resolvePlace(dayPlace(day)));
+  const saved = await libraryRef.value?.open(target, undefined, activityToResource(act, place));
+  if (saved) Object.assign(act, { resourceType: target, resourceId: saved.id });
 };
 
 defineExpose({ openFirstInvalid });
@@ -318,6 +401,12 @@ defineExpose({ openFirstInvalid });
   margin-bottom: 8px;
   border-radius: 6px;
   background: var(--el-fill-color-lighter);
+}
+
+.tm-activity-adds {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .tm-activity-tools {
