@@ -8,6 +8,10 @@
 import { ElMessage } from 'element-plus';
 import type { RuoYiAjaxResult } from '@/utils/api-types';
 import { findDuplicate, pickFrom } from '../rules';
+import { type CostingDay, buildCostLines, defaultInputs, holidayDays, priceOptions, snapshotRequestFor } from '../costing';
+import { generateTexts } from '../quoteTexts';
+import type { BookingItemVO, OrderCostSnapshotVO } from '../../order_ops/types';
+import i18n from '@/lang';
 import type { AnyResource, CostSheetVO, CostingSnapshot, HotelVO, RateCardVO, ResourceCostVO, ResourceType, ResourceVO, SnapshotRequest } from '../types';
 import type { ResRequestConfig } from './resRequest';
 import {
@@ -32,6 +36,7 @@ const db: {
   costs: Record<string, ResourceCostVO[]>;
   rateCards: RateCardVO[];
   costSheets: Record<string, CostSheetVO>;
+  bookingItems: Record<string, BookingItemVO[]>;
   seq: number;
 } = {
   rows: {
@@ -48,6 +53,7 @@ const db: {
   costs: seedCosts(),
   rateCards: seedRateCards(),
   costSheets: {},
+  bookingItems: {},
   seq: 20000
 };
 
@@ -249,6 +255,60 @@ const snapshot = (body: SnapshotRequest): CostingSnapshot => {
   return { takenAt: nowText(), rateCards, cityCountry, placeNames, resources };
 };
 
+/* ---------------- order: cost snapshot of the accepted version (demo Vietnam trip) ---------------- */
+
+const mockT = (key: string, params?: Record<string, unknown>) => String(i18n.global.t(`boxhilltravelManager.text.${key}`, params || {}));
+
+const ORDER_DAYS: CostingDay[] = [
+  { dayNumber: 1, dayDate: '2027-03-02', toDestinationId: 2201, meals: '[]', hotelName: 'Old Quarter Boutique Hotel', hotelLevel: 'SUPERIOR_4', hotelResourceId: 309 },
+  { dayNumber: 2, dayDate: '2027-03-03', fromDestinationId: 2201, toDestinationId: 2202, meals: '[]', activities: [{ title: 'Ha Long Bay overnight cruise', resourceType: 'PACKAGE', resourceId: 1102 }, { title: 'Ha Long Bay cruise route', resourceType: 'SIGHT', resourceId: 413 }] },
+  { dayNumber: 3, dayDate: '2027-03-04', fromDestinationId: 2202, toDestinationId: 2201, meals: '["2"]', hotelName: 'Old Quarter Boutique Hotel', hotelLevel: 'SUPERIOR_4', hotelResourceId: 309 },
+  { dayNumber: 4, dayDate: '2027-03-05', fromDestinationId: 2201, toDestinationId: 2204, meals: '[]', hotelLevel: 'SUPERIOR_4' },
+  { dayNumber: 5, dayDate: '2027-03-06', fromDestinationId: 2204, toDestinationId: 2203, meals: '["3"]', hotelLevel: 'SUPERIOR_4', activities: [{ title: 'Hoi An Ancient Town', resourceType: 'SIGHT', resourceId: 414 }] },
+  { dayNumber: 6, dayDate: '2027-03-07', fromDestinationId: 2203, toDestinationId: 2203, meals: '[]' }
+];
+
+const orderSnapshot = (orderId: string): OrderCostSnapshotVO => {
+  const snap = snapshot(snapshotRequestFor(ORDER_DAYS));
+  const card = snap.rateCards['103'];
+  const inputs = {
+    ...defaultInputs(2, [card], ORDER_DAYS, snap, 'SUPERIOR_4'),
+    levels: ['SUPERIOR_4', 'DELUXE_5'],
+    levelHotels: { DELUXE_5: { '2201': 310, '2203': 312 } },
+    days: { '1': { transferOnly: true }, '6': { transferOnly: true }, '3': { bothCities: false } }
+  };
+  const input = { days: ORDER_DAYS, tripHotelLevel: 'SUPERIOR_4', inputs };
+  const lines = buildCostLines(input, snap, mockT);
+  const options = priceOptions(lines, inputs, { holidayDays: holidayDays(ORDER_DAYS, snap).length, serviceDays: ORDER_DAYS.length, sellPriceStep: card?.rules.sellPriceStep });
+  const accepted = options.find(o => o.level === 'DELUXE_5') || options[0];
+  return {
+    orderId,
+    proposalId: 502,
+    proposalNo: 'TM2611280003',
+    versionId: 5021,
+    versionNo: 1,
+    acceptedLevel: accepted.level,
+    sellingTotal: accepted.total,
+    travellers: 2,
+    days: ORDER_DAYS,
+    sheet: { versionId: 5021, inputs, lines, snapshot: snap, priceOptions: options, texts: generateTexts(input, lines, snap, mockT) },
+    takenAt: snap.takenAt
+  };
+};
+
+const saveBooking = (orderId: string, body: any) => {
+  const items: BookingItemVO[] = body?.items || [];
+  items.forEach(item => {
+    if (!['TO_BOOK', 'REQUESTED', 'CONFIRMED'].includes(item.status)) fail('Unknown booking status');
+  });
+  const before = new Map((db.bookingItems[orderId] || []).map(i => [i.key, i]));
+  db.bookingItems[orderId] = items.map(item => {
+    const old = before.get(item.key);
+    const changed = !old || old.status !== item.status || old.note !== item.note || old.supplier !== item.supplier || old.reference !== item.reference;
+    return { ...clone(item), id: item.id ?? nextId(), ...(changed ? { updateTime: nowText(), updateByName: 'Admin' } : {}) };
+  });
+};
+
 /* ---------------- router ---------------- */
 
 type Handler = (match: RegExpMatchArray, params: Record<string, any>, body: any) => unknown;
@@ -270,6 +330,9 @@ const routes: Array<[string, RegExp, Handler]> = [
   ['post', /^\/boxhilltravel_manager\/resource\/rate-card$/, (_m, _p, b) => saveCard(b)],
   ['put', /^\/boxhilltravel_manager\/resource\/rate-card$/, (_m, _p, b) => saveCard(b)],
   ['post', /^\/boxhilltravel_manager\/resource\/costing-snapshot$/, (_m, _p, b) => snapshot(b)],
+  ['get', /^\/boxhilltravel_manager\/order\/(\d+)\/cost-snapshot$/, m => orderSnapshot(m[1])],
+  ['get', /^\/boxhilltravel_manager\/order\/(\d+)\/booking-items$/, m => db.bookingItems[m[1]] || []],
+  ['put', /^\/boxhilltravel_manager\/order\/(\d+)\/booking-items$/, (m, _p, b) => saveBooking(m[1], b)],
   ['get', /^\/boxhilltravel_manager\/tm-proposal\/versions\/(\d+)\/cost-sheet$/, m => db.costSheets[m[1]] ?? null],
   ['put', /^\/boxhilltravel_manager\/tm-proposal\/versions\/(\d+)\/cost-sheet$/, (m, _p, b) => {
     if (!b?.snapshot) fail('The rate snapshot is required');

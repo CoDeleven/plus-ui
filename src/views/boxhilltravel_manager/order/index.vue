@@ -580,6 +580,11 @@
           </div>
         </el-card>
 
+        <!-- Tailor-made orders: frozen cost sheet and "to book" list (staff with the cost permission) -->
+        <el-card v-if="canSeeCost" shadow="never">
+          <order-cost-booking :order-id="detail.id" :order-no="detail.orderNo" />
+        </el-card>
+
         <el-card shadow="never">
           <template #header>
             <h3>{{ bt('orderHistory') }}</h3>
@@ -661,7 +666,7 @@
     <el-dialog
       v-model="cancelDialog.visible"
       :title="cancelDialog.title"
-      width="560px"
+      width="820px"
       append-to-body
       destroy-on-close
       :close-on-click-modal="!cancelSubmitting"
@@ -692,6 +697,7 @@
               {{ formatMoney(cancelQuote.suggestedRefund, orderCurrency(cancelOrderDetail)) }}
             </el-descriptions-item>
           </el-descriptions>
+          <refund-calculator :order="cancelOrderDetail" :policy-code="cancelQuote?.appliedPolicyCode" @use="useCalculatedRefund" />
           <el-form-item :label="bt('cancellationReason')">
             <el-input v-model="cancelForm.reason" type="textarea" :rows="3" maxlength="500" show-word-limit />
           </el-form-item>
@@ -876,6 +882,9 @@ import {
   whatsappLink
 } from './orderView';
 import { getRefundBalance, minorToAmount, moneyToMinor, refundAmountError } from './refund';
+import type { RefundResult } from '@/api/boxhilltravel_manager/order_ops/refundRule';
+import OrderCostBooking from './components/OrderCostBooking.vue';
+import RefundCalculator from './components/RefundCalculator.vue';
 
 const { bt } = useBoxhillI18n();
 const { holidays_currency_unit } = toRefs<any>(useDict('holidays_currency_unit'));
@@ -977,6 +986,8 @@ const resendSubmitting = ref(false);
 
 // #134: staff cancel, with a cancellation-charge preview (#158)
 const cancelOrderDetail = ref<OrderVO>();
+/** Tailor-made cost sheet and to-book list on the order detail (cost permission only) */
+const canSeeCost = checkPermi(['boxhilltravel_manager:resource:cost']);
 const cancelSubmitting = ref(false);
 const cancelPreviewLoading = ref(false);
 const cancelQuote = ref<CancellationQuoteVO>();
@@ -1233,12 +1244,27 @@ const handlePreviewCancellation = async () => {
   }
 };
 
+/** Refund calculator (2026-12-21 rule): fills the refund amount; staff still confirm below */
+const calculatedRefund = ref<RefundResult>();
+const useCalculatedRefund = (result: RefundResult) => {
+  calculatedRefund.value = result;
+  cancelForm.value.refundAmount = result.refund.toFixed(2);
+  if (!cancelForm.value.reason.trim()) cancelForm.value.reason = bt('rfReasonText', { days: result.daysBefore, pct: result.percent });
+};
+
 const submitCancel = async () => {
   if (!cancelOrderDetail.value) return;
   if (!cancelForm.value.reason.trim()) {
     modal.msgWarning(bt('cancellationReasonRequired'));
     return;
   }
+  // Staff confirm the refund in plain words before anything is sent
+  await modal.confirm(
+    bt('rfConfirm', {
+      orderNo: cancelOrderDetail.value.orderNo,
+      amount: formatMoney(cancelForm.value.refundAmount || 0, orderCurrency(cancelOrderDetail.value))
+    })
+  );
   cancelSubmitting.value = true;
   try {
     await cancelOrder(cancelOrderDetail.value.id, {
