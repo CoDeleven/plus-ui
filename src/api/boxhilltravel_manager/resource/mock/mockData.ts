@@ -1,8 +1,10 @@
 /**
- * Demo data for the resource library mock (dev server only, see resRequest.ts). Hotel, sight and
- * experience texts are made up for the demo; prices are examples, not real supplier rates.
+ * Demo data for the resource library mock (dev server only, see resRequest.ts). Texts are made up.
+ * EVERY PRICE, RATE, EXCHANGE RATE AND STEP HERE IS FAKE (this repository is public): they are
+ * multiples of 11 or round test values chosen to look nothing like real supplier rates. Real rates
+ * are entered as data in the admin.
  */
-import type { ExperienceVO, HotelVO, ResourceCostVO, SightVO } from '../types';
+import type { ExperienceVO, GuideVO, HotelVO, RateCardVO, ResourceCostVO, RestaurantVO, ServiceVO, SightVO, TransportVO, VehicleVO } from '../types';
 
 /** Countries and cities the demo records use (ids match the tailor-made mock where they overlap) */
 export const MOCK_DESTINATIONS: Array<{ id: number; name: string; level: 2 | 3; parentId?: number }> = [
@@ -32,7 +34,7 @@ export const mockImageUrl = (ossId: string | number): string => {
 
 const base = { status: 1 as const, sortOrder: 0, updateTime: '2026-12-20 10:15:00', updateByName: 'Admin' };
 
-export const seedHotels = (): HotelVO[] => [
+const baseHotels = (): HotelVO[] => [
   {
     ...base,
     id: 301,
@@ -417,12 +419,148 @@ export const seedExperiences = (): ExperienceVO[] => [
 ];
 
 /** Cost rows by "TYPE:id" */
+const HOTEL_TYPE: Record<number, string> = { 301: 'BOUTIQUE', 302: 'CITY', 303: 'CITY', 304: 'HERITAGE', 305: 'GUESTHOUSE', 306: 'CITY', 307: 'CITY', 308: 'RYOKAN' };
+export const seedHotels = (): HotelVO[] => baseHotels().map(h => ({ ...h, hotelType: HOTEL_TYPE[Number(h.id)] }));
+
+export const seedRestaurants = (): RestaurantVO[] => [
+  { ...base, id: 601, name: 'Courtyard duck house', nameLocal: '四合院烤鸭馆', countryId: 101, cityId: 2101, cuisine: 'Peking duck', mealTypes: 'LUNCH,DINNER', address: 'Near Qianmen', description: 'Duck carved at the table in a quiet courtyard.', images: pics(9032), useCount: 6 },
+  { ...base, id: 602, name: 'Muslim Quarter noodle hall', countryId: 101, cityId: 2102, cuisine: 'Biangbiang noodles', mealTypes: 'LUNCH', images: pics(9033), useCount: 3 },
+  { ...base, id: 603, name: 'Izakaya in Shinjuku', countryId: 102, cityId: 2001, cuisine: 'Japanese small plates', mealTypes: 'DINNER', tip: 'Shoes off at the entrance.', images: pics(9034), useCount: 2 },
+  { ...base, id: 604, name: 'Kaiseki dinner', countryId: 102, cityId: 2002, cuisine: 'Kaiseki', mealTypes: 'DINNER', images: pics(9035), useCount: 1 }
+];
+
+export const seedVehicles = (): VehicleVO[] => [
+  { ...base, id: 701, name: 'Tokyo 7-seat van with driver', countryId: 102, cityId: 2001, vehicleClass: 'VEHICLE_7', seats: 7, maxGuests: 5, modelText: 'Toyota Alphard or similar', luggageText: '5 large cases', hoursIncluded: 8, images: pics(9036), useCount: 2 },
+  { ...base, id: 702, name: 'Beijing 5-seat car with driver', countryId: 101, cityId: 2101, vehicleClass: 'VEHICLE_5', seats: 5, maxGuests: 3, modelText: 'Buick sedan or similar', hoursIncluded: 8, images: '', useCount: 1 }
+];
+
+export const seedGuides = (): GuideVO[] => [
+  { ...base, id: 801, name: 'English-speaking guide, Kyoto', countryId: 102, cityId: 2002, languages: 'EN', hoursIncluded: 8, description: 'Licensed guide for temples and gardens.', images: '', useCount: 2 },
+  { ...base, id: 802, name: 'French-speaking guide, Beijing', countryId: 101, cityId: 2101, languages: 'FR,EN', hoursIncluded: 8, images: '', useCount: 1 }
+];
+
+export const seedTransports = (): TransportVO[] => [
+  { ...base, id: 901, name: "Beijing → Xi'an", countryId: 101, cityId: 2101, toCityId: 2102, mode: 'TRAIN', className: 'Second class', typicalNumber: 'G87', durationText: 'About 4.5 hours', distanceKm: 1100, images: '', useCount: 8 },
+  { ...base, id: 902, name: "Xi'an → Shanghai", countryId: 101, cityId: 2102, toCityId: 2103, mode: 'FLIGHT', className: 'Economy', durationText: 'About 2.5 hours', distanceKm: 1400, images: '', useCount: 5 },
+  { ...base, id: 903, name: 'Tokyo → Kyoto', countryId: 102, cityId: 2001, toCityId: 2002, mode: 'TRAIN', className: 'Reserved seats', typicalNumber: 'Nozomi', durationText: 'About 2 hours 15 minutes', distanceKm: 450, images: '', useCount: 4 },
+  { ...base, id: 904, name: 'Kyoto → Osaka', countryId: 102, cityId: 2002, toCityId: 2003, mode: 'CAR', durationText: 'About 1 hour', distanceKm: 55, images: '', useCount: 2 }
+];
+
+export const seedServices = (): ServiceVO[] => [
+  { ...base, id: 1001, name: 'China visa letter help', countryId: 101, category: 'VISA', unit: 'PER_PERSON', description: 'We prepare the invitation letter and check the form.', images: '', useCount: 4 },
+  { ...base, id: 1002, name: 'Travel insurance (basic)', countryId: 101, category: 'INSURANCE', unit: 'PER_PERSON', images: '', useCount: 2 },
+  { ...base, id: 1003, name: 'Japan eSIM, 10 GB', countryId: 102, category: 'SIM', unit: 'PER_PERSON', pricePerUnit: 22, images: '', useCount: 3 },
+  { ...base, id: 1004, name: 'Station porterage', countryId: 102, category: 'PORTERAGE', unit: 'PER_ITEM', images: '', useCount: 1 },
+  { ...base, id: 1005, name: 'Tips for guide and driver', countryId: 101, category: 'TIPS', unit: 'PER_DAY', images: '', useCount: 3 }
+];
+
+/** An imported sight nobody has checked yet: hidden, no picture */
+export const seedImportedSight = (): SightVO => ({
+  ...base,
+  id: 412,
+  name: 'Summer Palace',
+  countryId: 101,
+  cityId: 2101,
+  description: 'Imported from tour itineraries.',
+  images: '',
+  status: 0,
+  origin: 'IMPORT',
+  needsReview: true,
+  useCount: 0
+});
+
+/** FAKE demo cost rows by "TYPE:id" (see the note at the top of this file) */
 export const seedCosts = (): Record<string, ResourceCostVO[]> => ({
   'HOTEL:301': [
-    { id: 1, roomTypeId: 3011, label: 'Standard', unit: 'PER_ROOM_NIGHT', costAdult: 780, currency: 'CNY', supplier: 'Direct contract' },
-    { id: 2, roomTypeId: 3011, label: 'Peak season', dateFrom: '2027-04-28', dateTo: '2027-05-06', unit: 'PER_ROOM_NIGHT', costAdult: 980, currency: 'CNY', supplier: 'Direct contract' },
-    { id: 3, roomTypeId: 3012, label: 'Standard', unit: 'PER_ROOM_NIGHT', costAdult: 780, currency: 'CNY', supplier: 'Direct contract' }
+    { id: 1, kind: 'ROOM', roomTypeId: 3011, label: 'Standard', unit: 'PER_ROOM_NIGHT', costAdult: 111, currency: 'USD', supplier: 'Demo supplier', source: 'Demo contract', checkedOn: '2026-12-01' },
+    { id: 2, kind: 'ROOM', roomTypeId: 3011, label: 'Peak season', dateFrom: '2027-04-28', dateTo: '2027-05-06', unit: 'PER_ROOM_NIGHT', costAdult: 1210, currency: 'CNY', supplier: 'Demo supplier', source: 'Demo contract', checkedOn: '2026-12-01' },
+    { id: 3, kind: 'ROOM', roomTypeId: 3012, label: 'Standard', unit: 'PER_ROOM_NIGHT', costAdult: 111, currency: 'USD', supplier: 'Demo supplier' }
   ],
-  'SIGHT:401': [{ id: 4, label: 'Peak season ticket', dateFrom: '2027-04-01', dateTo: '2027-10-31', unit: 'PER_PERSON', costAdult: 60, costChild: 30, currency: 'CNY' }],
-  'EXPERIENCE:501': [{ id: 5, label: 'Set menu', unit: 'PER_PERSON', costAdult: 260, costChild: 150, currency: 'CNY', supplier: 'Restaurant' }]
+  'HOTEL:307': [{ id: 6, kind: 'ROOM', roomTypeId: 3071, label: 'Standard', unit: 'PER_ROOM_NIGHT', costAdult: 22000, currency: 'JPY', supplier: 'Demo supplier', checkedOn: '2026-12-01' }],
+  'SIGHT:401': [{ id: 4, kind: 'TICKET', label: 'Peak adult', dateFrom: '2027-04-01', dateTo: '2027-10-31', unit: 'PER_PERSON', costAdult: 121, currency: 'CNY', source: 'https://example.org/official-site', checkedOn: '2026-12-01' }],
+  'SIGHT:409': [{ id: 7, kind: 'TICKET', label: 'Peak adult', unit: 'PER_PERSON', costAdult: 0, currency: 'JPY', source: 'Free entry (demo)', checkedOn: '2026-12-01' }],
+  'SIGHT:411': [{ id: 8, kind: 'TICKET', label: 'Peak adult', unit: 'PER_PERSON', costAdult: 1100, currency: 'JPY', source: 'https://example.org/museum', checkedOn: '2026-12-01' }],
+  'EXPERIENCE:501': [{ id: 5, kind: 'PRICE', label: 'Set menu', unit: 'PER_PERSON', costAdult: 33, currency: 'USD', supplier: 'Demo restaurant' }],
+  'EXPERIENCE:508': [{ id: 9, kind: 'PRICE', label: 'Small group', unit: 'PER_PERSON', costAdult: 44, currency: 'USD', supplier: 'Demo supplier' }],
+  'RESTAURANT:603': [{ id: 10, kind: 'MEAL', label: 'Dinner', unit: 'PER_PERSON', costAdult: 3300, currency: 'JPY' }],
+  'VEHICLE:701': [
+    { id: 11, kind: 'DAY', label: 'Full day', unit: 'PER_DAY', costAdult: 33000, currency: 'JPY', supplier: 'Demo transport' },
+    { id: 12, kind: 'OVERTIME', label: 'Per hour', unit: 'PER_HOUR', costAdult: 11, currency: 'USD' },
+    { id: 13, kind: 'TRANSFER', label: 'Airport transfer', unit: 'PER_TRANSFER', costAdult: 99, currency: 'USD' }
+  ],
+  'GUIDE:801': [{ id: 14, kind: 'DAY', label: 'Full day', unit: 'PER_DAY', costAdult: 222, currency: 'USD', supplier: 'Demo guide' }],
+  'TRANSPORT:901': [{ id: 15, kind: 'FARE', label: 'Second class', unit: 'PER_PERSON', costAdult: 550, currency: 'CNY', source: 'Demo timetable', checkedOn: '2026-12-01' }],
+  'TRANSPORT:902': [{ id: 16, kind: 'FARE', label: 'Economy full fare', unit: 'PER_PERSON', costAdult: 1100, currency: 'CNY', source: 'Demo airline', checkedOn: '2026-12-01' }],
+  'TRANSPORT:903': [{ id: 17, kind: 'FARE', label: 'Reserved seat', unit: 'PER_PERSON', costAdult: 11000, currency: 'JPY', source: 'Demo timetable', checkedOn: '2026-12-01' }],
+  'SERVICE:1003': [{ id: 18, kind: 'PRICE', label: 'eSIM', unit: 'PER_PERSON', costAdult: 11, currency: 'USD' }],
+  'SERVICE:1005': [{ id: 19, kind: 'PRICE', label: 'Per day', unit: 'PER_DAY', costAdult: 22, currency: 'USD' }]
 });
+
+/** FAKE demo rate cards (see the note at the top of this file). 1 USD = 10 CNY / 100 JPY are test values. */
+export const seedRateCards = (): RateCardVO[] => {
+  const steps = { ACCOMMODATION: 5, MEAL: 1, VEHICLE: 1, GUIDE: 1, TRANSPORT: 1, PUBLIC_TRANSPORT: 1, HOURLY: 1, TICKET: 1, OTHER: 1 };
+  const classes = [
+    { code: '5', label: '5 seats', maxGuests: 2 },
+    { code: '7', label: '7 seats', maxGuests: 4 },
+    { code: '19', label: '19 seats', maxGuests: 12 }
+  ];
+  const rates = (k: number) => ({
+    MEAL_PP: Math.round(11 * k),
+    HOTEL_STANDARD_3: Math.round(77 * k),
+    HOTEL_SUPERIOR_4: Math.round(99 * k),
+    HOTEL_DELUXE_5: Math.round(132 * k),
+    VEHICLE_5: Math.round(99 * k),
+    VEHICLE_7: Math.round(132 * k),
+    VEHICLE_19: Math.round(198 * k),
+    VEHICLE_OVERTIME_HOUR: 11,
+    GUIDE_DAY: Math.round(121 * k),
+    GUIDE_OVERTIME_HOUR: 11,
+    GUIDE_ACCOMMODATION_NIGHT: Math.round(37 * k),
+    GUIDE_MEAL_ALLOWANCE: 3,
+    PUBLIC_TRANSPORT_PP_DAY: 3,
+    GUIDE_NO_VEHICLE_DAY: 11
+  });
+  const rules = { steps, ticketMinimum: 3, childrenPayAdultTickets: true, flightFareFactor: 0.8, vehicleHoursPerDay: 8, guideHoursPerDay: 8, guideAccommodationMinKm: 80, guideMealsPerDay: 2, intercityMinKm: 80 };
+  return [
+    {
+      id: 1,
+      countryId: 101,
+      currency: 'CNY',
+      exchangeRates: { CNY: 10 },
+      rules,
+      cityGroups: [
+        { code: 'A', name: 'Big cities (demo)', cityIds: [2101, 2103], cityNames: ['Beijing', 'Shanghai'] },
+        { code: 'B', name: 'Other cities', cityIds: [], cityNames: [], isDefault: true }
+      ],
+      vehicleClasses: classes,
+      rates: { A: rates(1.1), B: rates(1) },
+      holidays: [{ name: 'Golden Week (demo)', dateFrom: '2027-10-01', dateTo: '2027-10-07', surchargePct: 11 }],
+      defaultMarginPct: 22,
+      defaultPaymentFeePct: 3.3,
+      status: 1,
+      note: 'Demo card: every number is fake.',
+      updateTime: '2026-12-20 10:15:00',
+      updateByName: 'Admin'
+    },
+    {
+      id: 2,
+      countryId: 102,
+      currency: 'JPY',
+      exchangeRates: { JPY: 100 },
+      rules,
+      cityGroups: [
+        { code: 'A', name: 'Tokyo and Kyoto (demo)', cityIds: [2001, 2002], cityNames: ['Tokyo', 'Kyoto'] },
+        { code: 'B', name: 'Other cities', cityIds: [], cityNames: [], isDefault: true }
+      ],
+      vehicleClasses: classes,
+      rates: { A: rates(1.2), B: rates(1) },
+      holidays: [{ name: 'Cherry blossom (demo)', dateFrom: '2027-03-25', dateTo: '2027-04-10', surchargePct: 11 }],
+      defaultMarginPct: 22,
+      defaultPaymentFeePct: 3.3,
+      status: 1,
+      note: 'Demo card: every number is fake.',
+      updateTime: '2026-12-20 10:15:00',
+      updateByName: 'Admin'
+    }
+  ];
+};

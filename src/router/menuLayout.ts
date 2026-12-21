@@ -72,7 +72,17 @@ export const MENU_GROUPS: MenuGroup[] = [
     path: '/bht-library',
     name: 'BhtLibrary',
     icon: 'component',
-    pages: ['boxhilltravel_manager/resource_hotel', 'boxhilltravel_manager/resource_sight', 'boxhilltravel_manager/resource_experience']
+    pages: [
+      'boxhilltravel_manager/resource_hotel',
+      'boxhilltravel_manager/resource_sight',
+      'boxhilltravel_manager/resource_experience',
+      'boxhilltravel_manager/resource_restaurant',
+      'boxhilltravel_manager/resource_vehicle',
+      'boxhilltravel_manager/resource_guide',
+      'boxhilltravel_manager/resource_transport',
+      'boxhilltravel_manager/resource_service',
+      'boxhilltravel_manager/resource_rate_card'
+    ]
   },
   {
     title: 'group:website',

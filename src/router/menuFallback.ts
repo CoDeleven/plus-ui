@@ -107,6 +107,60 @@ export const FALLBACK_PAGES: FallbackPage[] = [
     icon: 'skill',
     permission: 'boxhilltravel_manager:resource_experience:list',
     mockOnly: resourceMockOn
+  },
+  {
+    component: 'boxhilltravel_manager/resource_restaurant',
+    path: '/boxhilltravel_manager/resource_restaurant',
+    name: 'BhtFallbackResourceRestaurant',
+    title: 'Restaurants',
+    icon: 'food',
+    permission: 'boxhilltravel_manager:resource_restaurant:list',
+    mockOnly: resourceMockOn
+  },
+  {
+    component: 'boxhilltravel_manager/resource_vehicle',
+    path: '/boxhilltravel_manager/resource_vehicle',
+    name: 'BhtFallbackResourceVehicle',
+    title: 'Vehicles',
+    icon: 'car',
+    permission: 'boxhilltravel_manager:resource_vehicle:list',
+    mockOnly: resourceMockOn
+  },
+  {
+    component: 'boxhilltravel_manager/resource_guide',
+    path: '/boxhilltravel_manager/resource_guide',
+    name: 'BhtFallbackResourceGuide',
+    title: 'Guides',
+    icon: 'people',
+    permission: 'boxhilltravel_manager:resource_guide:list',
+    mockOnly: resourceMockOn
+  },
+  {
+    component: 'boxhilltravel_manager/resource_transport',
+    path: '/boxhilltravel_manager/resource_transport',
+    name: 'BhtFallbackResourceTransport',
+    title: 'Intercity transport',
+    icon: 'train',
+    permission: 'boxhilltravel_manager:resource_transport:list',
+    mockOnly: resourceMockOn
+  },
+  {
+    component: 'boxhilltravel_manager/resource_service',
+    path: '/boxhilltravel_manager/resource_service',
+    name: 'BhtFallbackResourceService',
+    title: 'Other services',
+    icon: 'tool',
+    permission: 'boxhilltravel_manager:resource_service:list',
+    mockOnly: resourceMockOn
+  },
+  {
+    component: 'boxhilltravel_manager/resource_rate_card',
+    path: '/boxhilltravel_manager/resource_rate_card',
+    name: 'BhtFallbackResourceRateCard',
+    title: 'Rate cards',
+    icon: 'money',
+    permission: 'boxhilltravel_manager:resource:cost',
+    mockOnly: resourceMockOn
   }
 ];
 

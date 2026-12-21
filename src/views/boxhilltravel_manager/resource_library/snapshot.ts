@@ -7,7 +7,8 @@
  * `tip`, `version.highlights[]` and `version.addOns[]`.
  */
 import type { TmDayActivity } from '@/api/boxhilltravel_manager/tm_proposal/types';
-import type { ExperienceVO, HotelVO, ResourceType, ResourceVO, SightVO } from '@/api/boxhilltravel_manager/resource/types';
+import type { ExperienceVO, HotelVO, ResourceType, ResourceVO, RestaurantVO, SightVO, TransportVO } from '@/api/boxhilltravel_manager/resource/types';
+import { TYPE_META } from './config';
 
 /** Where a copy came from. Flat keys so the Java side only adds two fields per class. */
 export interface ResourceSource {
@@ -47,11 +48,7 @@ export interface PickedAddOn extends ResourceSource {
   imageUrl?: string;
 }
 
-export const TYPE_ICON: Record<ResourceType, string> = {
-  HOTEL: 'fa fa-hotel',
-  SIGHT: 'fa fa-landmark',
-  EXPERIENCE: 'fa fa-star'
-};
+export const TYPE_ICON = (type: ResourceType): string => TYPE_META[type].activityIcon;
 
 /** Limits of the quote page fields */
 export const LIMITS = { highlightTitle: 60, highlightSummary: 100, tip: 200 };
@@ -76,12 +73,14 @@ export const firstOssId = (row: Pick<ResourceVO, 'images'>): string | undefined 
 
 const sourceOf = (type: ResourceType, row: ResourceVO): ResourceSource => ({ resourceType: type, resourceId: row.id });
 
-export const toDayActivity = (type: 'SIGHT' | 'EXPERIENCE', row: SightVO | ExperienceVO): PickedActivity => ({
+export type DayActivityType = 'SIGHT' | 'EXPERIENCE' | 'RESTAURANT';
+
+export const toDayActivity = (type: DayActivityType, row: SightVO | ExperienceVO | RestaurantVO): PickedActivity => ({
   title: row.name,
-  subtitle: row.durationText || undefined,
+  subtitle: (row as SightVO).durationText || (row as RestaurantVO).cuisine || undefined,
   description: row.description || undefined,
   tip: clip(row.tip, LIMITS.tip),
-  icon: TYPE_ICON[type],
+  icon: TYPE_ICON(type),
   imageUrl: firstImage(row),
   ...sourceOf(type, row)
 });
@@ -142,4 +141,27 @@ export const hotelToResource = (
   cityId: place.cityId,
   status: 1,
   roomTypes: []
+});
+
+/** version.days[].transport[] (holidays#240) from a library leg; times are left for staff */
+export interface PickedTransportLeg extends ResourceSource {
+  mode: 'TRAIN' | 'FLIGHT' | 'CAR' | 'BOAT';
+  number?: string;
+  className?: string;
+  from: string;
+  to: string;
+  departTime?: string;
+  arriveTime?: string;
+  note?: string;
+}
+
+/** The quote page knows TRAIN, FLIGHT, CAR and BOAT; a bus leg is shown as CAR */
+export const toTransportLeg = (leg: TransportVO): PickedTransportLeg => ({
+  mode: leg.mode === 'BUS' ? 'CAR' : leg.mode,
+  number: leg.typicalNumber || undefined,
+  className: leg.className || undefined,
+  from: leg.cityName || '',
+  to: leg.toCityName || '',
+  note: leg.mode === 'BUS' ? 'Coach' : undefined,
+  ...sourceOf('TRANSPORT', leg)
 });

@@ -14,7 +14,14 @@ export const useResourceLabels = () => {
   const unitLabel = (unit: CostUnit) => bt(`rlUnit${unit}`);
   const usd = (value?: number | null) =>
     value === undefined || value === null ? '-' : new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }).format(Number(value));
+  /** "EN,FR" -> "English, French" with bt(prefix + code) */
+  const codesText = (value: string | undefined, prefix: string) =>
+    String(value || '')
+      .split(',')
+      .filter(Boolean)
+      .map(code => bt(`${prefix}${code}`))
+      .join(bt('rlListSeparator'));
   const statusLabel = (status?: number) => (Number(status) === 1 ? bt('rlActive') : bt('rlInactive'));
 
-  return { bt, hotelLevelLabel, weekdayLabel, weekdayText, unitLabel, usd, statusLabel };
+  return { bt, hotelLevelLabel, weekdayLabel, weekdayText, unitLabel, usd, statusLabel, codesText };
 };

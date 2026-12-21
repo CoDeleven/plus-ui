@@ -24,6 +24,11 @@
           <el-option :label="bt('rlInactive')" :value="0" />
         </el-select>
       </el-form-item>
+      <el-form-item :label="bt('rlReview')" prop="needsReview">
+        <el-select v-model="queryParams.needsReview" :placeholder="bt('anyStatus')" clearable @change="handleQuery">
+          <el-option :label="bt('rlNeedsReview')" :value="true" />
+        </el-select>
+      </el-form-item>
     </bht-filter-panel>
 
     <el-card shadow="hover" class="table-panel">
@@ -31,7 +36,7 @@
         <div class="toolbar-shell">
           <div class="table-heading">
             <h3>{{ bt(labels.list) }}</h3>
-            <span class="bht-cell-sub">{{ bt('rlListHint') }}</span>
+            <span class="bht-cell-sub">{{ bt(labels.hint) }}</span>
           </div>
           <div class="toolbar-actions">
             <el-button v-if="canAdd" type="primary" plain icon="Plus" @click="openEdit()">{{ bt(labels.add) }}</el-button>
@@ -54,51 +59,31 @@
                   <div class="rl-thumb rl-thumb--empty"><el-icon><PictureFilled /></el-icon></div>
                 </template>
               </el-image>
-              <div v-else class="rl-thumb rl-thumb--empty"><el-icon><PictureFilled /></el-icon></div>
+              <div v-else class="rl-thumb rl-thumb--empty"><el-icon><component :is="labels.icon" /></el-icon></div>
               <div class="bht-cell-stack">
                 <a class="bht-cell-main" :title="row.name" @click.prevent="openEdit(row as ResourceVO)">{{ row.name }}</a>
                 <span v-if="row.nameLocal" class="bht-cell-sub">{{ row.nameLocal }}</span>
+                <el-tag v-if="row.needsReview" size="small" type="warning" effect="plain" class="rl-review-tag" disable-transitions>{{ bt('rlNeedsReview') }}</el-tag>
               </div>
             </div>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('rlCountryCity')" min-width="140">
+        <el-table-column :label="type === 'TRANSPORT' ? bt('rlRoute') : bt('rlCountryCity')" min-width="150">
           <template #default="{ row }">
-            <span class="bht-cell-main">{{ row.cityName || bt('rlWholeCountry') }}</span>
+            <span class="bht-cell-main">{{ type === 'TRANSPORT' ? `${row.cityName || '-'} → ${row.toCityName || '-'}` : row.cityName || bt('rlWholeCountry') }}</span>
             <span class="bht-cell-sub">{{ row.countryName || '-' }}</span>
           </template>
         </el-table-column>
-
-        <template v-if="type === 'HOTEL'">
-          <el-table-column :label="bt('rlHotelLevel')" width="150">
-            <template #default="{ row }">
-              <el-tag size="small" :type="levelTag(row.hotelLevel)" disable-transitions>{{ hotelLevelLabel(row.hotelLevel) }}</el-tag>
+        <el-table-column v-for="col in columns" :key="col.key" :label="bt(col.label)" :min-width="col.width || 140" :align="col.align || 'left'">
+          <template #default="{ row }">
+            <template v-for="cell in [col.cell(row as ResourceVO)]" :key="col.key">
+              <el-tag v-if="cell.tag" size="small" :type="cell.tagType || 'info'" disable-transitions>{{ cell.tag }}</el-tag>
+              <span v-if="cell.main" class="bht-cell-main">{{ cell.main }}</span>
+              <span v-if="cell.sub" class="bht-cell-sub" :title="cell.sub">{{ cell.sub }}</span>
+              <span v-if="!cell.tag && !cell.main && !cell.sub" class="bht-cell-sub">-</span>
             </template>
-          </el-table-column>
-          <el-table-column :label="bt('rlRoomTypes')" min-width="160">
-            <template #default="{ row }">
-              <span class="bht-cell-main">{{ roomSummary(row as ResourceVO) }}</span>
-              <span class="bht-cell-sub">{{ row.breakfastIncluded ? bt('rlBreakfastIncluded') : bt('rlBreakfastNotIncluded') }}</span>
-            </template>
-          </el-table-column>
-        </template>
-        <template v-else>
-          <el-table-column :label="type === 'SIGHT' ? bt('rlSuggestedDuration') : bt('rlDuration')" width="130">
-            <template #default="{ row }">{{ row.durationText || '-' }}</template>
-          </el-table-column>
-          <el-table-column v-if="type === 'SIGHT'" :label="bt('rlClosedDays')" min-width="150">
-            <template #default="{ row }">
-              <span class="bht-cell-main">{{ weekdayText(row.closedWeekdays) || bt('rlOpenEveryDay') }}</span>
-              <span v-if="row.closedNote" class="bht-cell-sub" :title="row.closedNote">{{ row.closedNote }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column v-else :label="bt('rlPricePerPerson')" align="right" width="130">
-            <template #default="{ row }">
-              <span v-if="row.pricePerPerson != null" class="bht-cell-main">{{ usd(row.pricePerPerson) }}</span>
-              <span v-else class="bht-cell-sub">{{ bt('rlNoPrice') }}</span>
-            </template>
-          </el-table-column>
-        </template>
+          </template>
+        </el-table-column>
 
         <el-table-column :label="bt('rlUsedInQuotes')" align="center" prop="useCount" width="96" />
         <el-table-column :label="bt('status')" align="center" prop="status" :width="canEdit ? 80 : 100">
@@ -136,7 +121,7 @@
 import { activeFilterCount } from '@/components/BhtFilterPanel/activeFilters';
 import { changeResourceStatus, delResource, listResource } from '@/api/boxhilltravel_manager/resource';
 import { resourceMockOn } from '@/api/boxhilltravel_manager/resource/mock/resRequest';
-import type { HotelVO, ResourceQuery, ResourceType, ResourceVO } from '@/api/boxhilltravel_manager/resource/types';
+import type { ResourceQuery, ResourceType, ResourceVO } from '@/api/boxhilltravel_manager/resource/types';
 import { useLoading } from '@/hooks/async/useLoading';
 import { useSearchToggle } from '@/hooks/form/useSearchToggle';
 import { useTableSelection } from '@/hooks/table/useTableSelection';
@@ -144,15 +129,17 @@ import modal from '@/plugins/modal';
 import { checkPermi } from '@/utils/permission';
 import DestinationSelect from '../../tour_editor/components/DestinationSelect.vue';
 import { useBoxhillI18n } from '../../useBoxhillI18n';
-import { HOTEL_ONLY_LEVELS, TYPE_LABEL, perm } from '../config';
+import { HOTEL_ONLY_LEVELS, TYPE_META, perm } from '../config';
+import { useResourceColumns } from '../useResourceColumns';
 import { useResourceLabels } from '../useResourceLabels';
 import ResourceEditDialog from './ResourceEditDialog.vue';
 
 const props = defineProps<{ type: ResourceType }>();
 
 const { bt } = useBoxhillI18n();
-const { hotelLevelLabel, weekdayText, usd, statusLabel } = useResourceLabels();
-const labels = computed(() => TYPE_LABEL[props.type]);
+const { hotelLevelLabel, statusLabel } = useResourceLabels();
+const labels = computed(() => TYPE_META[props.type]);
+const columns = computed(() => useResourceColumns().columnsFor(props.type));
 const mockOn = resourceMockOn();
 
 const canAdd = checkPermi([perm(props.type, 'add')]);
@@ -165,7 +152,7 @@ const queryFormRef = ref();
 const editRef = ref<InstanceType<typeof ResourceEditDialog>>();
 const rows = ref<ResourceVO[]>([]);
 const total = ref(0);
-const emptyQuery = (): ResourceQuery => ({ pageNum: 1, pageSize: 10, keyword: undefined, destinationId: undefined, status: undefined, hotelLevel: undefined });
+const emptyQuery = (): ResourceQuery => ({ pageNum: 1, pageSize: 10, keyword: undefined, destinationId: undefined, status: undefined, hotelLevel: undefined, needsReview: undefined });
 const queryParams = ref<ResourceQuery>(emptyQuery());
 const { ids, handleSelectionChange } = useTableSelection<ResourceVO>(item => item.id);
 
@@ -188,14 +175,6 @@ const resetQuery = () => {
   queryFormRef.value?.resetFields?.();
   queryParams.value = emptyQuery();
   getList();
-};
-
-const levelTag = (level?: string) => (level === 'DELUXE_5' ? 'warning' : level === 'SUPERIOR_4' ? 'primary' : 'info');
-
-const roomSummary = (row: ResourceVO) => {
-  const rooms = (row as HotelVO).roomTypes || [];
-  if (!rooms.length) return bt('rlNoRoomTypes');
-  return rooms.map(room => room.name).join(', ');
 };
 
 const openEdit = (row?: ResourceVO) => editRef.value?.open(props.type, row?.id);
@@ -240,6 +219,11 @@ onMounted(getList);
   height: 36px;
   border-radius: 4px;
   overflow: hidden;
+}
+
+.rl-review-tag {
+  align-self: flex-start;
+  margin-top: 2px;
 }
 
 .rl-thumb--empty {

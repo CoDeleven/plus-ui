@@ -3,7 +3,7 @@
  * developer issue). The mock uses them, and they are unit tested, so the screens and the server
  * agree on: duplicate names, picker scope (city first, then country) and closed weekdays.
  */
-import type { PickerQuery, PickerResult, ResourceVO, Weekday } from './types';
+import type { AnyResource, PickerQuery, PickerResult, ResourceVO, Weekday } from './types';
 
 export const WEEKDAYS: Weekday[] = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 
@@ -16,14 +16,19 @@ export const normalizeName = (name?: string | null): string =>
     .replace(/\s+/g, ' ')
     .trim();
 
+type DedupeFields = Pick<AnyResource, 'name' | 'countryId' | 'cityId' | 'toCityId' | 'mode'>;
+
 /**
  * Dedupe key: same city (or same country when there is no city) + same normalized name.
- * Used when saving a record and when pre-filling the library from existing tours.
+ * Intercity legs: same from city + to city + mode. Used when saving a record and when pre-filling
+ * the library from existing tours.
  */
-export const dedupeKey = (row: Pick<ResourceVO, 'name' | 'countryId' | 'cityId'>): string =>
-  `${row.cityId ? `city:${row.cityId}` : `country:${row.countryId}`}|${normalizeName(row.name)}`;
+export const dedupeKey = (row: DedupeFields): string => {
+  if (row.toCityId) return `leg:${row.cityId}>${row.toCityId}|${row.mode || ''}`;
+  return `${row.cityId ? `city:${row.cityId}` : `country:${row.countryId}`}|${normalizeName(row.name)}`;
+};
 
-export const findDuplicate = <T extends ResourceVO>(rows: T[], candidate: Pick<ResourceVO, 'name' | 'countryId' | 'cityId'> & { id?: string | number }): T | undefined => {
+export const findDuplicate = <T extends ResourceVO>(rows: T[], candidate: DedupeFields & { id?: string | number }): T | undefined => {
   const key = dedupeKey(candidate);
   return rows.find(row => String(row.id) !== String(candidate.id ?? '') && dedupeKey(row) === key);
 };

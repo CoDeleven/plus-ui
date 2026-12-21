@@ -58,6 +58,9 @@
                   <el-tag size="small" disable-transitions>{{ hotelLevelLabel((row as HotelVO).hotelLevel) }}</el-tag>
                   <span class="bht-cell-sub rl-inline">{{ (row as HotelVO).breakfastIncluded ? bt('rlBreakfastIncluded') : bt('rlBreakfastNotIncluded') }}</span>
                 </template>
+                <span v-if="current === 'RESTAURANT' && (row as RestaurantVO).cuisine" class="bht-cell-sub rl-inline">{{ (row as RestaurantVO).cuisine }}</span>
+                <span v-if="current === 'RESTAURANT' && (row as RestaurantVO).mealTypes" class="bht-cell-sub rl-inline">{{ codesText((row as RestaurantVO).mealTypes, 'rlMeal') }}</span>
+                <span v-if="current === 'SERVICE'" class="bht-cell-sub rl-inline">{{ bt(`rlServiceCat${(row as ServiceVO).category}`) }} · {{ bt(`rlUnit${(row as ServiceVO).unit}`) }}</span>
                 <span v-if="(row as SightVO).durationText" class="bht-cell-sub rl-inline"><el-icon><Clock /></el-icon> {{ (row as SightVO).durationText }}</span>
                 <span v-if="(row as ExperienceVO).pricePerPerson != null" class="bht-cell-sub rl-inline">{{ bt('rlPerPersonShort', { price: usd((row as ExperienceVO).pricePerPerson) }) }}</span>
                 <el-tag v-if="closedThatDay(row)" size="small" type="danger" effect="plain" disable-transitions>{{ bt('rlClosedThatDay') }}</el-tag>
@@ -91,7 +94,7 @@
 <script setup lang="ts">
 import { pickResources } from '@/api/boxhilltravel_manager/resource';
 import { closedOn } from '@/api/boxhilltravel_manager/resource/rules';
-import type { ExperienceVO, HotelVO, PickerResult, ResourceType, ResourceVO, SightVO } from '@/api/boxhilltravel_manager/resource/types';
+import type { ExperienceVO, HotelVO, PickerResult, ResourceType, ResourceVO, RestaurantVO, ServiceVO, SightVO } from '@/api/boxhilltravel_manager/resource/types';
 import { TYPE_LABEL } from '../config';
 import { useResourceLabels } from '../useResourceLabels';
 
@@ -108,7 +111,7 @@ export interface PickerOptions {
 
 type PickHandler = (type: ResourceType, row: ResourceVO) => void;
 
-const { bt, hotelLevelLabel, weekdayText, usd } = useResourceLabels();
+const { bt, hotelLevelLabel, weekdayText, usd, codesText } = useResourceLabels();
 
 const visible = ref(false);
 const loading = ref(false);
