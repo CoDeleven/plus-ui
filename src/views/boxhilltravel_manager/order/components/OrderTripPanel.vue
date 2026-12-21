@@ -89,6 +89,17 @@
             <el-tag v-else size="small" type="warning">{{ bt('tdNotEntered') }}</el-tag>
           </div>
         </div>
+        <div class="otp-edit-until">
+          <span><strong>{{ bt('tdEditUntil') }}</strong></span>
+          <el-date-picker v-if="canEdit" v-model="editUntil" type="date" value-format="YYYY-MM-DD" size="small" :clearable="false" style="width: 150px" />
+          <strong v-else>{{ editUntil }}</strong>
+          <span class="bht-cell-sub">{{ bt(trip?.details?.editUntil ? 'tdEditUntilSet' : 'tdEditUntilDefault', { days: EDIT_UNTIL_DAYS_BEFORE }) }}</span>
+          <el-tag v-if="editUntil && today > editUntil" size="small" type="info">{{ bt('tdEditClosed') }}</el-tag>
+          <template v-if="canEdit && editUntilChanged">
+            <el-button size="small" type="primary" @click="saveEditUntilDate(editUntil)">{{ bt('tdSave') }}</el-button>
+          </template>
+          <el-button v-if="canEdit && trip?.details?.editUntil" link size="small" @click="saveEditUntilDate(null)">{{ bt('tdEditUntilReset') }}</el-button>
+        </div>
         <div class="otp-docs">
           <span><strong>{{ bt('docTitle') }}</strong></span>
           <template v-if="trip?.documentsSentAt">
@@ -153,10 +164,10 @@
 import type { OrderVO } from '@/api/boxhilltravel_manager/order/types';
 import { listBookingItems } from '@/api/boxhilltravel_manager/order_ops';
 import { todayEastern } from '@/api/boxhilltravel_manager/order_ops/refundRule';
-import { acknowledgeTripChanges, getOrderTrip, releaseFinalConfirmation, saveFinalConfirmation, saveTripDetails, setDocumentsSent } from '@/api/boxhilltravel_manager/order_trip';
+import { acknowledgeTripChanges, getOrderTrip, saveEditUntil, releaseFinalConfirmation, saveFinalConfirmation, saveTripDetails, setDocumentsSent } from '@/api/boxhilltravel_manager/order_trip';
 import { prefillConfirmation } from '@/api/boxhilltravel_manager/order_trip/confirmation';
 import { buildMessages } from '@/api/boxhilltravel_manager/order_trip/messages';
-import { computeProgress, openChanges, travellerNames, travellersWithDetails, tripDeadlines } from '@/api/boxhilltravel_manager/order_trip/tripProgress';
+import { EDIT_UNTIL_DAYS_BEFORE, computeProgress, editUntilOf, openChanges, travellerNames, travellersWithDetails, tripDeadlines } from '@/api/boxhilltravel_manager/order_trip/tripProgress';
 import type { FinalConfirmationVO, OrderTripDetailsVO, OrderTripVO, TripChangeVO } from '@/api/boxhilltravel_manager/order_trip/types';
 import modal from '@/plugins/modal';
 import { checkPermi } from '@/utils/permission';
@@ -204,6 +215,19 @@ const confirmation = computed<FinalConfirmationVO | null>(() =>
 );
 const messages = computed(() => buildMessages(props.order, trip.value?.details, trip.value?.confirmation, today));
 const chatLink = computed(() => whatsappLink(props.order.contactPhone));
+
+/** Last day the customer can change the details online */
+const editUntil = ref<string>();
+watch(
+  () => [trip.value?.details?.editUntil, props.order.departureDate],
+  () => (editUntil.value = editUntilOf(props.order.departureDate, trip.value?.details?.editUntil)),
+  { immediate: true }
+);
+const editUntilChanged = computed(() => editUntil.value !== editUntilOf(props.order.departureDate, trip.value?.details?.editUntil));
+const saveEditUntilDate = async (date: string | null | undefined) => {
+  await saveEditUntil(props.order.id, date || null);
+  await afterChange(bt('tdEditUntilSaved'));
+};
 
 const afterChange = async (message: string) => {
   modal.msgSuccess(message);
@@ -342,6 +366,14 @@ const copy = async (text: string) => {
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
+}
+
+.otp-edit-until {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
 }
 
 .otp-docs {

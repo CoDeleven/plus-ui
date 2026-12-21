@@ -452,10 +452,10 @@ export const seedExperiences = (): ExperienceVO[] => [
 /** Cost rows by "TYPE:id" */
 const HOTEL_TYPE: Record<number, string> = { 301: 'BOUTIQUE', 302: 'CITY', 303: 'CITY', 304: 'HERITAGE', 305: 'GUESTHOUSE', 306: 'CITY', 307: 'CITY', 308: 'RYOKAN' };
 const VIETNAM_HOTELS: HotelVO[] = [
-  { ...base, id: 309, name: 'Old Quarter Boutique Hotel', countryId: 103, cityId: 2201, hotelLevel: 'SUPERIOR_4', hotelType: 'BOUTIQUE', breakfastIncluded: true, intro: 'Small hotel a short walk from Hoan Kiem Lake.', images: pics(9039), useCount: 2, roomTypes: [{ id: 3091, name: 'Deluxe Double', maxOccupancy: 2, sortOrder: 0 }] },
-  { ...base, id: 310, name: 'Lakeside Grand Hanoi', countryId: 103, cityId: 2201, hotelLevel: 'DELUXE_5', hotelType: 'CITY', breakfastIncluded: true, intro: 'Five-star hotel by West Lake.', images: pics(9040), useCount: 1, roomTypes: [{ id: 3101, name: 'Grand Room', maxOccupancy: 2, sortOrder: 0 }] },
+  { ...base, id: 309, name: 'Old Quarter Boutique Hotel', nameLocal: 'Khách sạn Phố Cổ (demo)', contactName: 'Ms Lan (reservations)', contactPhone: '+84 24 0000 0309', contactWhatsapp: '+84 90 000 0309', contactEmail: 'reservations.oldquarter@example.com', docLanguage: 'en', countryId: 103, cityId: 2201, hotelLevel: 'SUPERIOR_4', hotelType: 'BOUTIQUE', breakfastIncluded: true, intro: 'Small hotel a short walk from Hoan Kiem Lake.', images: pics(9039), useCount: 2, roomTypes: [{ id: 3091, name: 'Deluxe Double', maxOccupancy: 2, sortOrder: 0 }] },
+  { ...base, id: 310, name: 'Lakeside Grand Hanoi', contactName: 'Mr Hai', contactPhone: '+84 24 0000 0310', contactEmail: 'booking.lakeside@example.com', docLanguage: 'vi', countryId: 103, cityId: 2201, hotelLevel: 'DELUXE_5', hotelType: 'CITY', breakfastIncluded: true, intro: 'Five-star hotel by West Lake.', images: pics(9040), useCount: 1, roomTypes: [{ id: 3101, name: 'Grand Room', maxOccupancy: 2, sortOrder: 0 }] },
   { ...base, id: 311, name: 'Bay View Hotel', countryId: 103, cityId: 2202, hotelLevel: 'SUPERIOR_4', hotelType: 'CITY', breakfastIncluded: true, images: pics(9041), useCount: 1, roomTypes: [{ id: 3111, name: 'Bay View Double', maxOccupancy: 2, sortOrder: 0 }] },
-  { ...base, id: 312, name: 'Riverside Resort Hoi An', countryId: 103, cityId: 2203, hotelLevel: 'DELUXE_5', hotelType: 'RESORT', breakfastIncluded: true, images: pics(9042), useCount: 1, roomTypes: [{ id: 3121, name: 'Garden Villa', maxOccupancy: 2, sortOrder: 0 }] }
+  { ...base, id: 312, name: 'Riverside Resort Hoi An', contactName: 'Ms Mai', contactPhone: '+84 235 000 0312', contactWhatsapp: '+84 90 000 0312', docLanguage: 'en', countryId: 103, cityId: 2203, hotelLevel: 'DELUXE_5', hotelType: 'RESORT', breakfastIncluded: true, images: pics(9042), useCount: 1, roomTypes: [{ id: 3121, name: 'Garden Villa', maxOccupancy: 2, sortOrder: 0 }] }
 ];
 export const seedHotels = (): HotelVO[] => [...baseHotels().map(h => ({ ...h, hotelType: HOTEL_TYPE[Number(h.id)] })), ...VIETNAM_HOTELS];
 
@@ -491,19 +491,22 @@ export const seedPackages = (): PackageVO[] => [
 ];
 
 export const seedRestaurants = (): RestaurantVO[] => [
-  { ...base, id: 601, name: 'Courtyard duck house', nameLocal: '四合院烤鸭馆', countryId: 101, cityId: 2101, cuisine: 'Peking duck', mealTypes: 'LUNCH,DINNER', address: 'Near Qianmen', description: 'Duck carved at the table in a quiet courtyard.', images: pics(9032), useCount: 6 },
+  { ...base, id: 601, name: 'Courtyard duck house', nameLocal: '四合院烤鸭馆', contactName: '王经理（示例）', contactPhone: '+86 10 0000 0601', contactWechat: 'demo_duck_601', countryId: 101, cityId: 2101, cuisine: 'Peking duck', mealTypes: 'LUNCH,DINNER', address: 'Near Qianmen', description: 'Duck carved at the table in a quiet courtyard.', images: pics(9032), useCount: 6 },
   { ...base, id: 602, name: 'Muslim Quarter noodle hall', countryId: 101, cityId: 2102, cuisine: 'Biangbiang noodles', mealTypes: 'LUNCH', images: pics(9033), useCount: 3 },
   { ...base, id: 603, name: 'Izakaya in Shinjuku', countryId: 102, cityId: 2001, cuisine: 'Japanese small plates', mealTypes: 'DINNER', tip: 'Shoes off at the entrance.', images: pics(9034), useCount: 2 },
+  { ...base, id: 605, name: 'Lantern Garden Kitchen', countryId: 103, cityId: 2203, cuisine: 'Central Vietnamese', mealTypes: 'DINNER', contactName: 'Mr Tuan', contactPhone: '+84 90 000 0605', docLanguage: 'vi', images: '', useCount: 1 },
   { ...base, id: 604, name: 'Kaiseki dinner', countryId: 102, cityId: 2002, cuisine: 'Kaiseki', mealTypes: 'DINNER', images: pics(9035), useCount: 1 }
 ];
 
 export const seedVehicles = (): VehicleVO[] => [
   { ...base, id: 701, name: 'Tokyo 7-seat van with driver', countryId: 102, cityId: 2001, vehicleClass: 'VEHICLE_7', seats: 7, maxGuests: 5, modelText: 'Toyota Alphard or similar', luggageText: '5 large cases', hoursIncluded: 8, images: pics(9036), useCount: 2 },
+  { ...base, id: 703, name: 'Vietnam 7-seat van with driver', supplierName: 'Red River Demo Transport', countryId: 103, vehicleClass: 'VEHICLE_7', seats: 7, maxGuests: 4, modelText: 'Ford Transit or similar', hoursIncluded: 10, contactName: 'Mr Minh', contactPhone: '+84 90 000 0703', contactWhatsapp: '+84 90 000 0703', docLanguage: 'vi', images: '', useCount: 1 },
   { ...base, id: 702, name: 'Beijing 5-seat car with driver', countryId: 101, cityId: 2101, vehicleClass: 'VEHICLE_5', seats: 5, maxGuests: 3, modelText: 'Buick sedan or similar', hoursIncluded: 8, images: '', useCount: 1 }
 ];
 
 export const seedGuides = (): GuideVO[] => [
   { ...base, id: 801, name: 'English-speaking guide, Kyoto', countryId: 102, cityId: 2002, languages: 'EN', hoursIncluded: 8, description: 'Licensed guide for temples and gardens.', images: '', useCount: 2 },
+  { ...base, id: 803, name: 'English-speaking guide, Vietnam', supplierName: 'Lotus Demo Guides', countryId: 103, languages: 'EN', hoursIncluded: 8, contactName: 'Ms Thu', contactPhone: '+84 90 000 0803', contactWhatsapp: '+84 90 000 0803', docLanguage: 'en', images: '', useCount: 1 },
   { ...base, id: 802, name: 'French-speaking guide, Beijing', countryId: 101, cityId: 2101, languages: 'FR,EN', hoursIncluded: 8, images: '', useCount: 1 }
 ];
 

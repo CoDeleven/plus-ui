@@ -10,6 +10,11 @@ import { plainT } from '../resource/costing';
 import type { BookingCountsVO, OrderTripDetailsVO, OrderTripVO, TravelLegVO, TravellerTripVO, TripChangeVO } from './types';
 
 export const PASSPORT_DAYS_BEFORE = 30;
+/**
+ * Customers cannot change saved trip details from this many days before departure (empty items can
+ * still be filled once; staff can always edit and can move the date). Owner, 2026-12-21: 25 days.
+ */
+export const EDIT_UNTIL_DAYS_BEFORE = 25;
 /** Flights, food, health, room type and contacts */
 export const FLIGHTS_DAYS_BEFORE = 25;
 export const DETAILS_DAYS_BEFORE = 25;
@@ -29,6 +34,13 @@ export const tripDeadlines = (departureDate?: string) => {
   return dep
     ? { passport: addDays(dep, -PASSPORT_DAYS_BEFORE), flights: addDays(dep, -FLIGHTS_DAYS_BEFORE), details: addDays(dep, -DETAILS_DAYS_BEFORE), release: addDays(dep, -RELEASE_DAYS_BEFORE) }
     : { passport: undefined, flights: undefined, details: undefined, release: undefined };
+};
+
+/** The saved edit cut-off, else departure − 25 days */
+export const editUntilOf = (departureDate?: string, saved?: string): string | undefined => {
+  if (saved) return saved;
+  const dep = String(departureDate || '').slice(0, 10);
+  return dep ? addDays(dep, -EDIT_UNTIL_DAYS_BEFORE) : undefined;
 };
 
 export type MissingKind = 'PASSPORT' | 'ARRIVAL' | 'DEPARTURE' | 'FOOD' | 'HEALTH' | 'ROOM' | 'CONTACT' | 'EMERGENCY';
@@ -153,8 +165,10 @@ export const computeProgress = (order: ProgressOrder, trip: Omit<OrderTripVO, 'o
   steps.push({ key: 'BALANCE', state: due > 0 ? 'todo' : 'done', missing: due > 0 ? [t('tpBalanceDue', { amount: money(due, order.currency) })] : [], summary: due > 0 ? money(due, order.currency) : t('tpPaid') });
 
   const booking = trip?.booking || { total: 0, toBook: 0, requested: 0, confirmed: 0 };
-  const booked = booking.total > 0 && booking.confirmed === booking.total;
-  steps.push({ key: 'SUPPLIERS', state: booked ? 'done' : 'todo', missing: booked ? [] : bookingMissing(booking, t), summary: booking.total ? `${booking.confirmed}/${booking.total}` : '-' });
+  const resend = Number(trip?.docsToResend || 0);
+  const booked = booking.total > 0 && booking.confirmed === booking.total && !resend;
+  const supplierMissing = [...(booking.total > 0 && booking.confirmed === booking.total ? [] : bookingMissing(booking, t)), ...(resend ? [t('tpDocsResend', { n: resend })] : [])];
+  steps.push({ key: 'SUPPLIERS', state: booked ? 'done' : 'todo', missing: supplierMissing, summary: booking.total ? `${booking.confirmed}/${booking.total}` : '-' });
 
   const released = trip?.confirmation?.releasedAt;
   const releaseDue = tripDeadlines(order.departureDate).release;

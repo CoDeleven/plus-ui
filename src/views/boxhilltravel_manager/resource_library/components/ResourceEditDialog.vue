@@ -87,6 +87,23 @@
                   <div class="bht-cell-sub rl-field-hint">{{ bt('rlPictureRule') }}</div>
                 </div>
               </el-form-item>
+              <template v-if="CONTACT_TYPES.includes(type)">
+                <div class="rl-span-3 rl-contact-head">
+                  <strong>{{ bt('sdContactTitle') }}</strong>
+                  <span class="bht-cell-sub">{{ bt('sdContactHint') }}</span>
+                </div>
+                <el-form-item :label="bt('sdSupplierName')"><el-input v-model="form.supplierName" maxlength="120" :placeholder="bt('sdSupplierNamePlaceholder')" /></el-form-item>
+                <el-form-item :label="bt('sdContactName')"><el-input v-model="form.contactName" maxlength="60" /></el-form-item>
+                <el-form-item :label="bt('sdContactPhone')"><el-input v-model="form.contactPhone" maxlength="40" /></el-form-item>
+                <el-form-item :label="bt('sdContactWechat')"><el-input v-model="form.contactWechat" maxlength="60" /></el-form-item>
+                <el-form-item :label="bt('sdContactWhatsapp')"><el-input v-model="form.contactWhatsapp" maxlength="40" /></el-form-item>
+                <el-form-item :label="bt('sdContactEmail')"><el-input v-model="form.contactEmail" maxlength="120" /></el-form-item>
+                <el-form-item :label="bt('sdDocLanguage')">
+                  <el-select v-model="form.docLanguage" clearable :placeholder="bt('sdDocLanguageAuto')" style="width: 100%">
+                    <el-option v-for="l in DOC_LANGUAGES" :key="l" :label="bt(`sdLang_${l}`)" :value="l" />
+                  </el-select>
+                </el-form-item>
+              </template>
               <el-form-item :label="bt('rlInternalNote')" class="rl-span-2">
                 <el-input v-model="form.internalNote" type="textarea" :autosize="{ minRows: 1, maxRows: 4 }" maxlength="500" :placeholder="bt('rlInternalNotePlaceholder')" />
               </el-form-item>
@@ -167,6 +184,9 @@ import { useResourceLabels } from '../useResourceLabels';
 import CostPriceEditor from './CostPriceEditor.vue';
 
 const emit = defineEmits<{ saved: [row: ResourceVO] }>();
+/** Library entries that are booking suppliers (contact fills in the booking documents) */
+const CONTACT_TYPES: ResourceType[] = ['HOTEL', 'GUIDE', 'VEHICLE', 'RESTAURANT'];
+const DOC_LANGUAGES = ['zh', 'en', 'vi'];
 const { bt, hotelLevelLabel, weekdayLabel } = useResourceLabels();
 
 const visible = ref(false);
@@ -392,5 +412,12 @@ defineExpose({ open });
   .rl-span-3 {
     grid-column: auto;
   }
+}
+.rl-contact-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--el-border-color-lighter);
 }
 </style>

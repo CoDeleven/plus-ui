@@ -31,6 +31,16 @@ export interface ResourceBaseVO {
   imageUrls?: string[];
   /** Staff-only note, never copied into a quote */
   internalNote?: string;
+  /** Supplier contact (hotels, guides, vehicle companies, restaurants): fills in the booking documents. Staff only. */
+  contactName?: string;
+  contactPhone?: string;
+  contactWechat?: string;
+  contactWhatsapp?: string;
+  contactEmail?: string;
+  /** Language of the booking documents for this supplier: zh, en or vi (default: zh in China, en elsewhere) */
+  docLanguage?: string;
+  /** Vehicle company / guide agency name, when it differs from the record name */
+  supplierName?: string;
   status: ResourceStatus;
   sortOrder?: number;
   /** IMPORT = created by the pre-fill job: hidden until someone checks it and adds a picture */
