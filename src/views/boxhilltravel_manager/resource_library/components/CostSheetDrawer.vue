@@ -78,14 +78,14 @@
               <span v-for="city in tripCities" :key="city.id" class="cs-inline">
                 <span class="bht-cell-sub">{{ city.name }}</span>
                 <el-select
-                  :model-value="inputs.levelHotels?.[level]?.[city.id]"
+                  :model-value="inputs.levelHotels?.[level]?.[String(city.id)]"
                   size="small"
                   clearable
                   :placeholder="bt('csRateCardHotel')"
                   style="width: 190px"
-                  @update:model-value="(v: any) => setLevelHotel(level, city.id, v)"
+                  @update:model-value="(v: any) => setLevelHotel(level, String(city.id), v)"
                 >
-                  <el-option v-for="h in hotelsFor(level, city.id)" :key="h.id" :label="h.name" :value="h.id" />
+                  <el-option v-for="h in hotelsFor(level, String(city.id))" :key="h.id" :label="h.name" :value="h.id" />
                 </el-select>
               </span>
             </div>
@@ -118,13 +118,13 @@
                 </template>
               </template>
             </el-table-column>
-            <el-table-column :label="bt('csInCity')" min-width="200">
+            <el-table-column :label="bt('csInCity')" min-width="250">
               <template #default="{ row }">
                 <template v-if="!row.input.transferOnly">
                   <el-select :model-value="row.mode" size="small" :disabled="!editable" style="width: 150px" @update:model-value="(v: any) => setDay(row.day, 'transport', v)">
                     <el-option v-for="m in TRANSPORT_MODES" :key="m" :label="bt(`csMode${m}`)" :value="m" />
                   </el-select>
-                  <el-button v-if="editable && row.sameCityDays > 1" link type="primary" size="small" @click="applyToCity(row.day, row.mode)">{{ bt('csApplyCity', { city: row.city }) }}</el-button>
+                  <el-button v-if="editable && row.sameCityDays > 1" link type="primary" size="small" class="cs-apply-city" @click="applyToCity(row.day, row.mode)">{{ bt('csApplyCity', { city: row.city }) }}</el-button>
                   <div v-for="w in row.warnings" :key="w" class="cs-warning"><el-icon><WarningFilled /></el-icon>{{ w }}</div>
                   <div v-if="row.mode === 'PUBLIC' && row.paidByGuests" class="bht-cell-sub">{{ bt('csPaidLocally') }}</div>
                 </template>
@@ -403,7 +403,14 @@ const anyRate = (pattern: RegExp) => cards.value.some(card => Object.values(card
 const hasDriverTip = computed(() => anyRate(/^DRIVER_TIP_/));
 const hasLanguageSurcharge = computed(() => anyRate(/^GUIDE_OTHER_LANGUAGE_DAY$/));
 const hasKmLimit = computed(() => cards.value.some(card => Number(card.rules.vehicleKmPerDay) > 0));
-const tripCities = computed(() => [...new Set(props.days.map(day => dayPlace(day)).filter(id => id !== undefined).map(String))].map(id => ({ id, name: placeName(id) })));
+const tripCities = computed(() => {
+  const seen = new Map<string, string | number>();
+  props.days.forEach(day => {
+    const id = dayPlace(day);
+    if (id !== undefined && id !== null && !seen.has(String(id))) seen.set(String(id), id);
+  });
+  return [...seen.values()].map(id => ({ id, name: placeName(id) }));
+});
 const holidayList = computed(() => (snapshot.value ? holidayDays(props.days, snapshot.value) : []));
 const holidayDayCount = computed(() => holidayList.value.length);
 const coverage = computed(() => (snapshot.value ? packageCoverage(props.days, snapshot.value) : new Map()));
@@ -743,6 +750,11 @@ defineExpose({ open });
 
 .cs-title-tag {
   margin-left: 10px;
+}
+
+.cs-apply-city {
+  display: block;
+  margin: 2px 0 0 !important;
 }
 
 .cs-warning {

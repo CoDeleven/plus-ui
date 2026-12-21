@@ -76,7 +76,9 @@ export const generateTexts = (input: CostingInput, lines: CostLine[], snap: Cost
   const experiences = unique(of('EXPERIENCE').map(line => line.label.replace(/\s*[（(].*$/, '')));
   if (experiences.length) includes.push(t('ciExperiences', { names: experiences.join(', ') }));
   const meals = mealCounts(input, snap);
-  if (meals.lunches || meals.dinners) includes.push(t('ciMeals', { lunches: meals.lunches, dinners: meals.dinners }));
+  if (meals.lunches && meals.dinners) includes.push(t('ciMeals', { lunches: meals.lunches, dinners: meals.dinners }));
+  else if (meals.lunches) includes.push(t('ciLunches', { n: meals.lunches }));
+  else if (meals.dinners) includes.push(t('ciDinners', { n: meals.dinners }));
   includes.push(t('ciBreakfast'));
 
   excludes.push(t('ciNoIntlFlights'));
