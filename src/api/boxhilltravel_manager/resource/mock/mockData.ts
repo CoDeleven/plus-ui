@@ -625,7 +625,9 @@ export const seedRateCards = (): RateCardVO[] => {
       intercityMinKm: 80,
       driverTipDefault: false,
       holidaySurchargePct: 30,
-      sellPriceStep: 10
+      sellPriceStep: 10,
+      transferEstimatePct: 50,
+      transferEstimateStep: 5
     },
     cityGroups: [
       { code: 'A', name: 'Big cities (demo)', cityIds: [2101, 2103], cityNames: ['Beijing', 'Shanghai'] },
@@ -712,11 +714,13 @@ export const seedRateCards = (): RateCardVO[] => {
       publicTransportPaidByGuests: true,
       driverTipDefault: true,
       holidaySurchargePct: 0,
-      sellPriceStep: 10
+      sellPriceStep: 10,
+      transferEstimatePct: 50,
+      transferEstimateStep: 5
     },
     cityGroups: [
       { code: 'A', name: 'Big cities (demo)', cityIds: [2201, 2205], cityNames: ['Hanoi', 'Ho Chi Minh City'] },
-      { code: 'B', name: 'Other cities', cityIds: [], cityNames: [], isDefault: true }
+      { code: 'B', name: 'Coast and bay (demo)', cityIds: [2204, 2203, 2202], cityNames: ['Da Nang', 'Hoi An', 'Ha Long'], isDefault: true }
     ],
     vehicleClasses: [
       { code: '4', label: '4 seats', maxGuests: 2 },
@@ -739,5 +743,8 @@ export const seedRateCards = (): RateCardVO[] => {
   Object.assign(china.rates.B, { TRANSFER_5: 44, TRANSFER_7: 55, TRANSFER_19: 88 });
   Object.assign(vietnam.rates.A, { TRANSFER_4: 22, TRANSFER_7: 27, TRANSFER_16: 38, TRANSFER_29: 55, TRANSFER_45: 66 });
   Object.assign(vietnam.rates.B, { TRANSFER_4: 19, TRANSFER_7: 24, TRANSFER_16: 33, TRANSFER_29: 49, TRANSFER_45: 61 });
+  // Transfers are estimates until a supplier quotes them
+  china.estimatedRates = ['A', 'B'].flatMap(g => ['5', '7', '19'].map(c => `${g}:TRANSFER_${c}`));
+  vietnam.estimatedRates = ['A', 'B'].flatMap(g => ['4', '7', '16', '29', '45'].map(c => `${g}:TRANSFER_${c}`));
   return [china, japan, vietnam];
 };

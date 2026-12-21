@@ -12,6 +12,7 @@ import {
   lineTotal,
   mergeLines,
   snapshotRequestFor,
+  estimateTransfers,
   holidayDays,
   linesForLevel,
   packageCoverage,
@@ -393,5 +394,26 @@ describe('packages and hotel levels side by side', () => {
     const rows = pricesByGroupSize({ days: vnDays, tripHotelLevel: 'SUPERIOR_4', inputs: sheet }, VSNAP, []);
     expect(rows.map(r => r.size)).toEqual([2, 6]);
     expect(rows[1].options[0].perPerson).toBeLessThan(rows[0].options[0].perPerson);
+  });
+});
+
+describe('transfer estimates and the default group', () => {
+  it('fills missing transfers from the day hire (pct, rounded up) and marks them as estimates', () => {
+    const card: RateCardVO = { ...VN, rules: { ...VN.rules, transferEstimatePct: 50, transferEstimateStep: 5 }, rates: { A: { VEHICLE_S: 21, VEHICLE_M: 25, TRANSFER_L: 9 } }, estimatedRates: [] };
+    const result = estimateTransfers(card);
+    expect(result.rates.A).toMatchObject({ TRANSFER_S: 15, TRANSFER_M: 15, TRANSFER_L: 9 }); // 10.5 -> 15, 12.5 -> 15, typed rate kept
+    expect(result.estimatedRates.toSorted()).toEqual(['A:TRANSFER_M', 'A:TRANSFER_S']);
+    expect(result.filled).toBe(2);
+  });
+  it('flags a transfer line priced with an estimate', () => {
+    const card = { ...VN, estimatedRates: ['A:TRANSFER_S'] };
+    const lines = buildCostLines({ days: vnDays, tripHotelLevel: 'SUPERIOR_4', inputs: inputs({ days: { '1': { transferOnly: true } } }) }, { ...VSNAP, rateCards: { '2': card } });
+    expect(lines.find(l => l.category === 'TRANSFER')?.warning).toBe('csEstimateRate');
+  });
+  it('prices a city in no group with the default group, even when the default group lists cities', () => {
+    const card: RateCardVO = { ...CARD, cityGroups: [{ code: 'A', cityIds: [11] }, { code: 'B', cityIds: [12], isDefault: true }] };
+    expect(groupOf(card, 12)).toBe('B');
+    expect(groupOf(card, 77)).toBe('B');
+    expect(groupOf(card, 11)).toBe('A');
   });
 });

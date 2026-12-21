@@ -373,6 +373,10 @@ export interface RateCardRules {
   holidaySurchargePct?: number;
   /** Selling price per person is rounded up to this many USD */
   sellPriceStep?: number;
+  /** Transfer estimate when no supplier quote: this % of the same vehicle size's day hire ... */
+  transferEstimatePct?: number;
+  /** ... rounded up to this many USD */
+  transferEstimateStep?: number;
 }
 
 /** holidays_res_rate_card (+ its groups, rates, vehicle classes and holiday periods) */
@@ -390,6 +394,8 @@ export interface RateCardVO {
   /** rates[groupCode][rateKey] = USD */
   rates: Record<string, Partial<Record<RateKey, number>>>;
   holidays: HolidayPeriod[];
+  /** Rates that are estimates to replace with a supplier quote, as "<group>:<rateKey>" */
+  estimatedRates?: string[];
   /** Default margin / payment fee for new cost sheets, in % */
   defaultMarginPct?: number;
   defaultPaymentFeePct?: number;

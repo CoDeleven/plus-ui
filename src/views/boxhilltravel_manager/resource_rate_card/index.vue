@@ -40,7 +40,7 @@
           <template #default="{ row }">
             <div v-for="group in row.cityGroups" :key="group.code" class="rc-group-line">
               <el-tag size="small" disable-transitions>{{ group.code }}</el-tag>
-              <span class="bht-cell-sub">{{ group.isDefault ? bt('rcAllOtherCities') : (group.cityNames || group.cityIds).join(bt('rlListSeparator')) }}</span>
+              <span class="bht-cell-sub">{{ [(group.cityNames || group.cityIds).join(bt('rlListSeparator')), group.isDefault ? bt('rcPlusUnlisted') : ''].filter(Boolean).join(' + ') }}</span>
             </div>
           </template>
         </el-table-column>

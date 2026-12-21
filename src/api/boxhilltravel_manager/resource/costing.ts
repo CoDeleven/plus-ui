@@ -175,6 +175,33 @@ export const packageCoverage = (days: CostingDay[], snap: CostingSnapshot): Map<
 export const changesCity = (day: CostingDay): boolean =>
   day.fromDestinationId !== undefined && day.fromDestinationId !== null && day.toDestinationId !== undefined && day.toDestinationId !== null && String(day.fromDestinationId) !== String(day.toDestinationId);
 
+/**
+ * Transfer estimates where no transfer rate was entered: a set % of the same vehicle size's day
+ * hire in the same group, rounded up to a step (owner, 2026-12-21: comparable agencies). Filled
+ * rates are listed in `estimatedRates` so the rate card and the cost sheet can flag them.
+ */
+export const estimateTransfers = (card: RateCardVO): { rates: RateCardVO['rates']; estimatedRates: string[]; filled: number } => {
+  const pct = Number(card.rules.transferEstimatePct ?? 50) / 100;
+  const step = Number(card.rules.transferEstimateStep ?? 5);
+  const rates: RateCardVO['rates'] = JSON.parse(JSON.stringify(card.rates || {}));
+  const estimated = new Set(card.estimatedRates || []);
+  let filled = 0;
+  card.cityGroups.forEach(group => {
+    rates[group.code] = rates[group.code] || {};
+    card.vehicleClasses.forEach(cls => {
+      const key = `TRANSFER_${cls.code}` as RateKey;
+      const day = rates[group.code][`VEHICLE_${cls.code}` as RateKey];
+      const current = rates[group.code][key];
+      const isEstimate = estimated.has(`${group.code}:${key}`);
+      if (day === undefined || day === null || (current !== undefined && current !== null && !isEstimate)) return;
+      rates[group.code][key] = ceilStep(Number(day) * pct, step);
+      estimated.add(`${group.code}:${key}`);
+      filled += 1;
+    });
+  });
+  return { rates, estimatedRates: [...estimated], filled };
+};
+
 /* ---------------- Input of the line builder ---------------- */
 
 export interface CostingDay {
@@ -429,6 +456,7 @@ export const buildCostLines = (input: CostingInput, snap: CostingSnapshot, t: Tr
         const key = `TRANSFER:${supplier ? supplier.record.id : `${card?.countryId ?? '-'}:${group}`}:${cls.code}`;
         tally[key] = (tally[key] || 0) + transfers * count;
         const label = t('csLineTransfer', { cls: cls.label || cls.code, group: group || '-' });
+        const estimate = !row && (card?.estimatedRates || []).includes(`${group}:TRANSFER_${cls.code}`);
         add(lines, {
           key,
           category: 'TRANSFER',
@@ -436,7 +464,7 @@ export const buildCostLines = (input: CostingInput, snap: CostingSnapshot, t: Tr
           basis: '',
           quantity: transfers * count,
           unitRate: unit ?? 0,
-          warning: unit === undefined ? missing(ctx, label) : undefined,
+          warning: unit === undefined ? missing(ctx, label) : estimate ? t('csEstimateRate') : undefined,
           source: supplier ? { type: 'VEHICLE', id: supplier.record.id } : { type: 'RATE_CARD', id: card?.id }
         }).basis = t('csBasisTransfers', { n: tally[key] });
       });

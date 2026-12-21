@@ -91,6 +91,12 @@
             <el-form-item :label="bt('rcDriverTipDefault')">
               <el-switch v-model="card.rules.driverTipDefault" />
             </el-form-item>
+            <el-form-item :label="bt('rcTransferEstimatePct')">
+              <el-input-number v-model="card.rules.transferEstimatePct" :min="0" :max="100" controls-position="right" />
+            </el-form-item>
+            <el-form-item :label="bt('rcTransferEstimateStep')">
+              <el-input-number v-model="card.rules.transferEstimateStep" :min="0" :max="100" controls-position="right" />
+            </el-form-item>
             <el-form-item :label="bt('rcSellPriceStep')">
               <el-input-number v-model="card.rules.sellPriceStep" :min="1" :max="1000" controls-position="right" />
             </el-form-item>
@@ -108,14 +114,22 @@
 
         <el-tab-pane :label="`${bt('rcCityGroups')} (${card.cityGroups.length})`" name="groups">
           <p class="bht-cell-sub">{{ bt('rcGroupsHint') }}</p>
+          <el-form label-position="left" label-width="auto" :disabled="!editable" class="rc-default-group">
+            <el-form-item :label="bt('rcDefaultGroup')">
+              <el-select :model-value="defaultGroupCode" style="width: 160px" @update:model-value="setDefaultGroup">
+                <el-option v-for="g in card.cityGroups" :key="g.code" :label="`${bt('rcGroup')} ${g.code}${g.name ? ` · ${g.name}` : ''}`" :value="g.code" />
+              </el-select>
+              <span class="bht-cell-sub rc-inline-hint">{{ bt('rcDefaultGroupHint') }}</span>
+            </el-form-item>
+          </el-form>
           <div v-for="(group, gi) in card.cityGroups" :key="gi" class="rc-group">
             <div class="rc-inline">
               <el-input v-model="group.code" size="small" maxlength="10" style="width: 70px" :disabled="!editable" />
               <el-input v-model="group.name" size="small" maxlength="60" :placeholder="bt('rcGroupName')" style="width: 220px" :disabled="!editable" />
-              <el-checkbox v-model="group.isDefault" :disabled="!editable" @change="(v: any) => v && card.cityGroups.forEach((g, i) => i !== gi && (g.isDefault = false))">{{ bt('rcAllOtherCities') }}</el-checkbox>
+              <el-tag v-if="group.isDefault" size="small" type="success" disable-transitions>{{ bt('rcPlusUnlisted') }}</el-tag>
               <el-button v-if="editable" link type="danger" icon="Delete" @click="card.cityGroups.splice(gi, 1)" />
             </div>
-            <div v-if="!group.isDefault" class="rc-cities">
+            <div class="rc-cities">
               <el-tag v-for="(id, ci) in group.cityIds" :key="id" :closable="editable" disable-transitions @close="removeCity(group, ci)">{{ group.cityNames?.[ci] || id }}</el-tag>
               <div v-if="editable" class="rc-add-city">
                 <destination-select :model-value="undefined" :placeholder="bt('rcAddCity')" @update:model-value="(id: any) => addCity(group, id)" />
@@ -127,6 +141,10 @@
 
         <el-tab-pane :label="bt('rcTabRates')" name="rates">
           <p class="bht-cell-sub">{{ bt('rcRatesHint') }}</p>
+          <div v-if="editable" class="rc-estimate-bar">
+            <el-button size="small" icon="MagicStick" @click="fillTransferEstimates">{{ bt('rcEstimateTransfers') }}</el-button>
+            <span class="bht-cell-sub">{{ bt('rcEstimateTransfersHint', { pct: card.rules.transferEstimatePct ?? 50, step: card.rules.transferEstimateStep ?? 5 }) }}</span>
+          </div>
           <el-table :data="rateRows" border size="small" class="data-table">
             <el-table-column :label="bt('rcRate')" min-width="230">
               <template #default="{ row }">
@@ -146,6 +164,9 @@
                   style="width: 100%"
                   @update:model-value="(v: number | undefined) => setRate(group.code, row.key, v)"
                 />
+                <el-tooltip v-if="isEstimate(group.code, row.key)" :content="bt('rcEstimateTip')" placement="top">
+                  <el-tag size="small" type="warning" effect="plain" class="rc-estimate-tag" disable-transitions>{{ bt('rcEstimate') }}</el-tag>
+                </el-tooltip>
               </template>
             </el-table-column>
           </el-table>
@@ -227,6 +248,7 @@
 
 <script setup lang="ts">
 import { getRateCard, saveRateCard } from '@/api/boxhilltravel_manager/resource';
+import { estimateTransfers } from '@/api/boxhilltravel_manager/resource/costing';
 import type { CityGroup, HolidayPeriod, RateCardVO, RateKey, RoundingKey } from '@/api/boxhilltravel_manager/resource/types';
 import modal from '@/plugins/modal';
 import DestinationSelect from '../tour_editor/components/DestinationSelect.vue';
@@ -303,7 +325,18 @@ const rateRows = computed(() => [
 
 const setRate = (group: string, key: string, value?: number) => {
   card.value.rates = { ...card.value.rates, [group]: { ...card.value.rates[group], [key]: value } };
+  // A rate typed by staff is no longer an estimate
+  card.value.estimatedRates = (card.value.estimatedRates || []).filter(k => k !== `${group}:${key}`);
 };
+const isEstimate = (group: string, key: string) => (card.value.estimatedRates || []).includes(`${group}:${key}`);
+const fillTransferEstimates = () => {
+  const result = estimateTransfers(card.value);
+  card.value.rates = result.rates;
+  card.value.estimatedRates = result.estimatedRates;
+  modal.msgSuccess(bt('rcEstimatesFilled', { n: result.filled }));
+};
+const defaultGroupCode = computed(() => card.value.cityGroups.find(g => g.isDefault)?.code);
+const setDefaultGroup = (code: string) => card.value.cityGroups.forEach(g => (g.isDefault = g.code === code));
 const addCurrency = (code?: string) => {
   if (code) card.value.exchangeRates = { ...card.value.exchangeRates, [code]: 1 };
   newCurrency.value = undefined;
@@ -424,6 +457,25 @@ defineExpose({ open });
 
 .rc-subhead {
   margin: 16px 0 4px;
+}
+
+.rc-default-group {
+  margin-bottom: 8px;
+}
+
+.rc-inline-hint {
+  margin-left: 10px;
+}
+
+.rc-estimate-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.rc-estimate-tag {
+  margin-top: 2px;
 }
 
 .rc-confirm-tag {
