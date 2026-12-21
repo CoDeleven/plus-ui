@@ -23,7 +23,8 @@
                 <div class="bht-cell-sub rl-field-hint">{{ placeText || (type === 'HOTEL' ? bt('rlCityHintHotel') : bt('rlCityHint')) }}</div>
               </el-form-item>
               <el-form-item :label="bt('status')">
-                <el-switch v-model="form.status" :active-value="1" :inactive-value="0" :active-text="bt('rlActive')" :inactive-text="bt('rlInactive')" inline-prompt style="--el-switch-off-color: var(--el-color-info)" />
+                <el-switch v-if="!readOnly" v-model="form.status" :active-value="1" :inactive-value="0" :active-text="bt('rlActive')" :inactive-text="bt('rlInactive')" inline-prompt style="--el-switch-off-color: var(--el-color-info)" />
+                <el-tag v-else size="small" :type="form.status === 1 ? 'success' : 'info'" disable-transitions>{{ form.status === 1 ? bt('rlActive') : bt('rlInactive') }}</el-tag>
               </el-form-item>
 
               <template v-if="type === 'HOTEL'">
@@ -73,12 +74,14 @@
               </template>
 
               <el-form-item :label="bt('rlPictures')" class="rl-span-3">
-                <image-upload v-if="!readOnly" v-model="form.images" :limit="PICTURE_LIMIT" :file-size="PICTURE_MAX_MB" :file-type="PICTURE_TYPES" :is-show-tip="false" />
-                <div v-else-if="form.imageUrls?.length" class="rl-pictures">
-                  <image-preview v-for="url in form.imageUrls" :key="url" :src="url" :width="96" :height="64" />
+                <div class="rl-block">
+                  <image-upload v-if="!readOnly" v-model="form.images" :limit="PICTURE_LIMIT" :file-size="PICTURE_MAX_MB" :file-type="PICTURE_TYPES" :is-show-tip="false" />
+                  <div v-else-if="form.imageUrls?.length" class="rl-pictures">
+                    <el-image v-for="(url, i) in form.imageUrls" :key="url" :src="url" fit="cover" class="rl-picture" :preview-src-list="form.imageUrls" :initial-index="i" preview-teleported />
+                  </div>
+                  <span v-else class="bht-cell-sub">-</span>
+                  <div class="bht-cell-sub rl-field-hint">{{ bt('rlPictureRule') }}</div>
                 </div>
-                <span v-else class="bht-cell-sub">-</span>
-                <div class="bht-cell-sub rl-field-hint">{{ bt('rlPictureRule') }}</div>
               </el-form-item>
               <el-form-item :label="bt('rlInternalNote')" class="rl-span-2">
                 <el-input v-model="form.internalNote" type="textarea" :autosize="{ minRows: 1, maxRows: 4 }" maxlength="500" :placeholder="bt('rlInternalNotePlaceholder')" />
@@ -333,6 +336,16 @@ defineExpose({ open });
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.rl-block {
+  width: 100%;
+}
+
+.rl-picture {
+  width: 96px;
+  height: 64px;
+  border-radius: 4px;
 }
 
 .rl-add-row {
