@@ -222,6 +222,7 @@
             <div class="tm-side-actions">
               <el-button v-if="editable" type="primary" :loading="saving" @click="saveDraft()">{{ bt('tmSaveDraft') }}</el-button>
               <el-button icon="View" @click="openPreview">{{ bt('tmPreview') }}</el-button>
+              <el-button v-if="canCost" icon="Money" @click="costSheetRef?.open()">{{ bt('csOpen') }}</el-button>
               <el-button v-if="editable && canSend" type="success" icon="Promotion" @click="openSend">{{ bt('tmSend') }}</el-button>
               <el-button v-if="canEdit && canNewVersion" icon="DocumentCopy" @click="newVersion">{{ bt('tmNewVersion') }}</el-button>
               <el-button v-if="canSend && canExtend" icon="Timer" @click="openExtend">{{ bt('tmExtend') }}</el-button>
@@ -370,6 +371,23 @@
         <el-button type="warning" :loading="busy" @click="submitConvert">{{ bt('tmCreateOrder') }}</el-button>
       </template>
     </el-dialog>
+    <!-- Resource library: staff-only cost sheet (never on the customer page or the preview) -->
+    <cost-sheet-drawer
+      v-if="canCost && version"
+      ref="costSheetRef"
+      :version-id="version.id"
+      :days="days"
+      :adults="form.adults"
+      :children="form.children"
+      :hotel-level="form.hotelLevel"
+      :start-date="form.startDate"
+      :end-date="form.endDate"
+      :editable="editable"
+      :quote-price="form.totalPrice"
+      :title="proposal?.title"
+      @use-price="(total: number) => (form.totalPrice = total)"
+      @use-texts="(texts: QuoteTexts) => ((form.inclusions = texts.includes), (form.exclusions = texts.excludes))"
+    />
   </div>
 </template>
 
@@ -402,6 +420,9 @@ import { useBoxhillI18n } from '../useBoxhillI18n';
 import { useMenuNav } from '../useMenuNav';
 import EditableList from './components/EditableList.vue';
 import ProposalDays from './components/ProposalDays.vue';
+import CostSheetDrawer from '../resource_library/components/CostSheetDrawer.vue';
+import { COST_PERMISSION } from '../resource_library/config';
+import type { QuoteTexts } from '@/api/boxhilltravel_manager/resource/types';
 import ProposalPreview from './components/ProposalPreview.vue';
 import QuotePageSections from './components/QuotePageSections.vue';
 import {
@@ -457,6 +478,9 @@ const canAdd = checkPermi(['boxhilltravel_manager:tm_proposal:add']);
 const canEdit = checkPermi(['boxhilltravel_manager:tm_proposal:edit']);
 const canSend = checkPermi(['boxhilltravel_manager:tm_proposal:send']);
 const canConvert = checkPermi(['boxhilltravel_manager:tm_proposal:convert']);
+/** Resource library cost sheet (staff only) */
+const canCost = checkPermi([COST_PERMISSION]);
+const costSheetRef = ref<InstanceType<typeof CostSheetDrawer>>();
 
 const loading = ref(false);
 const saving = ref(false);
