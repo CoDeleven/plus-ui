@@ -2,6 +2,7 @@
  * Ready-to-copy WhatsApp messages, written from the order (no WhatsApp API: staff press copy and
  * paste into the chat). Customers get them in English. Each message says when to send it.
  */
+import { EMERGENCY_NUMBER } from './confirmation';
 import { addDays, missingDetails, travellerNames, tripDeadlines } from './tripProgress';
 import type { ProgressOrder } from './tripProgress';
 import type { FinalConfirmationVO, OrderTripDetailsVO } from './types';
@@ -39,6 +40,7 @@ const CUSTOMER_WORDS: Record<string, string> = {
   ARRIVAL: 'arrival flight or train',
   DEPARTURE: 'departure flight or train',
   FOOD: 'food preferences and allergies',
+  HEALTH: 'health or mobility notes (or "nothing to tell")',
   ROOM: 'room type',
   CONTACT: 'phone number while travelling',
   EMERGENCY: 'emergency contact'
@@ -60,10 +62,10 @@ export const buildMessages = (order: MessageOrder, details: OrderTripDetailsVO |
       `Hi ${name}, thank you for booking ${tour} with BoxHillTravel! Your booking number is ${order.orderNo || '-'}, starting ${longDate(dep)}.`,
       '',
       'Next steps:',
-      `1. Please add your trip details in My account > My trips: passport details ${by(deadlines.passport)}, and your arrival and departure flights ${by(deadlines.flights)}, plus food preferences, room type and an emergency contact.`,
-      '2. We book your hotels, guide and transport and send you the final trip confirmation before you travel.',
+      `1. Please add your trip details in My account > My trips: passport details ${by(deadlines.passport)}; your arrival and departure flights, food preferences, health notes, room type, a phone number while travelling and an emergency contact ${by(deadlines.details)}.`,
+      '2. We book your hotels, guide and transport and send you the final trip confirmation about 7 days before you travel.',
       '',
-      'Reply here any time with questions.'
+      `Reply here any time with questions. Our 24-hour emergency number during the trip is ${EMERGENCY_NUMBER}.`
     ].join('\n')
   });
 
@@ -101,7 +103,7 @@ export const buildMessages = (order: MessageOrder, details: OrderTripDetailsVO |
       driver ? `- Driver: ${driver.name}${driver.phone ? `, ${driver.phone}` : ''}.` : null,
       firstHotel ? `- First hotel: ${firstHotel.name}${firstHotel.address ? `, ${firstHotel.address}` : ''}.` : null,
       day1?.time ? `- Day 1 meeting: ${day1.time}${day1.place ? ` at ${day1.place}` : ''}.` : null,
-      confirmation?.emergencyNumber ? `- 24-hour emergency number: ${confirmation.emergencyNumber}.` : null,
+      `- 24-hour emergency number: ${confirmation?.emergencyNumber || EMERGENCY_NUMBER}.`,
       '',
       'Your full trip confirmation is in My account > My trips. Have a safe flight!'
     ]

@@ -75,7 +75,7 @@ export interface OrderTripDetailsVO {
   contactWhileTravelling?: TripContactVO;
   emergencyContact?: TripContactVO;
   /** Who saved last */
-  /** Last day the customer can change the details online (default departure − 7 days; staff can change it) */
+  /** Last day the customer can change the details online (default departure − 25 days; staff can change it) */
   editUntil?: string;
   updatedBy?: 'CUSTOMER' | 'STAFF';
   updatedByName?: string;

@@ -22,7 +22,7 @@ export const listTripSummaries = (orderIds: Array<string | number>): AxiosPromis
 export const saveTripDetails = (orderId: string | number, details: OrderTripDetailsVO): AxiosPromise<OrderTripDetailsVO> =>
   resRequest({ url: `${base(orderId)}/trip-details`, method: 'put', data: details });
 
-/** Last day the customer may change the trip details online (null = default, departure − 7 days) */
+/** Last day the customer may change the trip details online (null = default, departure − 25 days) */
 export const saveEditUntil = (orderId: string | number, editUntil: string | null): AxiosPromise<void> =>
   resRequest({ url: `${base(orderId)}/trip-details/edit-until`, method: 'put', data: { editUntil } });
 

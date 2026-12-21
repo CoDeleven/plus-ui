@@ -1,7 +1,8 @@
 /**
  * Progress of a booked order in five steps, each with what is still missing in plain words:
  * trip details complete, balance paid, suppliers booked, final confirmation released, documents
- * sent. Deadlines (owner, 2026-12-21): passport details 30 days before departure, flights 14 days.
+ * sent. Deadlines (owner, 2026-12-21): passport details 30 days before departure; flights, food,
+ * health, room type and contacts 25 days; final confirmation released 7 days before (warning from 9).
  * Pure functions: the list, the detail strip, the WhatsApp messages and the mock all use them.
  */
 import type { Translate } from '../resource/costing';
@@ -9,9 +10,17 @@ import { plainT } from '../resource/costing';
 import type { BookingCountsVO, OrderTripDetailsVO, OrderTripVO, TravelLegVO, TravellerTripVO, TripChangeVO } from './types';
 
 export const PASSPORT_DAYS_BEFORE = 30;
-/** Customers can change their trip details online until this many days before departure (staff can change the date) */
-export const EDIT_UNTIL_DAYS_BEFORE = 7;
-export const FLIGHTS_DAYS_BEFORE = 14;
+/**
+ * Customers cannot change saved trip details from this many days before departure (empty items can
+ * still be filled once; staff can always edit and can move the date). Owner, 2026-12-21: 25 days.
+ */
+export const EDIT_UNTIL_DAYS_BEFORE = 25;
+/** Flights, food, health, room type and contacts */
+export const FLIGHTS_DAYS_BEFORE = 25;
+export const DETAILS_DAYS_BEFORE = 25;
+/** Final trip confirmation promised about 7 days before departure; staff are warned from 9 days */
+export const RELEASE_DAYS_BEFORE = 7;
+export const RELEASE_WARN_DAYS_BEFORE = 9;
 
 const DAY = 86_400_000;
 const utc = (date: string) => Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)));
@@ -22,17 +31,19 @@ export const daysFrom = (a: string, b: string): number => Math.round((utc(b) - u
 
 export const tripDeadlines = (departureDate?: string) => {
   const dep = String(departureDate || '').slice(0, 10);
-  return dep ? { passport: addDays(dep, -PASSPORT_DAYS_BEFORE), flights: addDays(dep, -FLIGHTS_DAYS_BEFORE) } : { passport: undefined, flights: undefined };
+  return dep
+    ? { passport: addDays(dep, -PASSPORT_DAYS_BEFORE), flights: addDays(dep, -FLIGHTS_DAYS_BEFORE), details: addDays(dep, -DETAILS_DAYS_BEFORE), release: addDays(dep, -RELEASE_DAYS_BEFORE) }
+    : { passport: undefined, flights: undefined, details: undefined, release: undefined };
 };
 
-/** The saved edit cut-off, else departure − 7 days */
+/** The saved edit cut-off, else departure − 25 days */
 export const editUntilOf = (departureDate?: string, saved?: string): string | undefined => {
   if (saved) return saved;
   const dep = String(departureDate || '').slice(0, 10);
   return dep ? addDays(dep, -EDIT_UNTIL_DAYS_BEFORE) : undefined;
 };
 
-export type MissingKind = 'PASSPORT' | 'ARRIVAL' | 'DEPARTURE' | 'FOOD' | 'ROOM' | 'CONTACT' | 'EMERGENCY';
+export type MissingKind = 'PASSPORT' | 'ARRIVAL' | 'DEPARTURE' | 'FOOD' | 'HEALTH' | 'ROOM' | 'CONTACT' | 'EMERGENCY';
 
 export interface MissingItem {
   kind: MissingKind;
@@ -68,10 +79,13 @@ export const missingDetails = (names: TravellerName[], details: OrderTripDetails
   add('PASSPORT', travellers.filter(t => t.passportStatus === 'MISSING'), due.passport);
   add('ARRIVAL', travellers.filter(t => !t.ownArrival && !legGiven(t.arrival)), due.flights);
   add('DEPARTURE', travellers.filter(t => !t.ownDeparture && !legGiven(t.departure)), due.flights);
-  add('FOOD', travellers.filter(t => !t.diet));
-  if (!details?.roomType) items.push({ kind: 'ROOM', names: [], late: false });
-  if (!details?.contactWhileTravelling?.phone) items.push({ kind: 'CONTACT', names: [], late: false });
-  if (!details?.emergencyContact?.name || !details.emergencyContact.phone) items.push({ kind: 'EMERGENCY', names: [], late: false });
+  add('FOOD', travellers.filter(t => !t.diet), due.details);
+  // Health and mobility: answered when either is given ('' = "nothing to tell")
+  add('HEALTH', travellers.filter(t => (t.health === undefined || t.health === null) && !t.mobility), due.details);
+  const order = (kind: MissingKind) => items.push({ kind, names: [], due: due.details, late: late(due.details) });
+  if (!details?.roomType) order('ROOM');
+  if (!details?.contactWhileTravelling?.phone) order('CONTACT');
+  if (!details?.emergencyContact?.name || !details.emergencyContact.phone) order('EMERGENCY');
   return items;
 };
 
@@ -157,7 +171,12 @@ export const computeProgress = (order: ProgressOrder, trip: Omit<OrderTripVO, 'o
   steps.push({ key: 'SUPPLIERS', state: booked ? 'done' : 'todo', missing: supplierMissing, summary: booking.total ? `${booking.confirmed}/${booking.total}` : '-' });
 
   const released = trip?.confirmation?.releasedAt;
-  steps.push({ key: 'CONFIRMATION', state: released ? 'done' : 'todo', missing: released ? [] : [t('tpNotReleased')], summary: released ? String(released).slice(0, 10) : t('tpNotYet') });
+  const releaseDue = tripDeadlines(order.departureDate).release;
+  const releaseIn = releaseDue ? daysFrom(today, releaseDue) : undefined;
+  const releaseLate = !released && releaseIn !== undefined && releaseIn < 0;
+  const releaseSoon = !released && releaseIn !== undefined && releaseIn >= 0 && releaseIn <= RELEASE_WARN_DAYS_BEFORE - RELEASE_DAYS_BEFORE;
+  const releaseWords = releaseLate ? [t('tpReleaseLate', { due: releaseDue, days: -Number(releaseIn) })] : releaseSoon ? [t('tpReleaseBy', { due: releaseDue, days: releaseIn })] : [t('tpNotReleased')];
+  steps.push({ key: 'CONFIRMATION', state: released ? 'done' : releaseLate ? 'late' : 'todo', missing: released ? [] : releaseWords, summary: released ? String(released).slice(0, 10) : t('tpNotYet') });
 
   steps.push({ key: 'DOCUMENTS', state: trip?.documentsSentAt ? 'done' : 'todo', missing: trip?.documentsSentAt ? [] : [t('tpDocsNotSent')], summary: trip?.documentsSentAt ? String(trip.documentsSentAt).slice(0, 10) : t('tpNotYet') });
   return steps;
