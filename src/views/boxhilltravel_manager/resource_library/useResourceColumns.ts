@@ -73,6 +73,11 @@ export const useResourceColumns = () => {
           { key: 'cat', label: 'rlServiceCategory', width: 140, cell: row => ({ tag: r(row).category ? bt(`rlServiceCat${r(row).category}`) : undefined, sub: r(row).unit ? bt(`rlUnit${r(row).unit}`) : undefined }) },
           { key: 'price', label: 'rlPricePerUnitUsd', width: 130, align: 'right', cell: row => (r(row).pricePerUnit != null ? { main: usd(r(row).pricePerUnit) } : { sub: bt('rlNoPrice') }) }
         ];
+      case 'PACKAGE':
+        return [
+          { key: 'nights', label: 'rlNights', width: 120, cell: row => ({ main: r(row).nights ? bt('rlNightsN', { n: r(row).nights }) : undefined, sub: r(row).cabinText }) },
+          { key: 'meals', label: 'rlCoversMeals', width: 140, cell: row => ({ tag: r(row).coversMeals ? bt('rlIncluded') : bt('rlNotIncluded'), tagType: r(row).coversMeals ? 'success' : 'info' }) }
+        ];
       default:
         return [];
     }

@@ -154,6 +154,15 @@ export const FALLBACK_PAGES: FallbackPage[] = [
     mockOnly: resourceMockOn
   },
   {
+    component: 'boxhilltravel_manager/resource_package',
+    path: '/boxhilltravel_manager/resource_package',
+    name: 'BhtFallbackResourcePackage',
+    title: 'Cruises & packages',
+    icon: 'ship',
+    permission: 'boxhilltravel_manager:resource_package:list',
+    mockOnly: resourceMockOn
+  },
+  {
     component: 'boxhilltravel_manager/resource_rate_card',
     path: '/boxhilltravel_manager/resource_rate_card',
     name: 'BhtFallbackResourceRateCard',

@@ -134,7 +134,7 @@ import { useBoxhillI18n } from '../../useBoxhillI18n';
 import { type EditorDay, HOTEL_LEVELS, newDayKey } from '../tailorMade';
 import { useTailorMadeLabels } from '../useTailorMadeLabels';
 // Resource library (pick hotels / sights / experiences; the quote keeps a copy)
-import type { ExperienceVO, HotelVO, ResourceType, RestaurantVO, SightVO } from '@/api/boxhilltravel_manager/resource/types';
+import type { ExperienceVO, HotelVO, PackageVO, ResourceType, RestaurantVO, SightVO } from '@/api/boxhilltravel_manager/resource/types';
 import { checkPermi } from '@/utils/permission';
 import LibraryNote from '../../resource_library/components/LibraryNote.vue';
 import ResourceEditDialog from '../../resource_library/components/ResourceEditDialog.vue';
@@ -244,11 +244,11 @@ const unlinkHotel = (day: EditorDay) => {
 };
 
 const pickActivities = (day: EditorDay, first: 'SIGHT' | 'EXPERIENCE') => {
-  const types: ResourceType[] = first === 'SIGHT' ? ['SIGHT', 'EXPERIENCE', 'RESTAURANT'] : ['EXPERIENCE', 'SIGHT', 'RESTAURANT'];
+  const types: ResourceType[] = first === 'SIGHT' ? ['SIGHT', 'EXPERIENCE', 'RESTAURANT', 'PACKAGE'] : ['EXPERIENCE', 'SIGHT', 'RESTAURANT', 'PACKAGE'];
   pickerRef.value?.open(
     { types, destinationId: dayPlace(day), dayDate: day.dayDate, title: bt('rlPickActivityTitle', { n: day.dayNumber }) },
     (type, row) => {
-      day.activities = [...(day.activities || []), toDayActivity(type as DayActivityType, row as SightVO | ExperienceVO | RestaurantVO)];
+      day.activities = [...(day.activities || []), toDayActivity(type as DayActivityType, row as SightVO | ExperienceVO | RestaurantVO | PackageVO)];
       // The first picture picked becomes the day picture when the day has none
       if (!day.imageUrl) day.imageUrl = firstOssId(row);
     },

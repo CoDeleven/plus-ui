@@ -31,7 +31,8 @@ export const RESOURCE_PATH: Record<ResourceType, string> = {
   VEHICLE: 'vehicle',
   GUIDE: 'guide',
   TRANSPORT: 'transport',
-  SERVICE: 'service'
+  SERVICE: 'service',
+  PACKAGE: 'package'
 };
 
 const url = (type: ResourceType, rest = '') => `${BASE}/${RESOURCE_PATH[type]}${rest}`;

@@ -12,7 +12,12 @@ import {
   lineTotal,
   mergeLines,
   snapshotRequestFor,
-  suggestHolidaySurcharge,
+  holidayDays,
+  linesForLevel,
+  packageCoverage,
+  priceOptions,
+  pricesByGroupSize,
+  vehiclePlan,
   suggestPrice,
   toUsd,
   vehicleClassFor,
@@ -45,7 +50,7 @@ const CARD: RateCardVO = {
     A: { MEAL_PP: 2, HOTEL_SUPERIOR_4: 20, VEHICLE_S: 30, VEHICLE_M: 40, GUIDE_DAY: 50, GUIDE_OVERTIME_HOUR: 3, VEHICLE_OVERTIME_HOUR: 1, GUIDE_ACCOMMODATION_NIGHT: 7, GUIDE_MEAL_ALLOWANCE: 1, PUBLIC_TRANSPORT_PP_DAY: 1, GUIDE_NO_VEHICLE_DAY: 9 },
     B: { MEAL_PP: 1, HOTEL_SUPERIOR_4: 10, VEHICLE_S: 20, VEHICLE_M: 30, GUIDE_DAY: 40, GUIDE_OVERTIME_HOUR: 3, VEHICLE_OVERTIME_HOUR: 1, GUIDE_ACCOMMODATION_NIGHT: 6, GUIDE_MEAL_ALLOWANCE: 1, PUBLIC_TRANSPORT_PP_DAY: 1, GUIDE_NO_VEHICLE_DAY: 9 }
   },
-  holidays: [{ name: 'Festival', dateFrom: '2027-10-01', dateTo: '2027-10-07', surchargePct: 10 }],
+  holidays: [{ name: 'Festival', dateFrom: '2027-10-01', dateTo: '2027-10-07', confirmed: true }],
   status: 1
 };
 
@@ -67,9 +72,11 @@ const inputs = (over: Partial<CostSheetInputs> = {}): CostSheetInputs => ({
   withVehicle: true,
   withGuide: true,
   guideTravels: false,
-  transferOnlyDays: 0,
-  vehicleOvertimeHours: 0,
-  guideOvertimeHours: 0,
+  guideHomeCityId: 11,
+  days: {},
+  levels: ['SUPERIOR_4'],
+  groupSizes: [],
+  holidaySurchargeOn: true,
   marginPct: 0,
   holidaySurchargePct: 0,
   paymentFeePct: 0,
@@ -141,16 +148,20 @@ describe('line builder', () => {
   it('uses public transport per person per day and the no-vehicle guide surcharge without a vehicle', () => {
     const lines = buildCostLines({ days: threeDays, tripHotelLevel: 'SUPERIOR_4', inputs: inputs({ withVehicle: false }) }, SNAP);
     expect(byCat(lines, 'VEHICLE').map(l => [l.key.split(':')[0], l.quantity])).toEqual([['PUBLIC', 6]]); // 2 people x 3 days
-    const noVehicle = lines.find(l => l.key === 'GUIDE:NO_VEHICLE');
+    const noVehicle = lines.find(l => l.key === 'GUIDE:NO_VEHICLE:1:A');
     expect([noVehicle?.quantity, noVehicle?.unitRate]).toEqual([3, 9]);
   });
 
   it('adds guide surcharges in order: overtime, accommodation, meal allowance only without meals', () => {
     const noMeals = threeDays.map(d => ({ ...d, meals: '["1"]' }));
-    const lines = buildCostLines({ days: noMeals, tripHotelLevel: 'SUPERIOR_4', inputs: inputs({ guideOvertimeHours: 2, guideTravels: true, transferOnlyDays: 1 }) }, SNAP);
-    expect(byCat(lines, 'GUIDE').map(l => l.key)).toEqual(['GUIDE:1:A', 'GUIDE:OVERTIME', 'GUIDE:ACCOMMODATION:A', 'GUIDE:MEALS']);
-    expect(lines.find(l => l.key === 'GUIDE:MEALS')?.quantity).toBe((3 - 1) * 2);
-    expect(lines.find(l => l.key === 'GUIDE:ACCOMMODATION:A')?.quantity).toBe(2);
+    const perDay = { '1': { guideOvertimeHours: 2, transferOnly: true } };
+    const lines = buildCostLines({ days: noMeals, tripHotelLevel: 'SUPERIOR_4', inputs: inputs({ days: perDay, guideHomeCityId: 99 }) }, SNAP);
+    expect(byCat(lines, 'GUIDE').map(l => l.key)).toEqual(['GUIDE:DAY:1:A', 'GUIDE:OT:1:A', 'GUIDE:ACCOMMODATION:1:A', 'GUIDE:MEALS:1:A']);
+    expect(lines.find(l => l.key === 'GUIDE:MEALS:1:A')?.quantity).toBe((3 - 1) * 2);
+    expect(lines.find(l => l.key === 'GUIDE:ACCOMMODATION:1:A')?.quantity).toBe(2);
+    // China rule: no guide accommodation for nights in the guide's home city
+    const home = buildCostLines({ days: noMeals, tripHotelLevel: 'SUPERIOR_4', inputs: inputs({ guideHomeCityId: 11 }) }, SNAP);
+    expect(home.some(l => l.key.startsWith('GUIDE:ACCOMMODATION'))).toBe(false);
     const withMeals = buildCostLines({ days: threeDays, tripHotelLevel: 'SUPERIOR_4', inputs: inputs() }, SNAP);
     expect(withMeals.some(l => l.key === 'GUIDE:MEALS')).toBe(false);
   });
@@ -202,9 +213,18 @@ describe('overrides, price and snapshot', () => {
     expect(withFee.total).toBe(1250); // 1000 / (1 - 0.2)
   });
 
-  it('suggests the holiday surcharge of a period the trip overlaps', () => {
-    expect(suggestHolidaySurcharge([CARD], '2027-09-28', '2027-10-02')).toEqual({ pct: 10, name: 'Festival' });
-    expect(suggestHolidaySurcharge([CARD], '2027-11-01', '2027-11-05').pct).toBe(0);
+  it('applies the holiday surcharge pro rata to the holiday days, after margin, and can be switched off', () => {
+    const days: CostingDay[] = ['2027-09-29', '2027-09-30', '2027-10-01', '2027-10-02'].map((dayDate, i) => ({ dayNumber: i + 1, dayDate, toDestinationId: 11 }));
+    expect(holidayDays(days, SNAP).map(d => d.dayNumber)).toEqual([3, 4]);
+    const lines = [{ key: 'x', category: 'OTHER' as const, label: '', basis: '', quantity: 1, unitRate: 1000 }];
+    const p = suggestPrice(lines, { travellers: 2, marginPct: 10, holidaySurchargePct: 30, paymentFeePct: 0 }, { holidayDays: 2, serviceDays: 4 });
+    expect(p).toMatchObject({ margin: 100, holiday: 165, total: 1266, holidayShare: 0.5 }); // 1100 x 30% x 2/4
+    expect(suggestPrice(lines, { travellers: 2, marginPct: 10, holidaySurchargePct: 30, holidaySurchargeOn: false, paymentFeePct: 0 }, { holidayDays: 2, serviceDays: 4 }).holiday).toBe(0);
+  });
+
+  it('rounds the selling price per guest up to the card step', () => {
+    const lines = [{ key: 'x', category: 'OTHER' as const, label: '', basis: '', quantity: 1, unitRate: 1001 }];
+    expect(suggestPrice(lines, { travellers: 2, marginPct: 0, holidaySurchargePct: 0, paymentFeePct: 0 }, { sellPriceStep: 10 })).toMatchObject({ perPerson: 510, total: 1020 });
   });
 
   it('asks the snapshot for every place and picked record of the days', () => {
@@ -217,5 +237,161 @@ describe('overrides, price and snapshot', () => {
       { type: 'HOTEL', id: 301 },
       { type: 'SIGHT', id: 401 }
     ]);
+  });
+});
+
+/* ---------------- Vietnam-style rules, transfers, packages, levels (FAKE numbers) ---------------- */
+
+const VN: RateCardVO = {
+  ...CARD,
+  id: 2,
+  countryId: 2,
+  rules: {
+    ...CARD.rules,
+    guideAccommodationRule: 'MULTI_CITY_LONG_LEGS',
+    guideAccommodationMinKm: 100,
+    guideMealAllowanceMaxGuests: 7,
+    publicTransportPaidByGuests: true,
+    vehicleKmPerDay: 100,
+    driverTipDefault: true
+  },
+  cityGroups: [{ code: 'A', cityIds: [], isDefault: true }],
+  vehicleClasses: [
+    { code: 'S', label: 'Small', maxGuests: 2 },
+    { code: 'M', label: 'Medium', maxGuests: 4 },
+    { code: 'L', label: 'Large', maxGuests: 10 }
+  ],
+  rates: {
+    A: {
+      MEAL_PP: 1,
+      HOTEL_SUPERIOR_4: 10,
+      HOTEL_DELUXE_5: 30,
+      VEHICLE_S: 20,
+      VEHICLE_M: 25,
+      VEHICLE_L: 40,
+      VEHICLE_OT_S: 2,
+      VEHICLE_OT_L: 4,
+      VEHICLE_EXTRA_KM: 1,
+      DRIVER_TIP_S: 3,
+      DRIVER_TIP_L: 5,
+      TRANSFER_S: 7,
+      GUIDE_DAY: 30,
+      GUIDE_OTHER_LANGUAGE_DAY: 6,
+      GUIDE_ACCOMMODATION_NIGHT: 8,
+      GUIDE_MEAL_ALLOWANCE: 2,
+      GUIDE_NO_VEHICLE_DAY: 4,
+      GUIDE_HOLIDAY_DAY: 9
+    }
+  },
+  holidays: [{ name: 'New Year', dateFrom: '2027-02-04', dateTo: '2027-02-10', confirmed: true }]
+};
+const VSNAP: CostingSnapshot = {
+  takenAt: '2026-12-21 10:00:00',
+  rateCards: { '2': VN },
+  cityCountry: { '21': 2, '22': 2 },
+  placeNames: { '21': 'North', '22': 'Bay' },
+  resources: [
+    { type: 'TRANSPORT', record: { id: 1, name: 'North → Bay', countryId: 2, cityId: 21, toCityId: 22, mode: 'CAR', distanceKm: 170 }, costs: [] },
+    { type: 'HOTEL', record: { id: 5, name: 'Bay Deluxe', countryId: 2, cityId: 22, hotelLevel: 'DELUXE_5' }, costs: [{ kind: 'ROOM', label: 'Std', unit: 'PER_ROOM_NIGHT', costAdult: 50, currency: 'USD' }] },
+    {
+      type: 'PACKAGE',
+      record: { id: 9, name: 'Bay cruise', countryId: 2, cityId: 22, nights: 1, coversMeals: true },
+      costs: [
+        { kind: 'CABIN', level: 'SUPERIOR_4', label: 'Cabin', unit: 'PER_PERSON', costAdult: 40, currency: 'USD' },
+        { kind: 'CABIN', level: 'DELUXE_5', label: 'Suite', unit: 'PER_PERSON', costAdult: 60, currency: 'USD' }
+      ]
+    }
+  ]
+};
+const vnDays: CostingDay[] = [
+  { dayNumber: 1, dayDate: '2027-02-02', toDestinationId: 21, meals: '[]' },
+  { dayNumber: 2, dayDate: '2027-02-03', fromDestinationId: 21, toDestinationId: 22, meals: '[]' },
+  { dayNumber: 3, dayDate: '2027-02-04', fromDestinationId: 22, toDestinationId: 22, meals: '[]' }
+];
+const vnLines = (over: Partial<CostSheetInputs> = {}, days = vnDays) => buildCostLines({ days, tripHotelLevel: 'SUPERIOR_4', inputs: inputs({ guideTravels: true, driverTip: true, ...over }) }, VSNAP);
+
+describe('per-country rules (Vietnam-style card)', () => {
+  it('chooses one vehicle that fits, or the cheapest mix above the largest size', () => {
+    expect(vehiclePlan(VN, 'A', 3).vehicles.map(v => [v.cls.code, v.count])).toEqual([['M', 1]]);
+    const big = vehiclePlan(VN, 'A', 13);
+    expect(big.vehicles.map(v => [v.cls.code, v.count])).toEqual([['L', 1], ['M', 1]]); // 10 + 4 seats 13 at the lowest cost
+    expect(big.note?.key).toBe('csSeveralVehicles');
+    expect(vehiclePlan(VN, 'A', 5, 'M').vehicles).toEqual([{ cls: VN.vehicleClasses[1], count: 2 }]);
+  });
+
+  it('adds extra km, size-banded overtime and driver tips per vehicle per day', () => {
+    const lines = vnLines({ days: { '2': { extraKm: 70, vehicleOvertimeHours: 2 } } });
+    expect(lines.find(l => l.key === 'VEHICLE:KM:2:A:S')).toMatchObject({ quantity: 70, unitRate: 1 });
+    expect(lines.find(l => l.key === 'VEHICLE:OT:2:A:S')).toMatchObject({ quantity: 2, unitRate: 2 });
+    expect(lines.find(l => l.key === 'VEHICLE:TIP:2:A:S')).toMatchObject({ quantity: 3, unitRate: 3 });
+    expect(vnLines({ driverTip: false }).some(l => l.key.startsWith('VEHICLE:TIP'))).toBe(false);
+  });
+
+  it('has no public transport cost line when guests pay it themselves', () => {
+    const lines = vnLines({ withVehicle: false });
+    expect(lines.some(l => l.key.startsWith('PUBLIC'))).toBe(false);
+    expect(lines.find(l => l.key === 'GUIDE:NO_VEHICLE:2:A')?.quantity).toBe(3);
+  });
+
+  it('applies the guide rules: other language, long-leg accommodation, small-group meal allowance, holiday allowance', () => {
+    const lines = vnLines({ otherLanguageGuide: true });
+    expect(lines.find(l => l.key === 'GUIDE:LANG:2:A')?.quantity).toBe(3);
+    expect(lines.find(l => l.key === 'GUIDE:ACCOMMODATION:2:A')?.quantity).toBe(2);
+    expect(lines.find(l => l.key === 'GUIDE:MEALS:2:A')?.quantity).toBe(6);
+    expect(lines.find(l => l.key === 'GUIDE:HOLIDAY:2:A')?.quantity).toBe(1); // only day 3 is on a holiday
+    expect(vnLines({ guideTravels: false }).some(l => l.key.startsWith('GUIDE:ACCOMMODATION'))).toBe(false);
+    expect(vnLines({ travellers: 8, rooms: 4 }).some(l => l.key.startsWith('GUIDE:MEALS'))).toBe(false);
+  });
+
+  it('prices a transfer-only day with transfers instead of a day hire', () => {
+    const lines = vnLines({ days: { '1': { transferOnly: true } } });
+    expect(lines.find(l => l.category === 'TRANSFER')).toMatchObject({ quantity: 1, unitRate: 7 });
+    expect(lines.find(l => l.key === 'VEHICLE:2:A:S')?.quantity).toBe(2); // days 2 and 3 only
+  });
+
+  it('counts a city-change day once until staff confirm both cities are paid', () => {
+    const once = vnLines();
+    const both = vnLines({ days: { '2': { bothCities: true } } });
+    expect(both.find(l => l.key === 'VEHICLE:2:A:S')!.quantity - once.find(l => l.key === 'VEHICLE:2:A:S')!.quantity).toBe(1);
+    expect(both.find(l => l.key === 'GUIDE:DAY:2:A')!.quantity - once.find(l => l.key === 'GUIDE:DAY:2:A')!.quantity).toBe(1);
+  });
+});
+
+describe('packages and hotel levels side by side', () => {
+  const withCruise = vnDays.map(d => (d.dayNumber === 2 ? { ...d, meals: '["2","3"]', activities: [{ resourceType: 'PACKAGE' as const, resourceId: 9 }] } : d));
+  it('a package covers its nights and meals, so no hotel or meals are counted for them', () => {
+    expect([...packageCoverage(withCruise, VSNAP).keys()]).toEqual([2]);
+    const lines = vnLines({}, withCruise);
+    expect(byCat(lines, 'HOTEL').reduce((n, l) => n + l.quantity, 0)).toBe(1); // night of day 1 only
+    expect(byCat(lines, 'MEAL')).toEqual([]);
+    expect(byCat(lines, 'PACKAGE')).toEqual([expect.objectContaining({ quantity: 2, unitRate: 40, level: 'SUPERIOR_4' })]);
+  });
+
+  it('meals on board count as trip meals (no guide meal allowance) and a road leg has no ticket line', () => {
+    const lines = vnLines({}, withCruise);
+    expect(lines.some(l => l.key.startsWith('GUIDE:MEALS'))).toBe(false);
+    expect(byCat(lines, 'TRANSPORT')).toEqual([]);
+  });
+
+  it('computes shared lines once: options differ only by hotel and package lines', () => {
+    const sheet = inputs({ guideTravels: true, levels: ['SUPERIOR_4', 'DELUXE_5'], levelHotels: { DELUXE_5: { '22': 5 } } });
+    const lines = buildCostLines({ days: withCruise, tripHotelLevel: 'SUPERIOR_4', inputs: sheet }, VSNAP);
+    const shared = lines.filter(l => !l.level).reduce((n, l) => n + lineTotal(l), 0);
+    const levelTotal = (level: string) => lines.filter(l => l.level === level).reduce((n, l) => n + lineTotal(l), 0);
+    const [, deluxe] = priceOptions(lines, sheet);
+    const base = (level: string) => linesForLevel(lines, level, sheet.levels).reduce((n, l) => n + lineTotal(l), 0);
+    expect(base('SUPERIOR_4')).toBe(shared + levelTotal('SUPERIOR_4'));
+    expect(base('DELUXE_5')).toBe(shared + levelTotal('DELUXE_5'));
+    expect(shared).toBeGreaterThan(0);
+    expect(lines.find(l => l.level === 'DELUXE_5' && l.category === 'PACKAGE')?.unitRate).toBe(60);
+    // Customer subtotals add up to the total exactly
+    expect(deluxe.groups.reduce((n, g) => n + g.total, 0)).toBeCloseTo(deluxe.total, 6);
+  });
+
+  it('prices other group sizes with the vehicle chosen again', () => {
+    const sheet = inputs({ guideTravels: true, groupSizes: [2, 6] });
+    const rows = pricesByGroupSize({ days: vnDays, tripHotelLevel: 'SUPERIOR_4', inputs: sheet }, VSNAP, []);
+    expect(rows.map(r => r.size)).toEqual([2, 6]);
+    expect(rows[1].options[0].perPerson).toBeLessThan(rows[0].options[0].perPerson);
   });
 });

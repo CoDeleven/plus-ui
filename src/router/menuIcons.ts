@@ -39,6 +39,7 @@ const PAGE_ICONS: Record<string, string> = {
   'boxhilltravel_manager/resource_sight': 'eye-open',
   'boxhilltravel_manager/resource_experience': 'skill',
   'boxhilltravel_manager/resource_restaurant': 'food',
+  'boxhilltravel_manager/resource_package': 'ship',
   'boxhilltravel_manager/resource_vehicle': 'car',
   'boxhilltravel_manager/resource_guide': 'people',
   'boxhilltravel_manager/resource_transport': 'train',

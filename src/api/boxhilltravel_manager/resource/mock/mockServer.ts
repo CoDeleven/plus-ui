@@ -18,6 +18,7 @@ import {
   seedGuides,
   seedHotels,
   seedImportedSight,
+  seedPackages,
   seedRateCards,
   seedRestaurants,
   seedServices,
@@ -41,7 +42,8 @@ const db: {
     VEHICLE: seedVehicles(),
     GUIDE: seedGuides(),
     TRANSPORT: seedTransports(),
-    SERVICE: seedServices()
+    SERVICE: seedServices(),
+    PACKAGE: seedPackages()
   },
   costs: seedCosts(),
   rateCards: seedRateCards(),
@@ -57,9 +59,10 @@ const TYPES: Record<string, ResourceType> = {
   vehicle: 'VEHICLE',
   guide: 'GUIDE',
   transport: 'TRANSPORT',
-  service: 'SERVICE'
+  service: 'SERVICE',
+  package: 'PACKAGE'
 };
-const PICTURE_TYPES: ResourceType[] = ['HOTEL', 'SIGHT', 'EXPERIENCE', 'RESTAURANT', 'VEHICLE', 'GUIDE'];
+const PICTURE_TYPES: ResourceType[] = ['HOTEL', 'SIGHT', 'EXPERIENCE', 'RESTAURANT', 'VEHICLE', 'GUIDE', 'PACKAGE'];
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 const nextId = () => ++db.seq;
 const nowText = () => new Date().toISOString().slice(0, 19).replace('T', ' ');
@@ -124,6 +127,7 @@ const validate = (type: ResourceType, body: any) => {
     if (!body.mode) fail('Choose how to travel');
   }
   if (type === 'SERVICE' && (!body.category || !body.unit)) fail('Category and unit are required');
+  if (type === 'PACKAGE' && !(Number(body.nights) >= 1)) fail('A package covers at least one night');
   if (String(body.tip || '').length > 200) fail('Good to know is at most 200 characters');
   if (String(body.intro || '').length > 500) fail('Intro is at most 500 characters');
   // An imported record becomes visible only when it has a picture
@@ -235,7 +239,7 @@ const snapshot = (body: SnapshotRequest): CostingSnapshot => {
       const inPlace = (row.cityId && cities.has(String(row.cityId))) || (!row.cityId && countries.has(String(row.countryId)));
       const needed =
         wanted.has(`${type}:${row.id}`) ||
-        ((type === 'VEHICLE' || type === 'GUIDE') && row.status === 1 && inPlace) ||
+        ((type === 'VEHICLE' || type === 'GUIDE' || type === 'HOTEL') && row.status === 1 && inPlace) ||
         (type === 'TRANSPORT' && row.status === 1 && cities.has(String(row.cityId)) && cities.has(String(any(row).toCityId)));
       if (needed) resources.push({ type, record: clone(any(toVo(row))) as AnyResource & { id: string | number }, costs: clone(db.costs[`${type}:${row.id}`] || []) });
     })
@@ -248,7 +252,7 @@ const snapshot = (body: SnapshotRequest): CostingSnapshot => {
 /* ---------------- router ---------------- */
 
 type Handler = (match: RegExpMatchArray, params: Record<string, any>, body: any) => unknown;
-const T = '(hotel|sight|experience|restaurant|vehicle|guide|transport|service)';
+const T = '(hotel|sight|experience|restaurant|vehicle|guide|transport|service|package)';
 const routes: Array<[string, RegExp, Handler]> = [
   ['get', /^\/boxhilltravel_manager\/resource\/picker$/, (_m, p) => {
     const type = (String(p.type || 'HOTEL').toUpperCase() as ResourceType) || 'HOTEL';

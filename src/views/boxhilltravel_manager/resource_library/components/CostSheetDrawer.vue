@@ -1,12 +1,15 @@
 <!--
   Cost sheet of one proposal version (staff with boxhilltravel_manager:resource:cost only; never on
-  the customer page or the preview). Lines are built from the days with the owner's costing method
+  the customer page or the preview). Lines are built from the days with the country's costing rules
   (api/.../resource/costing.ts) and a rate snapshot frozen with the version, so later rate changes do
-  not alter this quote. Staff can override any unit rate and add lines; margin, holiday surcharge
-  and payment fee give a suggested selling price that can be copied into the quote price.
+  not alter this quote.
+  - Hotel levels side by side: everything that does not depend on the hotel is computed once and is
+    the same in every level; only hotel and cruise/package lines differ.
+  - Per-day inputs (transfers, overtime, extra km, city-change days), price by group size,
+    generated Includes / Not included / Notes and a one-page overview for the customer.
 -->
 <template>
-  <el-drawer v-model="visible" :title="bt('csTitle')" size="min(1180px, 96vw)" append-to-body destroy-on-close class="cs-drawer">
+  <el-drawer v-model="visible" :title="bt('csTitle')" size="min(1220px, 97vw)" append-to-body destroy-on-close class="cs-drawer">
     <div v-loading="loading" class="cs">
       <el-alert type="info" :closable="false" show-icon :title="bt('csStaffOnly')" class="cs-alert" />
       <el-alert v-if="mockOn" type="warning" :closable="false" show-icon :title="bt('csMockBanner')" class="cs-alert" />
@@ -18,6 +21,7 @@
         <el-button v-if="editable" link type="primary" icon="Refresh" @click="refreshRates">{{ bt('csRefreshRates') }}</el-button>
       </div>
 
+      <!-- Trip inputs -->
       <el-form label-position="top" :disabled="!editable" class="cs-inputs">
         <el-form-item :label="bt('csTravellers')">
           <el-input-number v-model="inputs.travellers" :min="1" :max="99" controls-position="right" />
@@ -25,41 +29,132 @@
         <el-form-item :label="bt('csRooms')">
           <el-input-number v-model="inputs.rooms" :min="0" :max="60" controls-position="right" />
         </el-form-item>
-        <el-form-item :label="bt('csVehicle')">
-          <div class="cs-inline">
-            <el-switch v-model="inputs.withVehicle" />
-            <el-select v-if="inputs.withVehicle" v-model="inputs.vehicleClass" clearable size="small" :placeholder="bt('csBySize')" style="width: 130px">
-              <el-option v-for="c in vehicleClasses" :key="c.code" :label="c.label" :value="c.code" />
-            </el-select>
-            <span v-else class="bht-cell-sub">{{ bt('csPublicTransport') }}</span>
+        <el-form-item :label="bt('csSingleSupplement')">
+          <el-input-number v-model="inputs.singleSupplement" :min="0" :precision="2" controls-position="right" :placeholder="bt('rlOptional')" />
+        </el-form-item>
+        <el-form-item :label="bt('csVehicle')" class="cs-span-2">
+          <div class="cs-block">
+            <div class="cs-inline">
+              <el-switch v-model="inputs.withVehicle" />
+              <template v-if="inputs.withVehicle">
+                <el-select v-model="inputs.vehicleClass" clearable size="small" :placeholder="bt('csBySize')" style="width: 150px" @change="inputs.vehicleCount = undefined">
+                  <el-option v-for="c in vehicleClasses" :key="c.code" :label="`${c.label} (≤ ${c.maxGuests})`" :value="c.code" />
+                </el-select>
+                <el-input-number v-if="inputs.vehicleClass" v-model="inputs.vehicleCount" :min="1" :max="20" size="small" controls-position="right" :placeholder="bt('csAsNeeded')" style="width: 110px" />
+                <el-checkbox v-if="hasDriverTip" v-model="inputs.driverTip">{{ bt('csDriverTip') }}</el-checkbox>
+              </template>
+              <span v-else class="bht-cell-sub">{{ firstCard?.rules.publicTransportPaidByGuests ? bt('csPublicPaidByGuests') : bt('csPublicTransport') }}</span>
+            </div>
+            <div v-if="inputs.withVehicle && autoPlan" class="bht-cell-sub cs-plan"><el-icon><Van /></el-icon>{{ autoPlan }}</div>
           </div>
         </el-form-item>
         <el-form-item :label="bt('csGuide')">
-          <div class="cs-inline">
-            <el-switch v-model="inputs.withGuide" />
-            <el-checkbox v-if="inputs.withGuide" v-model="inputs.guideTravels">{{ bt('csGuideTravels') }}</el-checkbox>
+          <div class="cs-block">
+            <div class="cs-inline">
+              <el-switch v-model="inputs.withGuide" />
+              <el-checkbox v-if="inputs.withGuide && hasLanguageSurcharge" v-model="inputs.otherLanguageGuide">{{ bt('csOtherLanguage') }}</el-checkbox>
+            </div>
+            <div v-if="inputs.withGuide" class="cs-inline cs-plan">
+              <template v-if="accommodationRule === 'AWAY_FROM_HOME'">
+                <span class="bht-cell-sub">{{ bt('csGuideHome') }}</span>
+                <el-select v-model="inputs.guideHomeCityId" size="small" clearable style="width: 140px">
+                  <el-option v-for="c in tripCities" :key="c.id" :label="c.name" :value="c.id" />
+                </el-select>
+              </template>
+              <el-checkbox v-else v-model="inputs.guideTravels">{{ bt('csGuideLongLegs') }}</el-checkbox>
+            </div>
           </div>
         </el-form-item>
-        <el-form-item :label="bt('csOvertime')">
-          <div class="cs-inline">
-            <el-input-number v-model="inputs.vehicleOvertimeHours" :min="0" :max="200" size="small" controls-position="right" />
-            <span class="bht-cell-sub">{{ bt('csOvertimeVehicle') }}</span>
-            <el-input-number v-model="inputs.guideOvertimeHours" :min="0" :max="200" size="small" controls-position="right" />
-            <span class="bht-cell-sub">{{ bt('csOvertimeGuide') }}</span>
+        <el-form-item :label="bt('csLevels')" class="cs-span-3">
+          <div class="cs-block">
+            <el-checkbox-group :model-value="inputs.levels" @update:model-value="setLevels">
+              <el-checkbox v-for="level in HOTEL_ONLY_LEVELS" :key="level" :value="level" :disabled="level === inputs.levels[0]">
+                {{ hotelLevelLabel(level) }}<template v-if="level === inputs.levels[0]"> · {{ bt('csPlanLevel') }}</template>
+              </el-checkbox>
+            </el-checkbox-group>
+            <div v-for="level in inputs.levels.slice(1)" :key="level" class="cs-level-hotels">
+              <el-tag size="small" disable-transitions>{{ hotelLevelLabel(level) }}</el-tag>
+              <span v-for="city in tripCities" :key="city.id" class="cs-inline">
+                <span class="bht-cell-sub">{{ city.name }}</span>
+                <el-select
+                  :model-value="inputs.levelHotels?.[level]?.[city.id]"
+                  size="small"
+                  clearable
+                  :placeholder="bt('csRateCardHotel')"
+                  style="width: 190px"
+                  @update:model-value="(v: any) => setLevelHotel(level, city.id, v)"
+                >
+                  <el-option v-for="h in hotelsFor(level, city.id)" :key="h.id" :label="h.name" :value="h.id" />
+                </el-select>
+              </span>
+            </div>
           </div>
-        </el-form-item>
-        <el-form-item :label="bt('csTransferOnlyDays')">
-          <el-input-number v-model="inputs.transferOnlyDays" :min="0" :max="60" controls-position="right" />
         </el-form-item>
       </el-form>
 
-      <el-table :data="sortedLines" border size="small" class="data-table cs-lines" :row-class-name="rowClass" show-summary :summary-method="summary">
-        <el-table-column :label="bt('csCategory')" width="110">
+      <!-- Per day -->
+      <el-collapse v-model="openPanels" class="cs-days">
+        <el-collapse-item name="days">
+          <template #title>
+            <span class="cs-days-title">{{ bt('csPerDay') }}</span>
+            <span class="bht-cell-sub">{{ bt('csPerDaySummary', dayTotals) }}</span>
+            <el-tag v-if="unconfirmedCityChanges" size="small" type="warning" class="cs-title-tag" disable-transitions>{{ bt('csCityChangePrompt', { n: unconfirmedCityChanges }) }}</el-tag>
+          </template>
+          <el-table :data="dayRows" border size="small" class="data-table">
+            <el-table-column :label="bt('csDay')" min-width="170">
+              <template #default="{ row }">
+                <span class="bht-cell-main">{{ bt('teDayN', { n: row.day.dayNumber }) }} · {{ row.city }}</span>
+                <span class="bht-cell-sub">{{ row.day.dayDate || '-' }}</span>
+                <el-tag v-if="row.holiday" size="small" type="danger" effect="plain" disable-transitions>{{ row.holiday }}</el-tag>
+                <el-tag v-if="row.covered" size="small" type="primary" effect="plain" disable-transitions>{{ bt('csCovered', { name: row.covered }) }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column :label="bt('csCityChange')" min-width="180">
+              <template #default="{ row }">
+                <template v-if="row.change">
+                  <el-checkbox :model-value="!!row.input.bothCities" :disabled="!editable" @update:model-value="(v: any) => setDay(row.day, 'bothCities', !!v)">{{ bt('csBothPaid', { from: row.from }) }}</el-checkbox>
+                  <div v-if="row.input.bothCities === undefined" class="cs-warning"><el-icon><WarningFilled /></el-icon>{{ bt('csConfirmBoth') }}</div>
+                </template>
+              </template>
+            </el-table-column>
+            <el-table-column :label="bt('csTransferOnly')" width="96" align="center">
+              <template #default="{ row }">
+                <el-checkbox :model-value="!!row.input.transferOnly" :disabled="!editable" @update:model-value="(v: any) => setDay(row.day, 'transferOnly', !!v)" />
+              </template>
+            </el-table-column>
+            <el-table-column :label="bt('csTransfers')" width="110">
+              <template #default="{ row }">
+                <el-input-number :model-value="row.input.transfers ?? (row.input.transferOnly ? 1 : 0)" :min="0" :max="6" size="small" :disabled="!editable || !inputs.withVehicle" controls-position="right" style="width: 100%" @update:model-value="(v: any) => setDay(row.day, 'transfers', v)" />
+              </template>
+            </el-table-column>
+            <el-table-column :label="bt('csVehicleOtHours')" width="110">
+              <template #default="{ row }">
+                <el-input-number :model-value="row.input.vehicleOvertimeHours ?? 0" :min="0" :max="24" size="small" :disabled="!editable || !inputs.withVehicle" controls-position="right" style="width: 100%" @update:model-value="(v: any) => setDay(row.day, 'vehicleOvertimeHours', v)" />
+              </template>
+            </el-table-column>
+            <el-table-column :label="bt('csGuideOtHours')" width="110">
+              <template #default="{ row }">
+                <el-input-number :model-value="row.input.guideOvertimeHours ?? 0" :min="0" :max="24" size="small" :disabled="!editable || !inputs.withGuide" controls-position="right" style="width: 100%" @update:model-value="(v: any) => setDay(row.day, 'guideOvertimeHours', v)" />
+              </template>
+            </el-table-column>
+            <el-table-column v-if="hasKmLimit" :label="bt('csExtraKm')" width="110">
+              <template #default="{ row }">
+                <el-input-number :model-value="row.input.extraKm ?? 0" :min="0" :max="2000" size="small" :disabled="!editable || !inputs.withVehicle" controls-position="right" style="width: 100%" @update:model-value="(v: any) => setDay(row.day, 'extraKm', v)" />
+              </template>
+            </el-table-column>
+          </el-table>
+        </el-collapse-item>
+      </el-collapse>
+
+      <!-- Lines -->
+      <el-table :data="sortedLines" border size="small" class="data-table cs-lines" :row-class-name="rowClass">
+        <el-table-column :label="bt('csCategory')" width="150">
           <template #default="{ row }">
             <el-tag size="small" :type="CATEGORY_TAG[row.category as CostCategory]" disable-transitions>{{ bt(`csCat${row.category}`) }}</el-tag>
+            <el-tag v-if="row.level && inputs.levels.length > 1" size="small" effect="plain" class="cs-level-tag" disable-transitions>{{ hotelLevelLabel(row.level) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('csItem')" min-width="240">
+        <el-table-column :label="bt('csItem')" min-width="250">
           <template #default="{ row }">
             <el-input v-if="row.manual && editable" v-model="row.label" size="small" />
             <span v-else class="bht-cell-main">{{ row.label }}</span>
@@ -67,18 +162,18 @@
             <span v-if="row.warning" class="cs-warning"><el-icon><WarningFilled /></el-icon>{{ row.warning }}</span>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('csQuantity')" width="100" align="right">
+        <el-table-column :label="bt('csQuantity')" width="90" align="right">
           <template #default="{ row }">
             <el-input-number v-if="row.manual && editable" v-model="row.quantity" :min="0" :controls="false" size="small" style="width: 100%" />
             <span v-else>{{ row.quantity }}</span>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('csUnitRate')" width="110" align="right">
+        <el-table-column :label="bt('csUnitRate')" width="100" align="right">
           <template #default="{ row }">
             <span :class="{ 'cs-struck': row.override != null }">{{ money(row.unitRate) }}</span>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('csOverride')" width="120" align="right">
+        <el-table-column :label="bt('csOverride')" width="110" align="right">
           <template #default="{ row }">
             <el-input-number
               :model-value="row.override ?? undefined"
@@ -87,13 +182,13 @@
               :controls="false"
               size="small"
               :disabled="!editable"
-              :placeholder="'-'"
+              placeholder="-"
               style="width: 100%"
               @update:model-value="(v: number | undefined | null) => (row.override = v ?? undefined)"
             />
           </template>
         </el-table-column>
-        <el-table-column :label="bt('csLineTotalUsd')" width="120" align="right">
+        <el-table-column :label="bt('csLineTotalUsd')" width="110" align="right">
           <template #default="{ row }">
             <strong>{{ money(lineTotal(row as CostLine)) }}</strong>
           </template>
@@ -109,46 +204,87 @@
         <el-button link type="primary" icon="Plus" @click="addBlank">{{ bt('csAddLine') }}</el-button>
       </div>
 
+      <!-- Price -->
       <div class="cs-price">
         <el-form label-position="top" :disabled="!editable" class="cs-price-inputs">
           <el-form-item :label="bt('csMargin')">
             <el-input-number v-model="inputs.marginPct" :min="0" :max="200" :precision="1" controls-position="right" />
           </el-form-item>
           <el-form-item :label="bt('csHolidaySurcharge')">
-            <el-input-number v-model="inputs.holidaySurchargePct" :min="0" :max="100" :precision="1" controls-position="right" />
-            <div v-if="holiday.pct" class="bht-cell-sub cs-suggest">
-              {{ bt('csHolidaySuggest', { name: holiday.name || '', pct: holiday.pct }) }}
-              <el-button v-if="editable && inputs.holidaySurchargePct !== holiday.pct" link type="primary" size="small" @click="inputs.holidaySurchargePct = holiday.pct">{{ bt('csUse') }}</el-button>
+            <div class="cs-block">
+              <div class="cs-inline">
+                <el-switch v-model="inputs.holidaySurchargeOn" />
+                <el-input-number v-model="inputs.holidaySurchargePct" :min="0" :max="200" :precision="1" :disabled="!inputs.holidaySurchargeOn" controls-position="right" style="width: 120px" />
+              </div>
+              <div class="bht-cell-sub cs-suggest">{{ bt('csHolidayShare', { holiday: holidayDayCount, days: props.days.length, pct: Math.round(holidayShare * 100) }) }}</div>
             </div>
           </el-form-item>
           <el-form-item :label="bt('csPaymentFee')">
             <el-input-number v-model="inputs.paymentFeePct" :min="0" :max="20" :precision="2" controls-position="right" />
           </el-form-item>
         </el-form>
-        <dl class="cs-result">
-          <dt>{{ bt('csBase') }}</dt>
-          <dd>{{ money(price.base) }} <span class="bht-cell-sub">({{ bt('csPerPersonShort', { v: money(price.base / Math.max(1, inputs.travellers)) }) }})</span></dd>
-          <dt>{{ bt('csMarginAmount') }}</dt>
-          <dd>{{ money(price.margin) }}</dd>
-          <dt>{{ bt('csHolidayAmount') }}</dt>
-          <dd>{{ money(price.holiday) }}</dd>
-          <dt>{{ bt('csFeeAmount') }}</dt>
-          <dd>{{ money(price.paymentFee) }}</dd>
-          <dt class="cs-total">{{ bt('csSuggested') }}</dt>
-          <dd class="cs-total">
-            {{ money(price.total) }}
-            <span class="bht-cell-sub">{{ bt('csPerPersonShort', { v: money(price.perPerson) }) }}</span>
-          </dd>
-        </dl>
+        <el-table :data="priceRows" border size="small" class="data-table cs-price-table">
+          <el-table-column :label="bt('csPriceRow')" min-width="150" prop="label" />
+          <el-table-column v-for="(opt, i) in options" :key="opt.level" :label="hotelLevelLabel(opt.level)" align="right" min-width="130">
+            <template #default="{ row }">
+              <strong v-if="row.strong">{{ money(row.values[i]) }}</strong>
+              <span v-else>{{ money(row.values[i]) }}</span>
+            </template>
+          </el-table-column>
+        </el-table>
+        <div v-if="editable" class="cs-use">
+          <el-button v-for="opt in options" :key="opt.level" size="small" :disabled="!opt.total" @click="usePrice(opt.total)">
+            {{ bt('csUsePriceOf', { level: hotelLevelLabel(opt.level) }) }}
+          </el-button>
+        </div>
+      </div>
+
+      <!-- Price by group size -->
+      <div class="cs-section">
+        <div class="cs-section-head">
+          <strong>{{ bt('csGroupSizes') }}</strong>
+          <el-select v-model="inputs.groupSizes" multiple filterable allow-create default-first-option size="small" style="width: 260px" :disabled="!editable" @change="normalizeSizes">
+            <el-option v-for="n in [1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20]" :key="n" :label="n" :value="n" />
+          </el-select>
+          <span class="bht-cell-sub">{{ bt('csGroupSizesHint') }}</span>
+        </div>
+        <el-table :data="sizeRows" border size="small" class="data-table">
+          <el-table-column :label="bt('csGuests')" width="90" prop="size" />
+          <el-table-column :label="bt('csVehicles')" min-width="160" prop="vehicles" />
+          <el-table-column v-for="(level, i) in inputs.levels" :key="level" :label="bt('csPerGuestLevel', { level: hotelLevelLabel(level) })" align="right" min-width="140">
+            <template #default="{ row }">{{ money(row.perPerson[i]) }}</template>
+          </el-table-column>
+        </el-table>
+      </div>
+
+      <!-- Includes / Not included / Notes -->
+      <div class="cs-section">
+        <div class="cs-section-head">
+          <strong>{{ bt('csTexts') }}</strong>
+          <el-button v-if="editable" link type="primary" icon="Refresh" @click="regenerateTexts">{{ bt('csGenerateTexts') }}</el-button>
+          <el-button v-if="editable" link type="primary" icon="DocumentCopy" @click="copyTexts">{{ bt('csCopyTexts') }}</el-button>
+          <el-button link type="primary" icon="Picture" @click="openOverview">{{ bt('csOverview') }}</el-button>
+        </div>
+        <div class="cs-texts">
+          <el-form-item v-for="key in TEXT_KEYS" :key="key" :label="bt(`csText${key}`)" class="cs-text">
+            <el-input
+              :model-value="(texts[key] || []).join('\n')"
+              type="textarea"
+              :autosize="{ minRows: 4, maxRows: 12 }"
+              :disabled="!editable"
+              @update:model-value="(v: string) => (texts[key] = v.split('\n'))"
+            />
+          </el-form-item>
+        </div>
       </div>
     </div>
     <template #footer>
       <span v-if="quotePrice != null" class="bht-cell-sub cs-current">{{ bt('csCurrentQuotePrice', { v: money(quotePrice) }) }}</span>
-      <el-button v-if="editable" :disabled="!price.total" @click="usePrice">{{ bt('csUsePrice') }}</el-button>
       <el-button v-if="editable" type="primary" :loading="saving" @click="save">{{ bt('csSave') }}</el-button>
       <el-button @click="visible = false">{{ bt('close') }}</el-button>
     </template>
     <resource-picker ref="pickerRef" />
+    <overview-dialog ref="overviewRef" />
   </el-drawer>
 </template>
 
@@ -158,20 +294,31 @@ import {
   CATEGORY_ORDER,
   type CostingDay,
   buildCostLines,
+  changesCity,
   costRowFor,
   dayPlace,
   defaultInputs,
+  groupOf,
+  holidayDays,
   lineTotal,
+  linesForLevel,
   mergeLines,
+  packageCoverage,
+  priceOptions,
+  pricesByGroupSize,
   snapshotRequestFor,
-  suggestHolidaySurcharge,
   suggestPrice,
-  toUsd
+  toUsd,
+  vehiclePlan
 } from '@/api/boxhilltravel_manager/resource/costing';
 import { resourceMockOn } from '@/api/boxhilltravel_manager/resource/mock/resRequest';
-import type { CostCategory, CostLine, CostSheetInputs, CostingSnapshot, ServiceVO } from '@/api/boxhilltravel_manager/resource/types';
+import { generateTexts, overviewRows, routeText } from '@/api/boxhilltravel_manager/resource/quoteTexts';
+import type { CostCategory, CostLine, CostSheetInputs, CostingSnapshot, QuoteTexts, ServiceVO } from '@/api/boxhilltravel_manager/resource/types';
 import modal from '@/plugins/modal';
 import { useBoxhillI18n } from '../../useBoxhillI18n';
+import { useTailorMadeLabels } from '../../enquiry/useTailorMadeLabels';
+import { HOTEL_ONLY_LEVELS } from '../config';
+import OverviewDialog from './OverviewDialog.vue';
 import ResourcePicker from './ResourcePicker.vue';
 
 const props = defineProps<{
@@ -184,53 +331,171 @@ const props = defineProps<{
   endDate?: string;
   editable: boolean;
   quotePrice?: number;
+  /** Proposal title, for the one-page overview */
+  title?: string;
 }>();
-const emit = defineEmits<{ 'use-price': [total: number] }>();
+const emit = defineEmits<{ 'use-price': [total: number]; 'use-texts': [texts: QuoteTexts] }>();
 
 const { bt } = useBoxhillI18n();
+const { hotelLevelLabel } = useTailorMadeLabels();
 const t = (key: string, params?: Record<string, unknown>) => bt(key, params);
 const mockOn = resourceMockOn();
 
 const CATEGORY_TAG: Record<CostCategory, 'primary' | 'success' | 'warning' | 'info' | 'danger'> = {
   HOTEL: 'primary',
-  MEAL: 'success',
+  PACKAGE: 'primary',
+  TRANSFER: 'info',
   VEHICLE: 'info',
   GUIDE: 'warning',
+  TRANSPORT: 'info',
   TICKET: 'danger',
   EXPERIENCE: 'success',
-  TRANSPORT: 'info',
+  MEAL: 'success',
   SERVICE: 'primary',
   OTHER: 'info'
 };
+const TEXT_KEYS = ['includes', 'excludes', 'notes'] as const;
 
 const visible = ref(false);
 const loading = ref(false);
 const saving = ref(false);
 const snapshot = ref<CostingSnapshot>();
 const lines = ref<CostLine[]>([]);
-const inputs = ref<CostSheetInputs>(defaultInputs(2, [], 1));
+const inputs = ref<CostSheetInputs>(defaultInputs(2, []));
+const texts = ref<QuoteTexts>({ includes: [], excludes: [], notes: [] });
+const openPanels = ref<string[]>(['days']);
 const pickerRef = ref<InstanceType<typeof ResourcePicker>>();
+const overviewRef = ref<InstanceType<typeof OverviewDialog>>();
 let manualSeq = 0;
 
 const cards = computed(() => Object.values(snapshot.value?.rateCards || {}));
 const cardNames = computed(() => cards.value.map(card => card.countryName || card.countryId).join(', '));
-const vehicleClasses = computed(() => cards.value[0]?.vehicleClasses || []);
-const holiday = computed(() => suggestHolidaySurcharge(cards.value, props.startDate, props.endDate));
-const price = computed(() => suggestPrice(lines.value, inputs.value));
-const sortedLines = computed(() => lines.value.toSorted((a, b) => CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category)));
+const placeName = (id?: string | number) => (id === undefined ? '-' : snapshot.value?.placeNames[String(id)] || String(id));
+const cardOfPlace = (place?: string | number) => {
+  const country = place === undefined ? undefined : snapshot.value?.cityCountry[String(place)] ?? place;
+  return country === undefined ? undefined : snapshot.value?.rateCards[String(country)];
+};
+const firstCard = computed(() => cardOfPlace(props.days[0] ? dayPlace(props.days[0]) : undefined) || cards.value[0]);
+const vehicleClasses = computed(() => firstCard.value?.vehicleClasses || []);
+const accommodationRule = computed(() => firstCard.value?.rules.guideAccommodationRule || 'AWAY_FROM_HOME');
+const anyRate = (pattern: RegExp) => cards.value.some(card => Object.values(card.rates).some(rates => Object.keys(rates).some(key => pattern.test(key))));
+const hasDriverTip = computed(() => anyRate(/^DRIVER_TIP_/));
+const hasLanguageSurcharge = computed(() => anyRate(/^GUIDE_OTHER_LANGUAGE_DAY$/));
+const hasKmLimit = computed(() => cards.value.some(card => Number(card.rules.vehicleKmPerDay) > 0));
+const tripCities = computed(() => [...new Set(props.days.map(day => dayPlace(day)).filter(id => id !== undefined).map(String))].map(id => ({ id, name: placeName(id) })));
+const holidayList = computed(() => (snapshot.value ? holidayDays(props.days, snapshot.value) : []));
+const holidayDayCount = computed(() => holidayList.value.length);
+const coverage = computed(() => (snapshot.value ? packageCoverage(props.days, snapshot.value) : new Map()));
 const money = (v?: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }).format(Number(v || 0));
 const rowClass = ({ row }: { row: CostLine }) => (row.warning ? 'cs-row-warning' : '');
-const summary = ({ columns }: { columns: any[] }) => columns.map((_c, i) => (i === 1 ? bt('csBaseTotal') : i === 5 ? money(price.value.base) : ''));
+const sortedLines = computed(() =>
+  lines.value.toSorted((a, b) => CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category) || inputs.value.levels.indexOf(a.level || '') - inputs.value.levels.indexOf(b.level || ''))
+);
 
+/* ---------- per day ---------- */
+const holidayName = (day: CostingDay) => {
+  if (!holidayList.value.includes(day)) return '';
+  const date = String(day.dayDate).slice(0, 10);
+  return cardOfPlace(dayPlace(day))?.holidays.find(h => h.dateFrom <= date && date <= h.dateTo)?.name || bt('csHolidayCol');
+};
+const dayRows = computed(() =>
+  props.days.map(day => ({
+    day,
+    city: placeName(dayPlace(day)),
+    from: placeName(day.fromDestinationId),
+    change: changesCity(day),
+    holiday: holidayName(day),
+    covered: coverage.value.get(day.dayNumber)?.name,
+    input: inputs.value.days?.[String(day.dayNumber)] || {}
+  }))
+);
+const unconfirmedCityChanges = computed(() => dayRows.value.filter(row => row.change && row.input.bothCities === undefined).length);
+const dayTotals = computed(() => {
+  const all = Object.values(inputs.value.days || {});
+  const sum = (key: 'vehicleOvertimeHours' | 'guideOvertimeHours' | 'extraKm' | 'transfers') => all.reduce((n, d) => n + (Number(d[key]) || 0), 0);
+  return { transfer: all.filter(d => d.transferOnly).length, transfers: sum('transfers'), vehicle: sum('vehicleOvertimeHours'), guide: sum('guideOvertimeHours'), km: sum('extraKm'), holiday: holidayDayCount.value };
+});
+const setDay = (day: CostingDay, key: string, value: unknown) => {
+  const id = String(day.dayNumber);
+  inputs.value.days = { ...inputs.value.days, [id]: { ...inputs.value.days?.[id], [key]: value } };
+};
+
+/* ---------- levels ---------- */
+const setLevels = (value: unknown) => {
+  const chosen = (value as string[]).filter(level => level !== inputs.value.levels[0]);
+  inputs.value.levels = [inputs.value.levels[0], ...HOTEL_ONLY_LEVELS.filter(level => chosen.includes(level))];
+};
+const hotelsFor = (level: string, cityId: string) =>
+  (snapshot.value?.resources || []).filter(r => r.type === 'HOTEL' && r.record.hotelLevel === level && String(r.record.cityId) === cityId).map(r => r.record);
+const setLevelHotel = (level: string, cityId: string, hotelId?: string | number) => {
+  const current = { ...inputs.value.levelHotels };
+  current[level] = { ...current[level] };
+  if (hotelId) current[level][cityId] = hotelId;
+  else delete current[level][cityId];
+  inputs.value.levelHotels = current;
+};
+
+/** What the sheet chose (first day's group), shown under the vehicle switch */
+const autoPlan = computed(() => {
+  const place = props.days[0] ? dayPlace(props.days[0]) : undefined;
+  const card = firstCard.value;
+  if (!card) return '';
+  const plan = vehiclePlan(card, groupOf(card, place), inputs.value.travellers, inputs.value.vehicleClass, inputs.value.vehicleCount);
+  const text = plan.vehicles.map(v => `${v.count} × ${v.cls.label}`).join(' + ');
+  const prefix = inputs.value.vehicleClass ? bt('csVehicleChosen', { text }) : bt('csVehicleAuto', { text, guests: inputs.value.travellers });
+  if (!plan.note) return prefix;
+  return plan.note.key === 'csSeveralVehicles' ? `${prefix} · ${bt('csAboveLargest')}` : `${prefix} · ${bt(plan.note.key, plan.note.params)}`;
+});
+
+/* ---------- price ---------- */
+const priceOpts = computed(() => ({ holidayDays: holidayDayCount.value, serviceDays: props.days.length, sellPriceStep: firstCard.value?.rules.sellPriceStep }));
+const options = computed(() => priceOptions(lines.value, inputs.value, priceOpts.value));
+const holidayShare = computed(() => suggestPrice([], inputs.value, priceOpts.value).holidayShare);
+const priceRows = computed(() => {
+  const details = inputs.value.levels.map(level => suggestPrice(linesForLevel(lines.value, level, inputs.value.levels), inputs.value, priceOpts.value));
+  const travellers = Math.max(1, inputs.value.travellers);
+  return [
+    { label: bt('csBase'), values: details.map(d => d.base) },
+    { label: bt('csBasePerGuest'), values: details.map(d => d.base / travellers) },
+    { label: bt('csMarginAmount'), values: details.map(d => d.margin) },
+    { label: bt('csHolidayAmount'), values: details.map(d => d.holiday) },
+    { label: bt('csFeeAmount'), values: details.map(d => d.paymentFee) },
+    { label: bt('csPerGuest'), values: details.map(d => d.perPerson), strong: true },
+    { label: bt('csForGroup', { n: travellers }), values: details.map(d => d.total), strong: true }
+  ];
+});
+const costingInput = () => ({ days: props.days, tripHotelLevel: props.hotelLevel, inputs: inputs.value });
+const sizeRows = computed(() => {
+  if (!snapshot.value) return [];
+  const place = props.days[0] ? dayPlace(props.days[0]) : undefined;
+  return pricesByGroupSize(costingInput(), snapshot.value, lines.value, priceOpts.value, t).map(row => ({
+    size: row.size,
+    vehicles: inputs.value.withVehicle
+      ? vehiclePlan(firstCard.value, groupOf(firstCard.value, place), row.size)
+          .vehicles.map(v => `${v.count} × ${v.cls.label}`)
+          .join(' + ')
+      : '-',
+    perPerson: row.options.map(o => o.perPerson)
+  }));
+});
+const normalizeSizes = (value: Array<string | number>) => {
+  inputs.value.groupSizes = [...new Set(value.map(Number).filter(n => Number.isFinite(n) && n > 0 && n < 100))].toSorted((a, b) => a - b);
+};
+
+/* ---------- build ---------- */
 const rebuild = () => {
   if (!snapshot.value) return;
-  const fresh = buildCostLines({ days: props.days, tripHotelLevel: props.hotelLevel, inputs: inputs.value }, snapshot.value, t);
+  const fresh = buildCostLines(costingInput(), snapshot.value, t);
   lines.value = mergeLines(fresh, lines.value);
 };
 watch(inputs, rebuild, { deep: true });
 
 const takeSnapshot = async () => {
   snapshot.value = (await getCostingSnapshot(snapshotRequestFor(props.days))).data;
+};
+
+const regenerateTexts = () => {
+  if (snapshot.value) texts.value = generateTexts(costingInput(), lines.value, snapshot.value, t);
 };
 
 /** Opens the sheet: the saved one (its frozen rates), or a new one with today's rates */
@@ -243,15 +508,17 @@ const open = async () => {
     if (saved) {
       snapshot.value = saved.snapshot;
       lines.value = saved.lines;
-      inputs.value = { ...saved.inputs };
+      inputs.value = { ...defaultInputs(saved.inputs.travellers, cards.value), ...saved.inputs };
+      rebuild();
+      if (saved.texts) texts.value = saved.texts;
+      else regenerateTexts();
     } else {
       await takeSnapshot();
       const travellers = Math.max(1, Number(props.adults || 0) + Number(props.children || 0));
-      const cities = new Set(props.days.map(day => String(dayPlace(day) ?? '')).filter(Boolean));
-      inputs.value = defaultInputs(travellers, Object.values(snapshot.value?.rateCards || {}), cities.size);
-      inputs.value.holidaySurchargePct = holiday.value.pct;
+      inputs.value = defaultInputs(travellers, firstCard.value ? [firstCard.value] : [], props.days, snapshot.value, props.hotelLevel);
+      rebuild();
+      regenerateTexts();
     }
-    rebuild();
   } finally {
     loading.value = false;
   }
@@ -300,16 +567,67 @@ const addService = () => {
   });
 };
 
-const usePrice = () => {
-  emit('use-price', price.value.total);
-  modal.msgSuccess(bt('csPriceCopied', { v: money(price.value.total) }));
+const usePrice = (total: number) => {
+  emit('use-price', total);
+  modal.msgSuccess(bt('csPriceCopied', { v: money(total) }));
+};
+
+const cleanTexts = (): QuoteTexts => ({
+  includes: texts.value.includes.map(s => s.trim()).filter(Boolean),
+  excludes: texts.value.excludes.map(s => s.trim()).filter(Boolean),
+  notes: texts.value.notes.map(s => s.trim()).filter(Boolean)
+});
+const copyTexts = () => {
+  emit('use-texts', cleanTexts());
+  modal.msgSuccess(bt('csTextsCopied'));
+};
+
+const openOverview = () => {
+  if (!snapshot.value) return;
+  const levels = inputs.value.levels;
+  const input = costingInput();
+  const generic = {
+    TRANSFER: bt('ovTransfer'),
+    CAR: bt('ovCar'),
+    GUIDE: inputs.value.otherLanguageGuide ? bt('ovGuideOther') : bt('ovGuide'),
+    MEALS: bt('ovMeals'),
+    OTHER: bt('ovOther')
+  };
+  const rows = overviewRows(lines.value, levels, options.value, input, snapshot.value, generic).map(row => ({ ...row, label: bt(`csGroup${row.group}`) }));
+  const totals: Record<string, { perPerson: number; total: number }> = {};
+  options.value.forEach(o => (totals[o.level] = { perPerson: o.perPerson, total: o.total }));
+  const nights = Math.max(0, props.days.length - 1);
+  overviewRef.value?.open({
+    title: props.title || bt('csOverview'),
+    route: routeText(input, snapshot.value),
+    days: props.days.length,
+    nights,
+    guests: inputs.value.travellers,
+    levels: levels.map(code => ({ code, label: hotelLevelLabel(code) })),
+    rows,
+    totals,
+    texts: cleanTexts(),
+    l: {
+      daysNights: bt('ovDaysNights', { days: props.days.length, nights }),
+      privateTour: bt('ovPrivateTour'),
+      guests: bt('ovGuests', { n: inputs.value.travellers }),
+      category: bt('ovCategory'),
+      days: bt('ovDays'),
+      details: bt('ovDetails'),
+      perGuest: bt('ovPerGuest'),
+      forGroup: bt('ovForGroup', { n: inputs.value.travellers }),
+      includes: bt('csTextincludes'),
+      excludes: bt('csTextexcludes'),
+      notes: bt('csTextnotes')
+    }
+  });
 };
 
 const save = async () => {
   if (!props.versionId || !snapshot.value) return;
   saving.value = true;
   try {
-    await saveCostSheet(props.versionId, { inputs: inputs.value, lines: lines.value, snapshot: snapshot.value });
+    await saveCostSheet(props.versionId, { inputs: inputs.value, lines: lines.value, snapshot: snapshot.value, priceOptions: options.value, texts: cleanTexts() });
     modal.msgSuccess(bt('csSaved'));
   } finally {
     saving.value = false;
@@ -338,11 +656,51 @@ defineExpose({ open });
   gap: 0 14px;
 }
 
+.cs-span-2 {
+  grid-column: span 2;
+}
+
+.cs-span-3 {
+  grid-column: span 3;
+}
+
+.cs-block {
+  width: 100%;
+}
+
 .cs-inline {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.cs-plan {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.cs-level-hotels {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 6px;
+}
+
+.cs-days {
+  margin-bottom: 12px;
+}
+
+.cs-days-title {
+  margin-right: 10px;
+  font-weight: 500;
+}
+
+.cs-title-tag {
+  margin-left: 10px;
 }
 
 .cs-warning {
@@ -358,6 +716,10 @@ defineExpose({ open });
   color: var(--el-text-color-placeholder);
 }
 
+.cs-level-tag {
+  margin-left: 4px;
+}
+
 .cs-lines :deep(.cs-row-warning) {
   --el-table-tr-bg-color: var(--el-color-warning-light-9);
 }
@@ -367,9 +729,6 @@ defineExpose({ open });
 }
 
 .cs-price {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 360px;
-  gap: 20px;
   padding: 14px;
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 6px;
@@ -382,30 +741,36 @@ defineExpose({ open });
   gap: 0 14px;
 }
 
+.cs-use {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
 .cs-suggest {
   margin-top: 4px;
 }
 
-.cs-result {
+.cs-section {
+  margin-top: 16px;
+}
+
+.cs-section-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+.cs-texts {
   display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 6px 14px;
-  margin: 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 14px;
 }
 
-.cs-result dt {
-  color: var(--el-text-color-secondary);
-}
-
-.cs-result dd {
-  margin: 0;
-  text-align: right;
-}
-
-.cs-total {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--el-color-primary);
+.cs-text {
+  display: block;
 }
 
 .cs-current {
@@ -414,8 +779,8 @@ defineExpose({ open });
 
 @media (max-width: 900px) {
   .cs-inputs,
-  .cs-price,
-  .cs-price-inputs {
+  .cs-price-inputs,
+  .cs-texts {
     grid-template-columns: minmax(0, 1fr);
   }
 }

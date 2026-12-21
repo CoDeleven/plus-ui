@@ -372,7 +372,9 @@
       :end-date="form.endDate"
       :editable="editable"
       :quote-price="form.totalPrice"
+      :title="proposal?.title"
       @use-price="(total: number) => (form.totalPrice = total)"
+      @use-texts="(texts: QuoteTexts) => ((form.inclusions = texts.includes), (form.exclusions = texts.excludes))"
     />
   </div>
 </template>
@@ -407,6 +409,7 @@ import EditableList from './components/EditableList.vue';
 import ProposalDays from './components/ProposalDays.vue';
 import CostSheetDrawer from '../resource_library/components/CostSheetDrawer.vue';
 import { COST_PERMISSION } from '../resource_library/config';
+import type { QuoteTexts } from '@/api/boxhilltravel_manager/resource/types';
 import ProposalPreview from './components/ProposalPreview.vue';
 import {
   DEFAULT_DEPOSIT_PER_PERSON,

@@ -74,6 +74,7 @@ export const MENU_GROUPS: MenuGroup[] = [
     icon: 'component',
     pages: [
       'boxhilltravel_manager/resource_hotel',
+      'boxhilltravel_manager/resource_package',
       'boxhilltravel_manager/resource_sight',
       'boxhilltravel_manager/resource_experience',
       'boxhilltravel_manager/resource_restaurant',

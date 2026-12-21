@@ -4,7 +4,7 @@
  * multiples of 11 or round test values chosen to look nothing like real supplier rates. Real rates
  * are entered as data in the admin.
  */
-import type { ExperienceVO, GuideVO, HotelVO, RateCardVO, ResourceCostVO, RestaurantVO, ServiceVO, SightVO, TransportVO, VehicleVO } from '../types';
+import type { ExperienceVO, GuideVO, HotelVO, PackageVO, RateCardVO, ResourceCostVO, RestaurantVO, ServiceVO, SightVO, TransportVO, VehicleVO } from '../types';
 
 /** Countries and cities the demo records use (ids match the tailor-made mock where they overlap) */
 export const MOCK_DESTINATIONS: Array<{ id: number; name: string; level: 2 | 3; parentId?: number }> = [
@@ -15,9 +15,17 @@ export const MOCK_DESTINATIONS: Array<{ id: number; name: string; level: 2 | 3; 
   { id: 2103, name: 'Shanghai', level: 3, parentId: 101 },
   { id: 2104, name: 'Guilin', level: 3, parentId: 101 },
   { id: 2105, name: 'Chengdu', level: 3, parentId: 101 },
+  { id: 2106, name: 'Chongqing', level: 3, parentId: 101 },
+  { id: 2107, name: 'Yichang', level: 3, parentId: 101 },
   { id: 2001, name: 'Tokyo', level: 3, parentId: 102 },
   { id: 2002, name: 'Kyoto', level: 3, parentId: 102 },
-  { id: 2003, name: 'Osaka', level: 3, parentId: 102 }
+  { id: 2003, name: 'Osaka', level: 3, parentId: 102 },
+  { id: 103, name: 'Vietnam', level: 2 },
+  { id: 2201, name: 'Hanoi', level: 3, parentId: 103 },
+  { id: 2202, name: 'Ha Long', level: 3, parentId: 103 },
+  { id: 2203, name: 'Hoi An', level: 3, parentId: 103 },
+  { id: 2204, name: 'Da Nang', level: 3, parentId: 103 },
+  { id: 2205, name: 'Ho Chi Minh City', level: 3, parentId: 103 }
 ];
 
 /** Demo pictures: made-up OSS ids */
@@ -299,6 +307,29 @@ export const seedSights = (): SightVO[] => [
   },
   {
     ...base,
+    id: 413,
+    name: 'Ha Long Bay cruise route',
+    countryId: 103,
+    cityId: 2202,
+    images: pics(9037),
+    description: 'Limestone islands and caves on a day cruise through the bay.',
+    tip: 'The boat is booked separately from the bay ticket.',
+    durationText: 'Full day',
+    useCount: 3
+  },
+  {
+    ...base,
+    id: 414,
+    name: 'Hoi An Ancient Town',
+    countryId: 103,
+    cityId: 2203,
+    images: pics(9038),
+    description: 'Lantern-lit lanes, assembly halls and the Japanese Covered Bridge.',
+    durationText: 'Half day',
+    useCount: 2
+  },
+  {
+    ...base,
     id: 408,
     name: 'Fushimi Inari Shrine',
     countryId: 102,
@@ -420,7 +451,44 @@ export const seedExperiences = (): ExperienceVO[] => [
 
 /** Cost rows by "TYPE:id" */
 const HOTEL_TYPE: Record<number, string> = { 301: 'BOUTIQUE', 302: 'CITY', 303: 'CITY', 304: 'HERITAGE', 305: 'GUESTHOUSE', 306: 'CITY', 307: 'CITY', 308: 'RYOKAN' };
-export const seedHotels = (): HotelVO[] => baseHotels().map(h => ({ ...h, hotelType: HOTEL_TYPE[Number(h.id)] }));
+const VIETNAM_HOTELS: HotelVO[] = [
+  { ...base, id: 309, name: 'Old Quarter Boutique Hotel', countryId: 103, cityId: 2201, hotelLevel: 'SUPERIOR_4', hotelType: 'BOUTIQUE', breakfastIncluded: true, intro: 'Small hotel a short walk from Hoan Kiem Lake.', images: pics(9039), useCount: 2, roomTypes: [{ id: 3091, name: 'Deluxe Double', maxOccupancy: 2, sortOrder: 0 }] },
+  { ...base, id: 310, name: 'Lakeside Grand Hanoi', countryId: 103, cityId: 2201, hotelLevel: 'DELUXE_5', hotelType: 'CITY', breakfastIncluded: true, intro: 'Five-star hotel by West Lake.', images: pics(9040), useCount: 1, roomTypes: [{ id: 3101, name: 'Grand Room', maxOccupancy: 2, sortOrder: 0 }] },
+  { ...base, id: 311, name: 'Bay View Hotel', countryId: 103, cityId: 2202, hotelLevel: 'SUPERIOR_4', hotelType: 'CITY', breakfastIncluded: true, images: pics(9041), useCount: 1, roomTypes: [{ id: 3111, name: 'Bay View Double', maxOccupancy: 2, sortOrder: 0 }] },
+  { ...base, id: 312, name: 'Riverside Resort Hoi An', countryId: 103, cityId: 2203, hotelLevel: 'DELUXE_5', hotelType: 'RESORT', breakfastIncluded: true, images: pics(9042), useCount: 1, roomTypes: [{ id: 3121, name: 'Garden Villa', maxOccupancy: 2, sortOrder: 0 }] }
+];
+export const seedHotels = (): HotelVO[] => [...baseHotels().map(h => ({ ...h, hotelType: HOTEL_TYPE[Number(h.id)] })), ...VIETNAM_HOTELS];
+
+export const seedPackages = (): PackageVO[] => [
+  {
+    ...base,
+    id: 1101,
+    name: 'Yangtze River cruise, Three Gorges',
+    nameLocal: '长江三峡游轮',
+    countryId: 101,
+    cityId: 2106,
+    nights: 3,
+    coversMeals: true,
+    cabinText: 'Balcony cabin',
+    description: 'All meals on board, shore excursions to the Shibaozhai Pagoda and the Three Gorges Dam.',
+    tip: 'Boarding is in the evening; dinner on the first night is served on board.',
+    images: pics(9043),
+    useCount: 2
+  },
+  {
+    ...base,
+    id: 1102,
+    name: 'Ha Long Bay overnight cruise',
+    countryId: 103,
+    cityId: 2202,
+    nights: 1,
+    coversMeals: true,
+    cabinText: 'Deluxe cabin',
+    description: 'Lunch, dinner and breakfast on board, kayaking and a cave visit.',
+    images: pics(9044),
+    useCount: 1
+  }
+];
 
 export const seedRestaurants = (): RestaurantVO[] => [
   { ...base, id: 601, name: 'Courtyard duck house', nameLocal: '四合院烤鸭馆', countryId: 101, cityId: 2101, cuisine: 'Peking duck', mealTypes: 'LUNCH,DINNER', address: 'Near Qianmen', description: 'Duck carved at the table in a quiet courtyard.', images: pics(9032), useCount: 6 },
@@ -443,6 +511,10 @@ export const seedTransports = (): TransportVO[] => [
   { ...base, id: 901, name: "Beijing → Xi'an", countryId: 101, cityId: 2101, toCityId: 2102, mode: 'TRAIN', className: 'Second class', typicalNumber: 'G87', durationText: 'About 4.5 hours', distanceKm: 1100, images: '', useCount: 8 },
   { ...base, id: 902, name: "Xi'an → Shanghai", countryId: 101, cityId: 2102, toCityId: 2103, mode: 'FLIGHT', className: 'Economy', durationText: 'About 2.5 hours', distanceKm: 1400, images: '', useCount: 5 },
   { ...base, id: 903, name: 'Tokyo → Kyoto', countryId: 102, cityId: 2001, toCityId: 2002, mode: 'TRAIN', className: 'Reserved seats', typicalNumber: 'Nozomi', durationText: 'About 2 hours 15 minutes', distanceKm: 450, images: '', useCount: 4 },
+  { ...base, id: 905, name: 'Hanoi → Ha Long', countryId: 103, cityId: 2201, toCityId: 2202, mode: 'CAR', durationText: 'About 2.5 hours', distanceKm: 170, images: '', useCount: 3 },
+  { ...base, id: 906, name: 'Ha Long → Hanoi', countryId: 103, cityId: 2202, toCityId: 2201, mode: 'CAR', durationText: 'About 2.5 hours', distanceKm: 170, images: '', useCount: 3 },
+  { ...base, id: 907, name: 'Hanoi → Da Nang', countryId: 103, cityId: 2201, toCityId: 2204, mode: 'FLIGHT', className: 'Flexible economy', durationText: 'About 1 hour 20 minutes', distanceKm: 760, images: '', useCount: 2 },
+  { ...base, id: 908, name: 'Da Nang → Hoi An', countryId: 103, cityId: 2204, toCityId: 2203, mode: 'CAR', durationText: 'About 45 minutes', distanceKm: 30, images: '', useCount: 2 },
   { ...base, id: 904, name: 'Kyoto → Osaka', countryId: 102, cityId: 2002, toCityId: 2003, mode: 'CAR', durationText: 'About 1 hour', distanceKm: 55, images: '', useCount: 2 }
 ];
 
@@ -492,75 +564,180 @@ export const seedCosts = (): Record<string, ResourceCostVO[]> => ({
   'TRANSPORT:901': [{ id: 15, kind: 'FARE', label: 'Second class', unit: 'PER_PERSON', costAdult: 550, currency: 'CNY', source: 'Demo timetable', checkedOn: '2026-12-01' }],
   'TRANSPORT:902': [{ id: 16, kind: 'FARE', label: 'Economy full fare', unit: 'PER_PERSON', costAdult: 1100, currency: 'CNY', source: 'Demo airline', checkedOn: '2026-12-01' }],
   'TRANSPORT:903': [{ id: 17, kind: 'FARE', label: 'Reserved seat', unit: 'PER_PERSON', costAdult: 11000, currency: 'JPY', source: 'Demo timetable', checkedOn: '2026-12-01' }],
+  'SIGHT:413': [{ id: 20, kind: 'TICKET', label: 'Peak adult', unit: 'PER_PERSON', costAdult: 220000, currency: 'VND', source: 'https://example.org/bay-ticket', checkedOn: '2026-12-01' }],
+  'TRANSPORT:907': [{ id: 21, kind: 'FARE', label: 'Flexible economy', unit: 'PER_PERSON', costAdult: 2200000, currency: 'VND', source: 'Demo airline', checkedOn: '2026-12-01' }],
+  'HOTEL:309': [{ id: 22, kind: 'ROOM', roomTypeId: 3091, label: 'Standard', unit: 'PER_ROOM_NIGHT', costAdult: 66, currency: 'USD' }],
+  'HOTEL:310': [{ id: 23, kind: 'ROOM', roomTypeId: 3101, label: 'Standard', unit: 'PER_ROOM_NIGHT', costAdult: 2640000, currency: 'VND' }],
+  'HOTEL:312': [{ id: 24, kind: 'ROOM', roomTypeId: 3121, label: 'Standard', unit: 'PER_ROOM_NIGHT', costAdult: 121, currency: 'USD' }],
+  'PACKAGE:1101': [
+    { id: 25, kind: 'CABIN', level: 'SUPERIOR_4', label: 'Standard balcony', unit: 'PER_PERSON', costAdult: 3300, currency: 'CNY', source: 'Demo cruise line', checkedOn: '2026-12-01' },
+    { id: 26, kind: 'CABIN', level: 'DELUXE_5', label: 'Executive suite', unit: 'PER_PERSON', costAdult: 5500, currency: 'CNY', source: 'Demo cruise line', checkedOn: '2026-12-01' }
+  ],
+  'PACKAGE:1102': [
+    { id: 27, kind: 'CABIN', level: 'SUPERIOR_4', label: 'Deluxe cabin', unit: 'PER_PERSON', costAdult: 2200000, currency: 'VND' },
+    { id: 28, kind: 'CABIN', level: 'DELUXE_5', label: 'Suite', unit: 'PER_PERSON', costAdult: 3300000, currency: 'VND' }
+  ],
   'SERVICE:1003': [{ id: 18, kind: 'PRICE', label: 'eSIM', unit: 'PER_PERSON', costAdult: 11, currency: 'USD' }],
   'SERVICE:1005': [{ id: 19, kind: 'PRICE', label: 'Per day', unit: 'PER_DAY', costAdult: 22, currency: 'USD' }]
 });
 
-/** FAKE demo rate cards (see the note at the top of this file). 1 USD = 10 CNY / 100 JPY are test values. */
+/** China 2027 public holidays: State Council notice 国办发明电〔2026〕10号 (5 Nov 2026), gov.cn. Dates are public, not rates. */
+const CHINA_2027 = [
+  { name: 'New Year 元旦', dateFrom: '2027-01-01', dateTo: '2027-01-03' },
+  { name: 'Spring Festival 春节', dateFrom: '2027-02-05', dateTo: '2027-02-13', note: 'Make-up working days 31 Jan and 14 Feb' },
+  { name: 'Qingming 清明节', dateFrom: '2027-04-03', dateTo: '2027-04-05' },
+  { name: 'Labour Day 劳动节', dateFrom: '2027-05-01', dateTo: '2027-05-05', note: 'Make-up working day 8 May' },
+  { name: 'Dragon Boat 端午节', dateFrom: '2027-06-09', dateTo: '2027-06-09' },
+  { name: 'Mid-Autumn 中秋节', dateFrom: '2027-09-15', dateTo: '2027-09-15' },
+  { name: 'National Day 国庆节', dateFrom: '2027-10-01', dateTo: '2027-10-07', note: 'Make-up working days 26 Sep and 9 Oct' }
+].map(h => ({ ...h, confirmed: true, note: [h.note, 'gov.cn 国办发明电〔2026〕10号'].filter(Boolean).join(' · ') }));
+
+/** Vietnam 2027 public holidays (owner's notes); expected dates are marked to confirm */
+const VIETNAM_2027 = [
+  { name: 'New Year', dateFrom: '2027-01-01', dateTo: '2027-01-03', confirmed: false },
+  { name: 'Tet', dateFrom: '2027-02-04', dateTo: '2027-02-10', confirmed: true },
+  { name: 'Hung Kings', dateFrom: '2027-04-16', dateTo: '2027-04-18', confirmed: false },
+  { name: 'Reunification / Labour Day', dateFrom: '2027-04-30', dateTo: '2027-05-03', confirmed: false },
+  { name: 'War Invalids and Martyrs Day', dateFrom: '2027-07-27', dateTo: '2027-07-27', confirmed: true },
+  { name: 'National Day', dateFrom: '2027-09-02', dateTo: '2027-09-05', confirmed: true },
+  { name: 'Vietnam Culture Day', dateFrom: '2027-11-24', dateTo: '2027-11-24', confirmed: false }
+].map(h => ({ ...h, note: h.confirmed ? undefined : 'Expected date: check the official notice' }));
+
+/**
+ * FAKE demo rate cards (see the note at the top of this file): every amount, exchange rate and
+ * step below is a test value. Holiday dates and vehicle sizes are not rates.
+ */
 export const seedRateCards = (): RateCardVO[] => {
-  const steps = { ACCOMMODATION: 5, MEAL: 1, VEHICLE: 1, GUIDE: 1, TRANSPORT: 1, PUBLIC_TRANSPORT: 1, HOURLY: 1, TICKET: 1, OTHER: 1 };
-  const classes = [
-    { code: '5', label: '5 seats', maxGuests: 2 },
-    { code: '7', label: '7 seats', maxGuests: 4 },
-    { code: '19', label: '19 seats', maxGuests: 12 }
-  ];
-  const rates = (k: number) => ({
-    MEAL_PP: Math.round(11 * k),
-    HOTEL_STANDARD_3: Math.round(77 * k),
-    HOTEL_SUPERIOR_4: Math.round(99 * k),
-    HOTEL_DELUXE_5: Math.round(132 * k),
-    VEHICLE_5: Math.round(99 * k),
-    VEHICLE_7: Math.round(132 * k),
-    VEHICLE_19: Math.round(198 * k),
-    VEHICLE_OVERTIME_HOUR: 11,
-    GUIDE_DAY: Math.round(121 * k),
-    GUIDE_OVERTIME_HOUR: 11,
-    GUIDE_ACCOMMODATION_NIGHT: Math.round(37 * k),
-    GUIDE_MEAL_ALLOWANCE: 3,
-    PUBLIC_TRANSPORT_PP_DAY: 3,
-    GUIDE_NO_VEHICLE_DAY: 11
-  });
-  const rules = { steps, ticketMinimum: 3, childrenPayAdultTickets: true, flightFareFactor: 0.8, vehicleHoursPerDay: 8, guideHoursPerDay: 8, guideAccommodationMinKm: 80, guideMealsPerDay: 2, intercityMinKm: 80 };
-  return [
-    {
-      id: 1,
-      countryId: 101,
-      currency: 'CNY',
-      exchangeRates: { CNY: 10 },
-      rules,
-      cityGroups: [
-        { code: 'A', name: 'Big cities (demo)', cityIds: [2101, 2103], cityNames: ['Beijing', 'Shanghai'] },
-        { code: 'B', name: 'Other cities', cityIds: [], cityNames: [], isDefault: true }
-      ],
-      vehicleClasses: classes,
-      rates: { A: rates(1.1), B: rates(1) },
-      holidays: [{ name: 'Golden Week (demo)', dateFrom: '2027-10-01', dateTo: '2027-10-07', surchargePct: 11 }],
-      defaultMarginPct: 22,
-      defaultPaymentFeePct: 3.3,
-      status: 1,
-      note: 'Demo card: every number is fake.',
-      updateTime: '2026-12-20 10:15:00',
-      updateByName: 'Admin'
+  const china: RateCardVO = {
+    id: 1,
+    countryId: 101,
+    currency: 'CNY',
+    exchangeRates: { CNY: 10 },
+    rules: {
+      steps: { ACCOMMODATION: 5, MEAL: 1, VEHICLE: 1, GUIDE: 1, TRANSPORT: 1, PUBLIC_TRANSPORT: 1, HOURLY: 1, TICKET: 1, OTHER: 1 },
+      ticketMinimum: 3,
+      childrenPayAdultTickets: true,
+      flightFareFactor: 0.8,
+      vehicleHoursPerDay: 8,
+      guideHoursPerDay: 8,
+      guideAccommodationRule: 'AWAY_FROM_HOME',
+      guideMealsPerDay: 2,
+      intercityMinKm: 80,
+      driverTipDefault: false,
+      holidaySurchargePct: 30,
+      sellPriceStep: 10
     },
-    {
-      id: 2,
-      countryId: 102,
-      currency: 'JPY',
-      exchangeRates: { JPY: 100 },
-      rules,
-      cityGroups: [
-        { code: 'A', name: 'Tokyo and Kyoto (demo)', cityIds: [2001, 2002], cityNames: ['Tokyo', 'Kyoto'] },
-        { code: 'B', name: 'Other cities', cityIds: [], cityNames: [], isDefault: true }
-      ],
-      vehicleClasses: classes,
-      rates: { A: rates(1.2), B: rates(1) },
-      holidays: [{ name: 'Cherry blossom (demo)', dateFrom: '2027-03-25', dateTo: '2027-04-10', surchargePct: 11 }],
-      defaultMarginPct: 22,
-      defaultPaymentFeePct: 3.3,
-      status: 1,
-      note: 'Demo card: every number is fake.',
-      updateTime: '2026-12-20 10:15:00',
-      updateByName: 'Admin'
-    }
-  ];
+    cityGroups: [
+      { code: 'A', name: 'Big cities (demo)', cityIds: [2101, 2103], cityNames: ['Beijing', 'Shanghai'] },
+      { code: 'B', name: 'Other cities', cityIds: [], cityNames: [], isDefault: true }
+    ],
+    vehicleClasses: [
+      { code: '5', label: '5 seats', maxGuests: 2 },
+      { code: '7', label: '7 seats', maxGuests: 4 },
+      { code: '19', label: '19 seats', maxGuests: 12 }
+    ],
+    rates: {
+      A: { MEAL_PP: 12, HOTEL_STANDARD_3: 85, HOTEL_SUPERIOR_4: 109, HOTEL_DELUXE_5: 145, VEHICLE_5: 109, VEHICLE_7: 145, VEHICLE_19: 218, VEHICLE_OVERTIME_HOUR: 11, GUIDE_DAY: 133, GUIDE_OVERTIME_HOUR: 11, GUIDE_ACCOMMODATION_NIGHT: 41, GUIDE_MEAL_ALLOWANCE: 3, PUBLIC_TRANSPORT_PP_DAY: 3, GUIDE_NO_VEHICLE_DAY: 11 },
+      B: { MEAL_PP: 11, HOTEL_STANDARD_3: 77, HOTEL_SUPERIOR_4: 99, HOTEL_DELUXE_5: 132, VEHICLE_5: 99, VEHICLE_7: 132, VEHICLE_19: 198, VEHICLE_OVERTIME_HOUR: 11, GUIDE_DAY: 121, GUIDE_OVERTIME_HOUR: 11, GUIDE_ACCOMMODATION_NIGHT: 37, GUIDE_MEAL_ALLOWANCE: 3, PUBLIC_TRANSPORT_PP_DAY: 3, GUIDE_NO_VEHICLE_DAY: 11 }
+    },
+    holidays: CHINA_2027,
+    defaultMarginPct: 22,
+    defaultPaymentFeePct: 3.3,
+    status: 1,
+    note: 'Demo card: every amount is fake. Holiday dates are the official 2027 dates.',
+    updateTime: '2026-12-21 10:15:00',
+    updateByName: 'Admin'
+  };
+  const japan: RateCardVO = {
+    ...JSON.parse(JSON.stringify(china)),
+    id: 2,
+    countryId: 102,
+    currency: 'JPY',
+    exchangeRates: { JPY: 100 },
+    rules: { ...china.rules, holidaySurchargePct: 0 },
+    cityGroups: [
+      { code: 'A', name: 'Tokyo and Kyoto (demo)', cityIds: [2001, 2002], cityNames: ['Tokyo', 'Kyoto'] },
+      { code: 'B', name: 'Other cities', cityIds: [], cityNames: [], isDefault: true }
+    ],
+    holidays: [{ name: 'Golden Week (demo)', dateFrom: '2027-04-29', dateTo: '2027-05-05', confirmed: false, note: 'Demo period' }],
+    note: 'Demo card: every number is fake.'
+  };
+  const vietnamRates = (k: number) => ({
+    MEAL_PP: 9,
+    HOTEL_STANDARD_3: 33,
+    HOTEL_SUPERIOR_4: Math.round(55 * k),
+    HOTEL_DELUXE_5: Math.round(99 * k),
+    VEHICLE_4: 44,
+    VEHICLE_7: 55,
+    VEHICLE_16: 77,
+    VEHICLE_29: Math.round(121 * k),
+    VEHICLE_45: Math.round(154 * k),
+    VEHICLE_OT_4: 7,
+    VEHICLE_OT_7: 7,
+    VEHICLE_OT_16: 7,
+    VEHICLE_OT_29: 9,
+    VEHICLE_OT_45: 9,
+    VEHICLE_EXTRA_KM: 2,
+    DRIVER_TIP_4: 3,
+    DRIVER_TIP_7: 3,
+    DRIVER_TIP_16: 4,
+    DRIVER_TIP_29: 7,
+    DRIVER_TIP_45: 9,
+    GUIDE_DAY: Math.round(44 * k),
+    GUIDE_OTHER_LANGUAGE_DAY: 11,
+    GUIDE_OVERTIME_HOUR: 7,
+    GUIDE_ACCOMMODATION_NIGHT: 22,
+    GUIDE_MEAL_ALLOWANCE: 3,
+    GUIDE_NO_VEHICLE_DAY: 11,
+    GUIDE_HOLIDAY_DAY: Math.round(33 * k)
+  });
+  const vietnam: RateCardVO = {
+    id: 3,
+    countryId: 103,
+    currency: 'VND',
+    exchangeRates: { VND: 20000 },
+    rules: {
+      steps: { ACCOMMODATION: 5, MEAL: 1, VEHICLE: 1, GUIDE: 1, TRANSPORT: 1, PUBLIC_TRANSPORT: 1, HOURLY: 1, TICKET: 1, OTHER: 1 },
+      ticketMinimum: 3,
+      childrenPayAdultTickets: true,
+      flightFareFactor: 1,
+      vehicleHoursPerDay: 8,
+      vehicleKmPerDay: 80,
+      guideHoursPerDay: 8,
+      guideAccommodationRule: 'MULTI_CITY_LONG_LEGS',
+      guideAccommodationMinKm: 80,
+      guideMealsPerDay: 2,
+      guideMealAllowanceMaxGuests: 7,
+      intercityMinKm: 80,
+      publicTransportPaidByGuests: true,
+      driverTipDefault: true,
+      holidaySurchargePct: 0,
+      sellPriceStep: 10
+    },
+    cityGroups: [
+      { code: 'A', name: 'Big cities (demo)', cityIds: [2201, 2205], cityNames: ['Hanoi', 'Ho Chi Minh City'] },
+      { code: 'B', name: 'Other cities', cityIds: [], cityNames: [], isDefault: true }
+    ],
+    vehicleClasses: [
+      { code: '4', label: '4 seats', maxGuests: 2 },
+      { code: '7', label: '7 seats', maxGuests: 4 },
+      { code: '16', label: '16 seats', maxGuests: 10 },
+      { code: '29', label: '29 seats', maxGuests: 20 },
+      { code: '45', label: '45 seats', maxGuests: 35 }
+    ],
+    rates: { A: vietnamRates(1.1), B: vietnamRates(1) },
+    holidays: VIETNAM_2027,
+    defaultMarginPct: 22,
+    defaultPaymentFeePct: 3.3,
+    status: 1,
+    note: 'Demo card: every amount is fake. Supplier holiday surcharges (hotels, vehicles, restaurants) are typed into the cost sheet by hand.',
+    updateTime: '2026-12-21 10:15:00',
+    updateByName: 'Admin'
+  };
+  // Transfers (one airport / station / pier transfer per vehicle), fake amounts
+  Object.assign(china.rates.A, { TRANSFER_5: 55, TRANSFER_7: 66, TRANSFER_19: 99 });
+  Object.assign(china.rates.B, { TRANSFER_5: 44, TRANSFER_7: 55, TRANSFER_19: 88 });
+  Object.assign(vietnam.rates.A, { TRANSFER_4: 22, TRANSFER_7: 27, TRANSFER_16: 38, TRANSFER_29: 55, TRANSFER_45: 66 });
+  Object.assign(vietnam.rates.B, { TRANSFER_4: 19, TRANSFER_7: 24, TRANSFER_16: 33, TRANSFER_29: 49, TRANSFER_45: 61 });
+  return [china, japan, vietnam];
 };

@@ -9,7 +9,7 @@
  * permission `boxhilltravel_manager:resource:cost`.
  */
 
-export type ResourceType = 'HOTEL' | 'SIGHT' | 'EXPERIENCE' | 'RESTAURANT' | 'VEHICLE' | 'GUIDE' | 'TRANSPORT' | 'SERVICE';
+export type ResourceType = 'HOTEL' | 'SIGHT' | 'EXPERIENCE' | 'RESTAURANT' | 'VEHICLE' | 'GUIDE' | 'TRANSPORT' | 'SERVICE' | 'PACKAGE';
 
 /** 1 = active (can be picked in the quote editor), 0 = inactive (kept, hidden from the picker) */
 export type ResourceStatus = 0 | 1;
@@ -163,9 +163,24 @@ export interface ServiceVO extends ResourceBaseVO {
   description?: string;
 }
 
-export type ResourceVO = HotelVO | SightVO | ExperienceVO | RestaurantVO | VehicleVO | GuideVO | TransportVO | ServiceVO;
+/**
+ * holidays_res_package: a multi-night product priced per person (Yangtze cruise, desert camp ...).
+ * Placed on a day of the plan it covers that many nights of accommodation (and their meals when
+ * `coversMeals`), so the cost sheet does not count hotels and meals for them again.
+ */
+export interface PackageVO extends ResourceBaseVO {
+  nights: number;
+  /** "Balcony cabin", shown to customers */
+  cabinText?: string;
+  coversMeals: boolean;
+  /** What is included (meals, excursions) */
+  description?: string;
+  tip?: string;
+}
+
+export type ResourceVO = HotelVO | SightVO | ExperienceVO | RestaurantVO | VehicleVO | GuideVO | TransportVO | ServiceVO | PackageVO;
 /** All fields of all types (forms work on this) */
-export type AnyResource = Partial<HotelVO & SightVO & ExperienceVO & RestaurantVO & VehicleVO & GuideVO & TransportVO & ServiceVO>;
+export type AnyResource = Partial<HotelVO & SightVO & ExperienceVO & RestaurantVO & VehicleVO & GuideVO & TransportVO & ServiceVO & PackageVO>;
 
 /** How a cost row is charged */
 export type CostUnit = 'PER_ROOM_NIGHT' | 'PER_PERSON' | 'PER_GROUP' | 'PER_DAY' | 'PER_HOUR' | 'PER_TRANSFER' | 'PER_NIGHT' | 'PER_MEAL' | 'PER_ITEM';
@@ -187,7 +202,8 @@ export type CostKind =
   | 'ACCOMMODATION'
   | 'MEAL_ALLOWANCE'
   | 'NO_VEHICLE'
-  | 'FARE';
+  | 'FARE'
+  | 'CABIN';
 
 /**
  * holidays_res_cost: cost price rows of one record (permission boxhilltravel_manager:resource:cost).
@@ -197,6 +213,8 @@ export interface ResourceCostVO {
   kind: CostKind;
   /** Hotel only: the room type the price is for */
   roomTypeId?: string | number;
+  /** Package only: the hotel level this cabin is priced for (side-by-side levels) */
+  level?: string;
   /** Hotel room type name (filled by the server) */
   roomTypeName?: string;
   /** "Peak season", "Standard", "Lunch" */
@@ -272,8 +290,19 @@ export type RateKey =
   | 'GUIDE_MEAL_ALLOWANCE'
   | 'PUBLIC_TRANSPORT_PP_DAY'
   | 'GUIDE_NO_VEHICLE_DAY'
-  /** One key per vehicle class: VEHICLE_<code> */
-  | `VEHICLE_${string}`;
+  /** Surcharge per day for a guide in another language than the card's base languages */
+  | 'GUIDE_OTHER_LANGUAGE_DAY'
+  /** Fixed guide allowance per holiday day (on top of the percentage holiday surcharge) */
+  | 'GUIDE_HOLIDAY_DAY'
+  /** Per km beyond the km included in the vehicle day rate */
+  | 'VEHICLE_EXTRA_KM'
+  /**
+   * Per vehicle class: VEHICLE_<code> (day hire), VEHICLE_OT_<code> (overtime per hour),
+   * DRIVER_TIP_<code> (per vehicle per day), TRANSFER_<code> (one airport / station / pier transfer)
+   */
+  | `VEHICLE_${string}`
+  | `DRIVER_TIP_${string}`
+  | `TRANSFER_${string}`;
 
 export interface CityGroup {
   /** "A", "B" */
@@ -296,14 +325,23 @@ export interface VehicleClass {
   maxGuests: number;
 }
 
-/** A period with a suggested holiday surcharge (Chinese New Year, Golden Week, ...) */
+/** A public holiday period of the country (dates include the year) */
 export interface HolidayPeriod {
   name: string;
   dateFrom: string;
   dateTo: string;
-  /** Suggested holiday surcharge in % of the price after margin */
-  surchargePct: number;
+  /** False = expected dates, to check against the official notice */
+  confirmed?: boolean;
+  /** Where the dates come from, or what to check */
+  note?: string;
 }
+
+/** Which nights the guide's accommodation is paid for */
+export type GuideAccommodationRule =
+  /** Every night except nights in the guide's home city (China) */
+  | 'AWAY_FROM_HOME'
+  /** Every night, but only on multi-city trips with a leg over the card's km limit (Vietnam) */
+  | 'MULTI_CITY_LONG_LEGS';
 
 export interface RateCardRules {
   /** Rounding step in USD per kind; converted prices are rounded UP to it */
@@ -316,12 +354,25 @@ export interface RateCardRules {
   flightFareFactor?: number;
   vehicleHoursPerDay?: number;
   guideHoursPerDay?: number;
-  /** Guide accommodation only on multi-city trips with driving distance above this */
+  /** MULTI_CITY_LONG_LEGS rule: a leg longer than this makes the trip "long legs" */
   guideAccommodationMinKm?: number;
+  guideAccommodationRule?: GuideAccommodationRule;
   /** Guide meal allowance per day (only when the whole tour has no meals) */
   guideMealsPerDay?: number;
+  /** Meal allowance only for groups of at most this many guests (empty = any size) */
+  guideMealAllowanceMaxGuests?: number;
   /** Intercity transport only when the driving distance is above this */
   intercityMinKm?: number;
+  /** Km included in the vehicle day rate (more km: VEHICLE_EXTRA_KM per km) */
+  vehicleKmPerDay?: number;
+  /** Without a private vehicle guests pay their own transport: no cost line */
+  publicTransportPaidByGuests?: boolean;
+  /** New cost sheets include driver tips (DRIVER_TIP_<class>) */
+  driverTipDefault?: boolean;
+  /** Default holiday surcharge in %, applied pro rata to the holiday share of the trip, after margin */
+  holidaySurchargePct?: number;
+  /** Selling price per person is rounded up to this many USD */
+  sellPriceStep?: number;
 }
 
 /** holidays_res_rate_card (+ its groups, rates, vehicle classes and holiday periods) */
@@ -363,7 +414,10 @@ export interface CostingSnapshot {
   resources: Array<{ type: ResourceType; record: AnyResource & { id: string | number }; costs: ResourceCostVO[] }>;
 }
 
-export type CostCategory = 'HOTEL' | 'MEAL' | 'VEHICLE' | 'GUIDE' | 'TICKET' | 'EXPERIENCE' | 'TRANSPORT' | 'SERVICE' | 'OTHER';
+export type CostCategory = 'HOTEL' | 'PACKAGE' | 'TRANSFER' | 'VEHICLE' | 'GUIDE' | 'TRANSPORT' | 'TICKET' | 'EXPERIENCE' | 'MEAL' | 'SERVICE' | 'OTHER';
+
+/** The groups customers see as subtotals (never line prices) */
+export type CostGroup = 'ACCOMMODATION' | 'PACKAGE' | 'TRANSFER' | 'CAR' | 'GUIDE' | 'TRANSPORT' | 'ENTRANCE' | 'MEALS' | 'OTHER';
 
 export interface CostLine {
   /** Stable key (same days -> same key), so overrides survive a rebuild */
@@ -381,7 +435,23 @@ export interface CostLine {
   warning?: string;
   /** Added by hand (kept when rebuilding) */
   manual?: boolean;
+  /** Set on lines that depend on the hotel level (hotels, packages); other lines are shared by all levels */
+  level?: string;
   source?: { type: ResourceType | 'RATE_CARD'; id?: string | number };
+}
+
+/** What staff enter per day of the trip */
+export interface CostDayInput {
+  /** Only a transfer: no guide meal allowance that day */
+  transferOnly?: boolean;
+  vehicleOvertimeHours?: number;
+  guideOvertimeHours?: number;
+  /** Km beyond the km included in the vehicle day rate */
+  extraKm?: number;
+  /** Airport / station / pier transfers that day (a transfer-only day has no day hire; default 1 transfer) */
+  transfers?: number;
+  /** City-change day: staff confirm that the guide and vehicle of BOTH cities are paid that day */
+  bothCities?: boolean;
 }
 
 export interface CostSheetInputs {
@@ -389,17 +459,50 @@ export interface CostSheetInputs {
   rooms: number;
   withVehicle: boolean;
   withGuide: boolean;
-  /** Rate card vehicle class code; empty = by group size */
+  /** Rate card vehicle class code; empty = chosen by group size */
   vehicleClass?: string;
-  /** The guide travels between cities more than the rate card distance apart (guide accommodation) */
+  /** How many vehicles of `vehicleClass` (only with an override); empty = as many as needed */
+  vehicleCount?: number;
+  /** MULTI_CITY_LONG_LEGS rule: the trip has a leg over the card's km limit */
   guideTravels: boolean;
-  /** Days that are only a transfer (no guide meal allowance) */
-  transferOnlyDays: number;
-  vehicleOvertimeHours: number;
-  guideOvertimeHours: number;
+  /** AWAY_FROM_HOME rule: no guide accommodation for nights in this city */
+  guideHomeCityId?: string | number;
+  /** Guide in another language than the base languages */
+  otherLanguageGuide?: boolean;
+  /** Driver tips per vehicle per day (off when guests tip themselves) */
+  driverTip?: boolean;
+  /** Per day, keyed by day number */
+  days: Record<string, CostDayInput>;
+  /** Hotel levels priced side by side; the first is the plan's own level (its picked hotels) */
+  levels: string[];
+  /** Hotels picked for the other levels: levelHotels[level][cityId] = library hotel id */
+  levelHotels?: Record<string, Record<string, string | number>>;
+  /** Group sizes for the "price by group size" table */
+  groupSizes: number[];
+  /** Single-room supplement in USD (total), typed by staff */
+  singleSupplement?: number;
   marginPct: number;
+  /** Holiday surcharge on/off for this quote, and its percentage */
+  holidaySurchargeOn: boolean;
   holidaySurchargePct: number;
   paymentFeePct: number;
+}
+
+/** One hotel-level price option (what the customer may see: subtotals per group and the totals) */
+export interface PriceOption {
+  level: string;
+  perPerson: number;
+  total: number;
+  travellers: number;
+  /** Selling-price share of each customer-visible group (margin, holiday and fee spread pro rata) */
+  groups: Array<{ group: CostGroup; total: number }>;
+}
+
+/** Includes / Not included / Notes, generated from what was picked and edited by staff */
+export interface QuoteTexts {
+  includes: string[];
+  excludes: string[];
+  notes: string[];
 }
 
 export interface CostSheetVO {
@@ -407,6 +510,9 @@ export interface CostSheetVO {
   inputs: CostSheetInputs;
   lines: CostLine[];
   snapshot: CostingSnapshot;
+  /** Price options per hotel level, as last computed (for the proposal and the one-page overview) */
+  priceOptions?: PriceOption[];
+  texts?: QuoteTexts;
   updateTime?: string;
   updateByName?: string;
 }

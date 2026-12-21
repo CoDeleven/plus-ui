@@ -7,7 +7,7 @@
  * `tip`, `version.highlights[]` and `version.addOns[]`.
  */
 import type { TmDayActivity } from '@/api/boxhilltravel_manager/tm_proposal/types';
-import type { ExperienceVO, HotelVO, ResourceType, ResourceVO, RestaurantVO, SightVO, TransportVO } from '@/api/boxhilltravel_manager/resource/types';
+import type { ExperienceVO, HotelVO, PackageVO, ResourceType, ResourceVO, RestaurantVO, SightVO, TransportVO } from '@/api/boxhilltravel_manager/resource/types';
 import { TYPE_META } from './config';
 
 /** Where a copy came from. Flat keys so the Java side only adds two fields per class. */
@@ -73,11 +73,11 @@ export const firstOssId = (row: Pick<ResourceVO, 'images'>): string | undefined 
 
 const sourceOf = (type: ResourceType, row: ResourceVO): ResourceSource => ({ resourceType: type, resourceId: row.id });
 
-export type DayActivityType = 'SIGHT' | 'EXPERIENCE' | 'RESTAURANT';
+export type DayActivityType = 'SIGHT' | 'EXPERIENCE' | 'RESTAURANT' | 'PACKAGE';
 
-export const toDayActivity = (type: DayActivityType, row: SightVO | ExperienceVO | RestaurantVO): PickedActivity => ({
+export const toDayActivity = (type: DayActivityType, row: SightVO | ExperienceVO | RestaurantVO | PackageVO): PickedActivity => ({
   title: row.name,
-  subtitle: (row as SightVO).durationText || (row as RestaurantVO).cuisine || undefined,
+  subtitle: (row as SightVO).durationText || (row as RestaurantVO).cuisine || (row as PackageVO).cabinText || undefined,
   description: row.description || undefined,
   tip: clip(row.tip, LIMITS.tip),
   icon: TYPE_ICON(type),

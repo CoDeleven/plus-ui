@@ -5,7 +5,7 @@
  */
 import type { CostKind, CostUnit, ResourceType } from '@/api/boxhilltravel_manager/resource/types';
 
-export const RESOURCE_TYPES: ResourceType[] = ['HOTEL', 'SIGHT', 'EXPERIENCE', 'RESTAURANT', 'VEHICLE', 'GUIDE', 'TRANSPORT', 'SERVICE'];
+export const RESOURCE_TYPES: ResourceType[] = ['HOTEL', 'PACKAGE', 'SIGHT', 'EXPERIENCE', 'RESTAURANT', 'VEHICLE', 'GUIDE', 'TRANSPORT', 'SERVICE'];
 
 /** `boxhilltravel_manager:resource_hotel:list` / `:query` / `:add` / `:edit` / `:remove` */
 export const perm = (type: ResourceType, action: 'list' | 'query' | 'add' | 'edit' | 'remove') =>
@@ -30,7 +30,7 @@ export const SERVICE_CATEGORIES = ['VISA', 'INSURANCE', 'SIM', 'PORTERAGE', 'TIP
 export const SERVICE_UNITS = ['PER_PERSON', 'PER_GROUP', 'PER_DAY', 'PER_ITEM'];
 
 /** Cost prices default to USD (owner, 2026-12-21); other currencies are converted with the rate card */
-export const COST_CURRENCIES = ['USD', 'CNY', 'JPY', 'EUR', 'THB', 'VND', 'KRW', 'HKD'];
+export const COST_CURRENCIES = ['USD', 'CNY', 'VND', 'JPY', 'EUR', 'THB', 'KRW', 'HKD'];
 export const DEFAULT_COST_CURRENCY = 'USD';
 
 /** Picture rule of the site: upload WebP or JPG, the website serves WebP in phone and desktop sizes */
@@ -76,7 +76,8 @@ export const COST_KINDS: Record<ResourceType, Array<{ kind: CostKind; units: Cos
     { kind: 'NO_VEHICLE', units: ['PER_DAY'] }
   ],
   TRANSPORT: [{ kind: 'FARE', units: ['PER_PERSON'] }],
-  SERVICE: [{ kind: 'PRICE', units: ['PER_PERSON', 'PER_GROUP', 'PER_DAY', 'PER_ITEM'] }]
+  SERVICE: [{ kind: 'PRICE', units: ['PER_PERSON', 'PER_GROUP', 'PER_DAY', 'PER_ITEM'] }],
+  PACKAGE: [{ kind: 'CABIN', units: ['PER_PERSON'] }]
 };
 
 export interface TypeMeta {
@@ -228,6 +229,24 @@ export const TYPE_META: Record<ResourceType, TypeMeta> = {
       duration(),
       { key: 'distanceKm', label: 'rlDistanceKm', kind: 'number', min: 0, max: 10000, hint: 'rlDistanceHint' },
       description('rlNotes')
+    ]
+  },
+  PACKAGE: {
+    list: 'rlPackages',
+    one: 'rlPackage',
+    add: 'rlAddPackage',
+    hint: 'rlHintPackage',
+    icon: 'Ship',
+    activityIcon: 'fa fa-ship',
+    cityRequired: false,
+    pictures: true,
+    dayActivity: true,
+    fields: [
+      { key: 'nights', label: 'rlNights', kind: 'number', min: 1, max: 30, required: true, hint: 'rlNightsHint' },
+      { key: 'coversMeals', label: 'rlCoversMeals', kind: 'switch' },
+      { key: 'cabinText', label: 'rlCabin', kind: 'text', max: 100, placeholder: 'rlCabinPlaceholder' },
+      description('rlPackageIncluded'),
+      tip
     ]
   },
   SERVICE: {

@@ -17,6 +17,8 @@
 import type {
   AnyResource,
   CostCategory,
+  CostGroup,
+  PriceOption,
   CostLine,
   CostSheetInputs,
   CostingSnapshot,
@@ -83,6 +85,95 @@ export const costRowFor = (costs: ResourceCostVO[] | undefined, kind: string, da
     rows[0]
   );
 };
+
+
+/* ---------------- Vehicles, holidays, long legs ---------------- */
+
+export interface VehiclePlan {
+  vehicles: Array<{ cls: VehicleClass; count: number }>;
+  /** Shown on the sheet (several vehicles, override too small ...) */
+  note?: { key: string; params?: Record<string, unknown> };
+}
+
+/**
+ * Vehicles for a group. Staff override: that class, as many as needed (or the count they typed).
+ * Otherwise the smallest class that takes the group; above the largest class, the mix of classes
+ * with the smallest total day rate that seats everyone (shown with a note).
+ */
+export const vehiclePlan = (card: RateCardVO | undefined, group: string | undefined, guests: number, override?: string, overrideCount?: number): VehiclePlan => {
+  const classes = (card?.vehicleClasses || []).filter(c => c.maxGuests > 0).toSorted((a, b) => a.maxGuests - b.maxGuests);
+  if (!classes.length) return { vehicles: [] };
+  const forced = override ? classes.find(c => c.code === override) : undefined;
+  if (forced) {
+    const needed = Math.ceil(guests / forced.maxGuests);
+    const count = Math.max(1, Number(overrideCount) || needed);
+    return { vehicles: [{ cls: forced, count }], note: count < needed ? { key: 'csVehicleTooSmall', params: { cls: forced.label, max: forced.maxGuests * count } } : undefined };
+  }
+  const fit = classes.find(c => c.maxGuests >= guests);
+  if (fit) return { vehicles: [{ cls: fit, count: 1 }] };
+  // Smallest total cost that seats everyone (unknown rates count by size, so the choice stays sensible)
+  const price = (c: VehicleClass) => rateOf(card, group, `VEHICLE_${c.code}`) ?? c.maxGuests * 1000;
+  const best: Array<{ cost: number; pick: number[] } | undefined> = [{ cost: 0, pick: [] }];
+  for (let g = 1; g <= guests; g++) {
+    classes.forEach((c, i) => {
+      const prev = best[Math.max(0, g - c.maxGuests)];
+      if (!prev) return;
+      const cost = prev.cost + price(c);
+      if (!best[g] || cost < (best[g] as { cost: number }).cost) best[g] = { cost, pick: [...prev.pick, i] };
+    });
+  }
+  const counts = new Map<number, number>();
+  (best[guests]?.pick || []).forEach(i => counts.set(i, (counts.get(i) || 0) + 1));
+  const vehicles = [...counts.entries()].toSorted((a, b) => b[0] - a[0]).map(([i, count]) => ({ cls: classes[i], count }));
+  const text = vehicles.map(v => `${v.count} × ${v.cls.label}`).join(' + ');
+  return { vehicles, note: { key: 'csSeveralVehicles', params: { guests, text } } };
+};
+
+/** Is this date in one of the card's holiday periods? */
+export const onHoliday = (card: RateCardVO | undefined, date?: string): boolean => {
+  if (!card || !date) return false;
+  const day = date.slice(0, 10);
+  return (card.holidays || []).some(h => h.dateFrom && h.dateTo && h.dateFrom <= day && day <= h.dateTo);
+};
+
+/** Holiday days of the trip (each day checked against the card of its own country) */
+export const holidayDays = (days: CostingDay[], snap: CostingSnapshot): CostingDay[] =>
+  days.filter(day => {
+    const place = dayPlace(day);
+    const country = place === undefined ? undefined : snap.cityCountry[String(place)] ?? place;
+    return onHoliday(country === undefined ? undefined : snap.rateCards[String(country)], day.dayDate);
+  });
+
+/** Multi-city trip with at least one leg longer than the card's limit (unknown distance counts as long) */
+export const hasLongLeg = (days: CostingDay[], snap: CostingSnapshot): boolean =>
+  days.some(day => {
+    const { fromDestinationId: from, toDestinationId: to } = day;
+    if (from === undefined || to === undefined || from === null || to === null || String(from) === String(to)) return false;
+    const country = snap.cityCountry[String(from)];
+    const limit = Number(snap.rateCards[String(country)]?.rules.guideAccommodationMinKm ?? 0);
+    const leg = snap.resources.find(r => r.type === 'TRANSPORT' && String(r.record.cityId) === String(from) && String(r.record.toCityId) === String(to));
+    const km = leg?.record.distanceKm;
+    return km === undefined || km === null || Number(km) > limit;
+  });
+
+/** Day numbers whose night (and meals, when the package includes them) a package covers */
+export const packageCoverage = (days: CostingDay[], snap: CostingSnapshot): Map<number, { name: string; meals: boolean }> => {
+  const covered = new Map<number, { name: string; meals: boolean }>();
+  days.forEach(day =>
+    (day.activities || [])
+      .filter(act => act.resourceType === 'PACKAGE')
+      .forEach(act => {
+        const pkg = findResource(snap, 'PACKAGE', act.resourceId);
+        const nights = Number(pkg?.record.nights) || 1;
+        for (let n = 0; n < nights; n++) covered.set(day.dayNumber + n, { name: pkg?.record.name || act.title || '-', meals: !!pkg?.record.coversMeals });
+      })
+  );
+  return covered;
+};
+
+/** A day that ends in another city than it starts */
+export const changesCity = (day: CostingDay): boolean =>
+  day.fromDestinationId !== undefined && day.fromDestinationId !== null && day.toDestinationId !== undefined && day.toDestinationId !== null && String(day.fromDestinationId) !== String(day.toDestinationId);
 
 /* ---------------- Input of the line builder ---------------- */
 
@@ -190,36 +281,48 @@ export const buildCostLines = (input: CostingInput, snap: CostingSnapshot, t: Tr
   const nightsOf: Record<string, number> = {};
   const counted: Record<string, number> = {};
 
-  /* Hotels: every day but the last is a night in the day's city */
-  days.slice(0, -1).forEach(day => {
-    const place = dayPlace(day);
-    const card = cardOf(snap, place);
-    const group = groupOf(card, place);
-    const hotel = findResource(snap, 'HOTEL', day.hotelResourceId);
-    const level = day.hotelLevel || input.tripHotelLevel;
-    let unit: number | undefined;
-    let key: string;
-    let label: string;
-    let source: CostLine['source'];
-    let basisKey: string;
-    const row = hotel ? costRowFor(hotel.costs, 'ROOM', day.dayDate) : undefined;
-    if (hotel && row) {
-      unit = toUsd(row.costAdult, row.currency, card, 'ACCOMMODATION');
-      key = `HOTEL:${hotel.record.id}:${row.id ?? row.label}`;
-      label = `${hotel.record.name} (${row.label})`;
-      source = { type: 'HOTEL', id: hotel.record.id };
-      basisKey = 'csBasisHotelLibrary';
-    } else {
-      unit = level ? rateOf(card, group, `HOTEL_${level}` as RateKey) : undefined;
-      key = `HOTEL:${place}:${level || '-'}`;
-      label = t('csLineHotel', { name: day.hotelName || t('csHotelLevelName', { level: level || '-' }), city: placeName(snap, place) });
-      source = { type: 'RATE_CARD', id: card?.id };
-      basisKey = 'csBasisHotelCard';
-    }
-    nightsOf[key] = (nightsOf[key] || 0) + 1;
-    add(
-      lines,
-      {
+  /* Packages (cruise ...): the nights they cover, and their meals */
+  const coverage = packageCoverage(days, snap);
+  const packages = days.flatMap(day =>
+    (day.activities || [])
+      .filter(act => act.resourceType === 'PACKAGE')
+      .map(act => ({ day, act, pkg: findResource(snap, 'PACKAGE', act.resourceId) }))
+  );
+
+  /* Hotels per level: every day but the last is a night in the day's city (unless a package covers it) */
+  const levels = (inputs.levels?.length ? inputs.levels : [input.tripHotelLevel || '']).filter((l, i, all) => all.indexOf(l) === i);
+  levels.forEach((level, li) => {
+    const nightsOf: Record<string, number> = {};
+    days.slice(0, -1).forEach(day => {
+      if (coverage.has(day.dayNumber)) return;
+      const place = dayPlace(day);
+      const card = cardOf(snap, place);
+      const group = groupOf(card, place);
+      const hotelId = li === 0 ? day.hotelResourceId : inputs.levelHotels?.[level]?.[String(place)];
+      const hotel = findResource(snap, 'HOTEL', hotelId);
+      const lvl = li === 0 ? day.hotelLevel || input.tripHotelLevel || level : level;
+      const row = hotel ? costRowFor(hotel.costs, 'ROOM', day.dayDate) : undefined;
+      let unit: number | undefined;
+      let key: string;
+      let label: string;
+      let source: CostLine['source'];
+      let basisKey: string;
+      if (hotel && row) {
+        unit = toUsd(row.costAdult, row.currency, card, 'ACCOMMODATION');
+        key = `HOTEL:${level}:${hotel.record.id}:${row.id ?? row.label}`;
+        label = `${hotel.record.name} (${row.label})`;
+        source = { type: 'HOTEL', id: hotel.record.id };
+        basisKey = 'csBasisHotelLibrary';
+      } else {
+        unit = lvl ? rateOf(card, group, `HOTEL_${lvl}` as RateKey) : undefined;
+        key = `HOTEL:${level}:${place}:${lvl || '-'}`;
+        const name = li === 0 ? day.hotelName || hotel?.record.name : hotel?.record.name;
+        label = t('csLineHotel', { name: name || t('csHotelLevelName', { level: lvl ? t(`tmHotel${lvl}`) : '-' }), city: placeName(snap, place) });
+        source = { type: 'RATE_CARD', id: card?.id };
+        basisKey = 'csBasisHotelCard';
+      }
+      nightsOf[key] = (nightsOf[key] || 0) + 1;
+      add(lines, {
         key,
         category: 'HOTEL',
         label,
@@ -227,9 +330,29 @@ export const buildCostLines = (input: CostingInput, snap: CostingSnapshot, t: Tr
         quantity: rooms,
         unitRate: unit ?? 0,
         warning: unit === undefined ? missing(ctx, label) : undefined,
+        level,
         source
-      }
-    ).basis = t(basisKey, { rooms, nights: nightsOf[key], group: group || '-' });
+      }).basis = t(basisKey, { rooms, nights: nightsOf[key], group: group || '-' });
+    });
+    packages.forEach(({ day, act, pkg }) => {
+      const card = cardOf(snap, dayPlace(day));
+      const rowsForLevel = (pkg?.costs || []).filter(r => r.kind === 'CABIN');
+      const row = rowsForLevel.find(r => r.level === level) || rowsForLevel.find(r => !r.level) || rowsForLevel[0];
+      const unit = row ? toUsd(row.costAdult, row.currency, card, 'ACCOMMODATION') : undefined;
+      const nights = Number(pkg?.record.nights) || 1;
+      const name = pkg?.record.name || act.title || '-';
+      add(lines, {
+        key: `PACKAGE:${level}:${act.resourceId}:${day.dayNumber}`,
+        category: 'PACKAGE',
+        label: row ? `${name} (${row.label})` : name,
+        basis: t(pkg?.record.coversMeals ? 'csBasisPackageMeals' : 'csBasisPackage', { n: travellers, from: day.dayNumber, to: day.dayNumber + nights - 1, nights }),
+        quantity: travellers,
+        unitRate: unit ?? 0,
+        warning: unit === undefined ? missing(ctx, name) : undefined,
+        level,
+        source: { type: 'PACKAGE', id: act.resourceId }
+      });
+    });
   });
 
   /* Meals: lunch and dinner; a picked restaurant replaces one group meal that day */
@@ -240,6 +363,11 @@ export const buildCostLines = (input: CostingInput, snap: CostingSnapshot, t: Tr
     const group = groupOf(card, place);
     let meals = costedMeals(day.meals);
     tourMeals += meals;
+    // Meals on board are part of the package price (the trip still "includes meals")
+    if (coverage.get(day.dayNumber)?.meals) {
+      meals = 0;
+      tourMeals += 1;
+    }
     (day.activities || [])
       .filter(act => act.resourceType === 'RESTAURANT')
       .forEach(act => {
@@ -278,139 +406,201 @@ export const buildCostLines = (input: CostingInput, snap: CostingSnapshot, t: Tr
     }
   });
 
-  /* Vehicle with driver per day, or public transport per person per day */
-  const dayCount: Record<string, number> = {};
+  const firstCard = cardOf(snap, dayPlace(days[0] || ({} as CostingDay)));
+  /* Vehicles with driver per day (several when the group is bigger than the largest size), or public transport */
+  const dayIn = (day: CostingDay) => inputs.days?.[String(day.dayNumber)] || {};
+  const tally: Record<string, number> = {};
+  const vehicleNotes = new Set<string>();
   days.forEach(day => {
     const place = dayPlace(day);
     const card = cardOf(snap, place);
     const group = groupOf(card, place);
     if (inputs.withVehicle) {
-      const cls = (inputs.vehicleClass && card?.vehicleClasses.find(c => c.code === inputs.vehicleClass)) || vehicleClassFor(card, travellers);
-      const supplier = cls ? localSupplier(snap, 'VEHICLE', place, r => r.vehicleClass === `VEHICLE_${cls.code}` || r.vehicleClass === cls.code) : undefined;
-      const row = supplier ? costRowFor(supplier.costs, 'DAY', day.dayDate) : undefined;
-      const unit = row ? toUsd(row.costAdult, row.currency, card, 'VEHICLE') : cls ? rateOf(card, group, `VEHICLE_${cls.code}`) : undefined;
-      const key = supplier ? `VEHICLE:${supplier.record.id}` : `VEHICLE:${card?.countryId ?? '-'}:${group}:${cls?.code ?? '-'}`;
-      dayCount[key] = (dayCount[key] || 0) + 1;
-      const label = supplier ? `${supplier.record.name}` : t('csLineVehicle', { cls: cls?.label || '-', group: group || '-' });
-      add(
-        lines,
-        {
+      const din = dayIn(day);
+      // A transfer-only day has transfers instead of a day hire; other days may add transfers too
+      const transfers = din.transferOnly ? Math.max(1, Number(din.transfers) || 1) : Number(din.transfers) || 0;
+      const plan = vehiclePlan(card, group, travellers, inputs.vehicleClass, inputs.vehicleCount);
+      if (plan.note) vehicleNotes.add(t(plan.note.key, plan.note.params));
+      plan.vehicles.forEach(({ cls, count }) => {
+        if (transfers <= 0) return;
+        const supplier = localSupplier(snap, 'VEHICLE', place, r => r.vehicleClass === `VEHICLE_${cls.code}` || r.vehicleClass === cls.code);
+        const row = supplier ? costRowFor(supplier.costs, 'TRANSFER', day.dayDate) : undefined;
+        const unit = row ? toUsd(row.costAdult, row.currency, card, 'VEHICLE') : rateOf(card, group, `TRANSFER_${cls.code}`);
+        const key = `TRANSFER:${supplier ? supplier.record.id : `${card?.countryId ?? '-'}:${group}`}:${cls.code}`;
+        tally[key] = (tally[key] || 0) + transfers * count;
+        const label = t('csLineTransfer', { cls: cls.label || cls.code, group: group || '-' });
+        add(lines, {
+          key,
+          category: 'TRANSFER',
+          label: supplier ? `${supplier.record.name}` : label,
+          basis: '',
+          quantity: transfers * count,
+          unitRate: unit ?? 0,
+          warning: unit === undefined ? missing(ctx, label) : undefined,
+          source: supplier ? { type: 'VEHICLE', id: supplier.record.id } : { type: 'RATE_CARD', id: card?.id }
+        }).basis = t('csBasisTransfers', { n: tally[key] });
+      });
+      if (din.transferOnly) return;
+      // City-change day: the vehicle of the city left behind too, when staff confirm it is paid
+      if (din.bothCities && day.fromDestinationId !== undefined && String(day.fromDestinationId) !== String(place)) {
+        const fromCard = cardOf(snap, day.fromDestinationId);
+        const fromGroup = groupOf(fromCard, day.fromDestinationId);
+        vehiclePlan(fromCard, fromGroup, travellers, inputs.vehicleClass, inputs.vehicleCount).vehicles.forEach(({ cls, count }) => {
+          const unit = rateOf(fromCard, fromGroup, `VEHICLE_${cls.code}`);
+          const key = `VEHICLE:${fromCard?.countryId ?? '-'}:${fromGroup}:${cls.code}`;
+          tally[key] = (tally[key] || 0) + 1;
+          add(lines, {
+            key,
+            category: 'VEHICLE',
+            label: t('csLineVehicle', { cls: cls.label || cls.code, group: fromGroup || '-' }),
+            basis: '',
+            quantity: count,
+            unitRate: unit ?? 0,
+            source: { type: 'RATE_CARD', id: fromCard?.id }
+          }).basis = t('csBasisVehicleDays', { vehicles: count, days: tally[key] });
+        });
+      }
+      plan.vehicles.forEach(({ cls, count }) => {
+        const supplier = localSupplier(snap, 'VEHICLE', place, r => r.vehicleClass === `VEHICLE_${cls.code}` || r.vehicleClass === cls.code);
+        const row = supplier ? costRowFor(supplier.costs, 'DAY', day.dayDate) : undefined;
+        const unit = row ? toUsd(row.costAdult, row.currency, card, 'VEHICLE') : rateOf(card, group, `VEHICLE_${cls.code}`);
+        const key = supplier ? `VEHICLE:${supplier.record.id}` : `VEHICLE:${card?.countryId ?? '-'}:${group}:${cls.code}`;
+        tally[key] = (tally[key] || 0) + 1;
+        const label = supplier ? `${supplier.record.name}` : t('csLineVehicle', { cls: cls.label || cls.code, group: group || '-' });
+        add(lines, {
           key,
           category: 'VEHICLE',
           label,
           basis: '',
-          quantity: 1,
+          quantity: count,
           unitRate: unit ?? 0,
           warning: unit === undefined ? missing(ctx, label) : undefined,
           source: supplier ? { type: 'VEHICLE', id: supplier.record.id } : { type: 'RATE_CARD', id: card?.id }
+        }).basis = t('csBasisVehicleDays', { vehicles: count, days: tally[key] });
+        const perVehicle = (kind: string, labelKey: string, rateKey: RateKey, qty: number, basisKey: string) => {
+          if (qty <= 0) return;
+          const rate = rateOf(card, group, rateKey) ?? (kind === 'OT' ? rateOf(card, group, 'VEHICLE_OVERTIME_HOUR') : undefined);
+          const k = `VEHICLE:${kind}:${card?.countryId ?? '-'}:${group}:${cls.code}`;
+          tally[k] = (tally[k] || 0) + qty;
+          add(lines, {
+            key: k,
+            category: 'VEHICLE',
+            label: t(labelKey, { cls: cls.label || cls.code, group: group || '-' }),
+            basis: '',
+            quantity: qty * count,
+            unitRate: rate ?? 0,
+            warning: rate === undefined ? missing(ctx, t(labelKey, { cls: cls.label || cls.code, group: group || '-' })) : undefined,
+            source: { type: 'RATE_CARD', id: card?.id }
+          }).basis = t(basisKey, { n: tally[k], vehicles: count });
+        };
+        perVehicle('OT', 'csLineVehicleOvertime', `VEHICLE_OT_${cls.code}`, Number(dayIn(day).vehicleOvertimeHours) || 0, 'csBasisHoursVehicles');
+        perVehicle('KM', 'csLineExtraKm', 'VEHICLE_EXTRA_KM', Number(dayIn(day).extraKm) || 0, 'csBasisKmVehicles');
+        if (inputs.driverTip && rateOf(card, group, `DRIVER_TIP_${cls.code}`) !== undefined) {
+          perVehicle('TIP', 'csLineDriverTip', `DRIVER_TIP_${cls.code}`, 1, 'csBasisVehicleDays2');
         }
-      ).basis = t('csBasisDays', { days: dayCount[key] });
-    } else {
+      });
+    } else if (!card?.rules.publicTransportPaidByGuests) {
       const key = `PUBLIC:${card?.countryId ?? '-'}:${group}`;
-      dayCount[key] = (dayCount[key] || 0) + 1;
+      tally[key] = (tally[key] || 0) + 1;
       const unit = rateOf(card, group, 'PUBLIC_TRANSPORT_PP_DAY');
-      add(
-        lines,
-        {
-          key,
-          category: 'VEHICLE',
-          label: t('csLinePublicTransport', { group: group || '-' }),
-          basis: '',
-          quantity: travellers,
-          unitRate: unit ?? 0,
-          warning: unit === undefined ? missing(ctx, t('csLinePublicTransport', { group: group || '-' })) : undefined,
-          source: { type: 'RATE_CARD', id: card?.id }
-        }
-      ).basis = t('csBasisPersonDays', { travellers, days: dayCount[key] });
+      add(lines, {
+        key,
+        category: 'VEHICLE',
+        label: t('csLinePublicTransport', { group: group || '-' }),
+        basis: '',
+        quantity: travellers,
+        unitRate: unit ?? 0,
+        warning: unit === undefined ? missing(ctx, t('csLinePublicTransport', { group: group || '-' })) : undefined,
+        source: { type: 'RATE_CARD', id: card?.id }
+      }).basis = t('csBasisPersonDays', { travellers, days: tally[key] });
     }
   });
-  const firstCard = cardOf(snap, dayPlace(days[0] || ({} as CostingDay)));
-  const firstGroup = groupOf(firstCard, dayPlace(days[0] || ({} as CostingDay)));
-  if (inputs.withVehicle && inputs.vehicleOvertimeHours > 0) {
-    const unit = rateOf(firstCard, firstGroup, 'VEHICLE_OVERTIME_HOUR');
-    lines.push({
-      key: 'VEHICLE:OVERTIME',
-      category: 'VEHICLE',
-      label: t('csLineVehicleOvertime'),
-      basis: t('csBasisHours', { hours: inputs.vehicleOvertimeHours }),
-      quantity: inputs.vehicleOvertimeHours,
-      unitRate: unit ?? 0,
-      warning: unit === undefined ? missing(ctx, t('csLineVehicleOvertime')) : undefined,
-      source: { type: 'RATE_CARD', id: firstCard?.id }
-    });
+  if (vehicleNotes.size) {
+    const first = lines.find(l => l.category === 'VEHICLE');
+    if (first) first.warning = [...vehicleNotes].join(' ');
   }
 
   /* Guide: days, then the surcharges in the owner's order */
   if (inputs.withGuide) {
-    const guideDays: Record<string, number> = {};
+    const guideTally: Record<string, number> = {};
+    /** Adds one unit (day, night, hour ...) of a rate-card guide line, priced by the group of that day's city */
+    const guideLine = (kind: string, labelKey: string, rateKey: RateKey, day: CostingDay, qty: number, basisKey: string) => {
+      if (qty <= 0) return;
+      const place = dayPlace(day);
+      const card = cardOf(snap, place);
+      const group = groupOf(card, place);
+      const unit = rateOf(card, group, rateKey);
+      const key = `GUIDE:${kind}:${card?.countryId ?? '-'}:${group}`;
+      guideTally[key] = (guideTally[key] || 0) + qty;
+      const label = t(labelKey, { group: group || '-' });
+      add(lines, {
+        key,
+        category: 'GUIDE',
+        label,
+        basis: '',
+        quantity: qty,
+        unitRate: unit ?? 0,
+        warning: unit === undefined ? missing(ctx, label) : undefined,
+        source: { type: 'RATE_CARD', id: card?.id }
+      }).basis = t(basisKey, { n: guideTally[key] });
+    };
     days.forEach(day => {
       const place = dayPlace(day);
       const card = cardOf(snap, place);
       const group = groupOf(card, place);
       const supplier = localSupplier(snap, 'GUIDE', place, () => true);
       const row = supplier ? costRowFor(supplier.costs, 'DAY', day.dayDate) : undefined;
-      const unit = row ? toUsd(row.costAdult, row.currency, card, 'GUIDE') : rateOf(card, group, 'GUIDE_DAY');
-      const key = supplier ? `GUIDE:${supplier.record.id}` : `GUIDE:${card?.countryId ?? '-'}:${group}`;
-      guideDays[key] = (guideDays[key] || 0) + 1;
-      const label = supplier ? `${supplier.record.name}` : t('csLineGuide', { group: group || '-' });
-      add(
-        lines,
-        {
+      if (supplier && row) {
+        const key = `GUIDE:${supplier.record.id}`;
+        guideTally[key] = (guideTally[key] || 0) + 1;
+        const unit = toUsd(row.costAdult, row.currency, card, 'GUIDE');
+        add(lines, {
           key,
           category: 'GUIDE',
-          label,
+          label: `${supplier.record.name}`,
           basis: '',
           quantity: 1,
           unitRate: unit ?? 0,
-          warning: unit === undefined ? missing(ctx, label) : undefined,
-          source: supplier ? { type: 'GUIDE', id: supplier.record.id } : { type: 'RATE_CARD', id: card?.id }
-        }
-      ).basis = t('csBasisDays', { days: guideDays[key] });
+          warning: unit === undefined ? missing(ctx, supplier.record.name || '-') : undefined,
+          source: { type: 'GUIDE', id: supplier.record.id }
+        }).basis = t('csBasisDays', { days: guideTally[key] });
+      } else {
+        guideLine('DAY', 'csLineGuide', 'GUIDE_DAY', day, 1, 'csBasisDaysN');
+      }
+      // City-change day: the guide of the city left behind too, when staff confirm it is paid
+      if (dayIn(day).bothCities && day.fromDestinationId !== undefined && String(day.fromDestinationId) !== String(place)) {
+        guideLine('DAY', 'csLineGuide', 'GUIDE_DAY', { ...day, toDestinationId: day.fromDestinationId }, 1, 'csBasisDaysN');
+      }
     });
-    const guideTotalDays = days.length;
-    const surcharge = (key: string, labelKey: string, rateKey: RateKey, quantity: number, basis: string) => {
-      if (quantity <= 0) return;
-      const unit = rateOf(firstCard, firstGroup, rateKey);
-      lines.push({
-        key,
-        category: 'GUIDE',
-        label: t(labelKey),
-        basis,
-        quantity,
-        unitRate: unit ?? 0,
-        warning: unit === undefined ? missing(ctx, t(labelKey)) : undefined,
-        source: { type: 'RATE_CARD', id: firstCard?.id }
-      });
-    };
-    surcharge('GUIDE:OVERTIME', 'csLineGuideOvertime', 'GUIDE_OVERTIME_HOUR', inputs.guideOvertimeHours, t('csBasisHours', { hours: inputs.guideOvertimeHours }));
-    if (inputs.guideTravels) {
-      // Accommodation per night, priced by the group of the city the night is in
-      const nightsByGroup: Record<string, number> = {};
-      days.slice(0, -1).forEach(day => {
-        const place = dayPlace(day);
-        const group = groupOf(cardOf(snap, place), place) || '-';
-        nightsByGroup[group] = (nightsByGroup[group] || 0) + 1;
-      });
-      Object.entries(nightsByGroup).forEach(([group, nights]) => {
-        const unit = rateOf(firstCard, group, 'GUIDE_ACCOMMODATION_NIGHT');
-        lines.push({
-          key: `GUIDE:ACCOMMODATION:${group}`,
-          category: 'GUIDE',
-          label: t('csLineGuideAccommodation', { group }),
-          basis: t('csBasisNights', { nights }),
-          quantity: nights,
-          unitRate: unit ?? 0,
-          warning: unit === undefined ? missing(ctx, t('csLineGuideAccommodation', { group })) : undefined,
-          source: { type: 'RATE_CARD', id: firstCard?.id }
-        });
-      });
-    }
-    if (tourMeals === 0) {
+    // 1. Other-language surcharge and overtime, per day
+    if (inputs.otherLanguageGuide) days.forEach(day => guideLine('LANG', 'csLineGuideLanguage', 'GUIDE_OTHER_LANGUAGE_DAY', day, 1, 'csBasisDaysN'));
+    days.forEach(day => guideLine('OT', 'csLineGuideOvertime', 'GUIDE_OVERTIME_HOUR', day, Number(dayIn(day).guideOvertimeHours) || 0, 'csBasisHoursN'));
+    // 2. Accommodation per night, by the card's rule
+    const rule = firstCard?.rules.guideAccommodationRule || 'AWAY_FROM_HOME';
+    days.slice(0, -1).forEach(day => {
+      const place = dayPlace(day);
+      const charged = rule === 'AWAY_FROM_HOME' ? String(place) !== String(inputs.guideHomeCityId ?? '') : inputs.guideTravels;
+      if (charged) guideLine('ACCOMMODATION', 'csLineGuideAccommodation', 'GUIDE_ACCOMMODATION_NIGHT', day, 1, 'csBasisNightsN');
+    });
+    // 3. Meal allowance: the whole trip has no meals, small groups only (when the card says so), not on transfer-only days
+    const maxGuests = firstCard?.rules.guideMealAllowanceMaxGuests;
+    if (tourMeals === 0 && (maxGuests === undefined || maxGuests === null || travellers <= Number(maxGuests))) {
       const mealsPerDay = Number(firstCard?.rules.guideMealsPerDay ?? 0);
-      const allowanceDays = Math.max(0, guideTotalDays - Math.max(0, Number(inputs.transferOnlyDays) || 0));
-      surcharge('GUIDE:MEALS', 'csLineGuideMeals', 'GUIDE_MEAL_ALLOWANCE', allowanceDays * mealsPerDay, t('csBasisGuideMeals', { days: allowanceDays, meals: mealsPerDay }));
+      days.filter(day => !dayIn(day).transferOnly).forEach(day => guideLine('MEALS', 'csLineGuideMeals', 'GUIDE_MEAL_ALLOWANCE', day, mealsPerDay, 'csBasisMealsN'));
     }
-    if (!inputs.withVehicle) surcharge('GUIDE:NO_VEHICLE', 'csLineGuideNoVehicle', 'GUIDE_NO_VEHICLE_DAY', guideTotalDays, t('csBasisDays', { days: guideTotalDays }));
+    // 4. No private vehicle
+    if (!inputs.withVehicle) days.forEach(day => guideLine('NO_VEHICLE', 'csLineGuideNoVehicle', 'GUIDE_NO_VEHICLE_DAY', day, 1, 'csBasisDaysN'));
+    // 5. Holiday allowance per holiday day (cards that have the rate)
+    days.filter(day => onHoliday(cardOf(snap, dayPlace(day)), day.dayDate)).forEach(day => {
+      if (rateOf(cardOf(snap, dayPlace(day)), groupOf(cardOf(snap, dayPlace(day)), dayPlace(day)), 'GUIDE_HOLIDAY_DAY') !== undefined) {
+        guideLine('HOLIDAY', 'csLineGuideHoliday', 'GUIDE_HOLIDAY_DAY', day, 1, 'csBasisDaysN');
+      }
+    });
+  }
+
+  /* Single-room supplement, typed by staff */
+  if (Number(inputs.singleSupplement) > 0) {
+    lines.push({ key: 'HOTEL:SINGLE', category: 'HOTEL', label: t('csLineSingleSupplement'), basis: t('csBasisTyped'), quantity: 1, unitRate: Number(inputs.singleSupplement), source: undefined });
   }
 
   /* Tickets of picked sights, and picked experiences / restaurants already done above */
@@ -462,18 +652,22 @@ export const buildCostLines = (input: CostingInput, snap: CostingSnapshot, t: Tr
     const card = cardOf(snap, from);
     const legs = snap.resources.filter(r => r.type === 'TRANSPORT' && String(r.record.cityId) === String(from) && String(r.record.toCityId) === String(to));
     const leg = legs.find(r => r.record.mode === 'TRAIN') || legs[0];
+    // A road leg is driven by the trip's own vehicle: no ticket line
+    if (leg && inputs.withVehicle && (leg.record.mode === 'CAR' || leg.record.mode === 'BUS')) return;
     const minKm = Number(card?.rules.intercityMinKm ?? 0);
     if (leg && leg.record.distanceKm !== undefined && leg.record.distanceKm !== null && Number(leg.record.distanceKm) <= minKm) return;
     const row = leg ? costRowFor(leg.costs, 'FARE', day.dayDate) : undefined;
     const factor = leg?.record.mode === 'FLIGHT' ? Number(card?.rules.flightFareFactor ?? 1) : 1;
     const unit = row && row.costAdult !== undefined ? toUsd(Number(row.costAdult) * factor, row.currency, card, 'TRANSPORT') : undefined;
-    const riders = travellers + (inputs.withGuide && inputs.guideTravels ? 1 : 0);
+    // The guide travels with the group at the guest standard
+    const guideRides = inputs.withGuide && (firstCard?.rules.guideAccommodationRule === 'MULTI_CITY_LONG_LEGS' ? inputs.guideTravels : true);
+    const riders = travellers + (guideRides ? 1 : 0);
     const label = t('csLineTransport', { from: placeName(snap, from), to: placeName(snap, to), mode: leg ? t(`rlMode${leg.record.mode}`) : '-' });
     add(lines, {
       key: `TRANSPORT:${from}:${to}:${day.dayNumber}`,
       category: 'TRANSPORT',
       label,
-      basis: inputs.withGuide && inputs.guideTravels ? t('csBasisRidersGuide', { n: travellers }) : t('csBasisPerPerson', { n: riders }),
+      basis: guideRides ? t('csBasisRidersGuide', { n: travellers }) : t('csBasisPerPerson', { n: riders }),
       quantity: riders,
       unitRate: unit ?? 0,
       warning: unit === undefined ? missing(ctx, label) : undefined,
@@ -496,7 +690,27 @@ export const mergeLines = (fresh: CostLine[], previous: CostLine[] = []): CostLi
 
 export const lineTotal = (line: CostLine) => Number(line.quantity || 0) * Number(line.override ?? line.unitRate ?? 0);
 
-export const CATEGORY_ORDER: CostCategory[] = ['HOTEL', 'MEAL', 'VEHICLE', 'GUIDE', 'TICKET', 'EXPERIENCE', 'TRANSPORT', 'SERVICE', 'OTHER'];
+export const CATEGORY_ORDER: CostCategory[] = ['HOTEL', 'PACKAGE', 'TRANSFER', 'VEHICLE', 'GUIDE', 'TRANSPORT', 'TICKET', 'EXPERIENCE', 'MEAL', 'SERVICE', 'OTHER'];
+
+/** Customer-visible groups, in the order of the one-page overview */
+export const GROUP_ORDER: CostGroup[] = ['ACCOMMODATION', 'PACKAGE', 'TRANSFER', 'CAR', 'GUIDE', 'TRANSPORT', 'ENTRANCE', 'MEALS', 'OTHER'];
+export const GROUP_OF: Record<CostCategory, CostGroup> = {
+  HOTEL: 'ACCOMMODATION',
+  PACKAGE: 'PACKAGE',
+  TRANSFER: 'TRANSFER',
+  VEHICLE: 'CAR',
+  GUIDE: 'GUIDE',
+  TRANSPORT: 'TRANSPORT',
+  TICKET: 'ENTRANCE',
+  EXPERIENCE: 'ENTRANCE',
+  MEAL: 'MEALS',
+  SERVICE: 'OTHER',
+  OTHER: 'OTHER'
+};
+
+/** Lines of one hotel level: its own level lines plus every shared line */
+export const linesForLevel = (lines: CostLine[], level: string, levels: string[]): CostLine[] =>
+  lines.filter(line => !line.level || line.level === level || (!levels.includes(line.level) && level === levels[0]));
 
 export interface PriceResult {
   base: number;
@@ -505,20 +719,39 @@ export interface PriceResult {
   paymentFee: number;
   total: number;
   perPerson: number;
+  /** Share of the trip on holiday dates (0..1) */
+  holidayShare: number;
+}
+
+export interface PriceOptions {
+  /** Days of the trip on holiday dates, and all service days */
+  holidayDays?: number;
+  serviceDays?: number;
+  /** Price per person rounded up to this many USD (rate card); whole USD when empty */
+  sellPriceStep?: number;
 }
 
 /**
- * Suggested selling price: base x (1 + margin) x (1 + holiday surcharge), grossed up so the
- * payment fee is covered; the price per person is rounded up to a whole USD.
+ * Suggested selling price: base x (1 + margin); plus the holiday surcharge on the holiday share
+ * of the trip (holiday days / service days, pro rata); then grossed up so the payment fee is
+ * covered (price x (1 - fee) = planned amount); the price per person is rounded up to the step.
  */
-export const suggestPrice = (lines: CostLine[], inputs: Pick<CostSheetInputs, 'travellers' | 'marginPct' | 'holidaySurchargePct' | 'paymentFeePct'>): PriceResult => {
+export const suggestPrice = (
+  lines: CostLine[],
+  inputs: Pick<CostSheetInputs, 'travellers' | 'marginPct' | 'holidaySurchargePct' | 'paymentFeePct'> & { holidaySurchargeOn?: boolean },
+  options: PriceOptions = {}
+): PriceResult => {
   const base = lines.reduce((sum, line) => sum + lineTotal(line), 0);
   const travellers = Math.max(1, Number(inputs.travellers) || 1);
   const afterMargin = base * (1 + (Number(inputs.marginPct) || 0) / 100);
-  const afterHoliday = afterMargin * (1 + (Number(inputs.holidaySurchargePct) || 0) / 100);
+  const service = Number(options.serviceDays) || 0;
+  const share = service > 0 ? Math.min(1, Math.max(0, Number(options.holidayDays) || 0) / service) : options.holidayDays === undefined ? 1 : 0;
+  const pct = inputs.holidaySurchargeOn === false ? 0 : Number(inputs.holidaySurchargePct) || 0;
+  const afterHoliday = afterMargin * (1 + (pct / 100) * share);
   const fee = Math.min(Math.max(Number(inputs.paymentFeePct) || 0, 0), 50) / 100;
   const gross = afterHoliday / (1 - fee);
-  const perPerson = base > 0 ? Math.ceil(gross / travellers - 1e-9) : 0;
+  const step = Number(options.sellPriceStep) > 0 ? Number(options.sellPriceStep) : 1;
+  const perPerson = base > 0 ? ceilStep(gross / travellers, step) : 0;
   const total = perPerson * travellers;
   return {
     base: Math.round(base * 100) / 100,
@@ -526,36 +759,85 @@ export const suggestPrice = (lines: CostLine[], inputs: Pick<CostSheetInputs, 't
     holiday: Math.round((afterHoliday - afterMargin) * 100) / 100,
     paymentFee: Math.round((total - afterHoliday) * 100) / 100,
     total,
-    perPerson
+    perPerson,
+    holidayShare: Math.round(share * 1000) / 1000
   };
 };
 
-/** Highest holiday surcharge of a period on the cards that overlaps the trip dates */
-export const suggestHolidaySurcharge = (cards: RateCardVO[], start?: string, end?: string): { pct: number; name?: string } => {
-  if (!start) return { pct: 0 };
-  const from = start.slice(0, 10);
-  const to = (end || start).slice(0, 10);
-  let best: { pct: number; name?: string } = { pct: 0 };
-  cards.forEach(card =>
-    (card.holidays || []).forEach(h => {
-      if (h.dateFrom <= to && from <= h.dateTo && h.surchargePct > best.pct) best = { pct: h.surchargePct, name: h.name };
-    })
-  );
-  return best;
+/** The plan's hotel level: the most common night level, else empty */
+const hotelLevelOf = (days: CostingDay[]) => {
+  const count: Record<string, number> = {};
+  days.forEach(day => day.hotelLevel && (count[day.hotelLevel] = (count[day.hotelLevel] || 0) + 1));
+  return Object.entries(count).toSorted((a, b) => b[1] - a[1])[0]?.[0];
 };
 
 /** Default inputs for a new sheet */
-export const defaultInputs = (travellers: number, cards: RateCardVO[], cityCount: number): CostSheetInputs => ({
-  travellers,
-  rooms: Math.max(1, Math.ceil(travellers / 2)),
-  withVehicle: true,
-  withGuide: true,
-  vehicleClass: undefined,
-  guideTravels: cityCount > 1,
-  transferOnlyDays: 0,
-  vehicleOvertimeHours: 0,
-  guideOvertimeHours: 0,
-  marginPct: Number(cards[0]?.defaultMarginPct ?? 0),
-  holidaySurchargePct: 0,
-  paymentFeePct: Number(cards[0]?.defaultPaymentFeePct ?? 0)
-});
+export const defaultInputs = (travellers: number, cards: RateCardVO[], days: CostingDay[] = [], snap?: CostingSnapshot, tripLevel?: string): CostSheetInputs => {
+  const card = cards[0];
+  const primary = tripLevel && tripLevel !== 'MIXED' ? tripLevel : undefined;
+  return {
+    travellers,
+    rooms: Math.max(1, Math.ceil(travellers / 2)),
+    withVehicle: true,
+    withGuide: true,
+    vehicleClass: undefined,
+    vehicleCount: undefined,
+    guideTravels: snap ? hasLongLeg(days, snap) : false,
+    guideHomeCityId: days[0] ? dayPlace(days[0]) : undefined,
+    otherLanguageGuide: false,
+    driverTip: card?.rules.driverTipDefault ?? false,
+    days: {},
+    singleSupplement: 0,
+    marginPct: Number(card?.defaultMarginPct ?? 0),
+    levels: [primary || hotelLevelOf(days) || 'SUPERIOR_4'],
+    levelHotels: {},
+    groupSizes: [2, 4, 6],
+    holidaySurchargeOn: true,
+    holidaySurchargePct: Number(card?.rules.holidaySurchargePct ?? 0),
+    paymentFeePct: Number(card?.defaultPaymentFeePct ?? 0)
+  };
+};
+
+/**
+ * Price options, one per hotel level. Shared lines are counted once and are identical in every
+ * option; only hotel / package lines differ. Group subtotals carry the margin, holiday surcharge and
+ * fee pro rata, so they add up to the total the customer sees.
+ */
+export const priceOptions = (lines: CostLine[], inputs: CostSheetInputs, options: PriceOptions = {}): PriceOption[] => {
+  const levels = inputs.levels?.length ? inputs.levels : [''];
+  return levels.map(level => {
+    const own = linesForLevel(lines, level, levels);
+    const price = suggestPrice(own, inputs, options);
+    const factor = price.base > 0 ? price.total / price.base : 0;
+    const groups = GROUP_ORDER.map(group => ({
+      group,
+      total: Math.round(own.filter(line => GROUP_OF[line.category] === group).reduce((sum, line) => sum + lineTotal(line), 0) * factor * 100) / 100
+    })).filter(g => g.total > 0);
+    // Rounding differences go to the largest group, so the subtotals add up to the total exactly
+    const diff = Math.round((price.total - groups.reduce((sum, g) => sum + g.total, 0)) * 100) / 100;
+    if (groups.length && diff) groups.toSorted((a, b) => b.total - a.total)[0].total = Math.round(((groups.toSorted((a, b) => b.total - a.total)[0].total + diff) * 100)) / 100;
+    return { level, perPerson: price.perPerson, total: price.total, travellers: Math.max(1, Number(inputs.travellers) || 1), groups };
+  });
+};
+
+/**
+ * Selling price per person for other group sizes: the sheet is rebuilt for each size (rooms for
+ * two, vehicles chosen again by size) keeping staff overrides and hand-added lines.
+ */
+export const pricesByGroupSize = (
+  input: CostingInput,
+  snap: CostingSnapshot,
+  currentLines: CostLine[],
+  options: PriceOptions = {},
+  t: Translate = plainT
+): Array<{ size: number; options: PriceOption[] }> =>
+  (input.inputs.groupSizes || [])
+    .filter(size => size > 0)
+    .map(size => {
+      const sized: CostSheetInputs = { ...input.inputs, travellers: size, rooms: Math.max(1, Math.ceil(size / 2)), vehicleClass: undefined, vehicleCount: undefined };
+      const fresh = buildCostLines({ ...input, inputs: sized }, snap, t);
+      // Hand-added lines per person scale with the group; others stay as typed
+      const manual = currentLines.filter(line => line.manual);
+      const merged = mergeLines(fresh, currentLines.filter(line => !line.manual)).concat(manual);
+      return { size, options: priceOptions(merged, sized, options) };
+    });

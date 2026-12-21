@@ -68,8 +68,31 @@
             <el-form-item :label="bt('rcIntercityKm')">
               <el-input-number v-model="card.rules.intercityMinKm" :min="0" controls-position="right" />
             </el-form-item>
-            <el-form-item :label="bt('rcGuideAccommodationKm')">
+            <el-form-item :label="bt('rcVehicleKm')">
+              <el-input-number v-model="card.rules.vehicleKmPerDay" :min="0" controls-position="right" :placeholder="bt('rcNoLimit')" />
+            </el-form-item>
+            <el-form-item :label="bt('rcGuideAccommodationRule')" class="rc-span-2">
+              <div class="rc-block">
+                <el-radio-group v-model="card.rules.guideAccommodationRule">
+                  <el-radio value="AWAY_FROM_HOME">{{ bt('rcRuleAWAY_FROM_HOME') }}</el-radio>
+                  <el-radio value="MULTI_CITY_LONG_LEGS">{{ bt('rcRuleMULTI_CITY_LONG_LEGS') }}</el-radio>
+                </el-radio-group>
+              </div>
+            </el-form-item>
+            <el-form-item v-if="card.rules.guideAccommodationRule === 'MULTI_CITY_LONG_LEGS'" :label="bt('rcGuideAccommodationKm')">
               <el-input-number v-model="card.rules.guideAccommodationMinKm" :min="0" controls-position="right" />
+            </el-form-item>
+            <el-form-item :label="bt('rcMealAllowanceMaxGuests')">
+              <el-input-number v-model="card.rules.guideMealAllowanceMaxGuests" :min="1" :max="99" controls-position="right" :placeholder="bt('rcNoLimit')" />
+            </el-form-item>
+            <el-form-item :label="bt('rcPublicPaidByGuests')">
+              <el-switch v-model="card.rules.publicTransportPaidByGuests" />
+            </el-form-item>
+            <el-form-item :label="bt('rcDriverTipDefault')">
+              <el-switch v-model="card.rules.driverTipDefault" />
+            </el-form-item>
+            <el-form-item :label="bt('rcSellPriceStep')">
+              <el-input-number v-model="card.rules.sellPriceStep" :min="1" :max="1000" controls-position="right" />
             </el-form-item>
             <el-form-item :label="bt('rcDefaultMargin')">
               <el-input-number v-model="card.defaultMarginPct" :min="0" :max="200" :precision="1" controls-position="right" />
@@ -148,7 +171,20 @@
 
         <el-tab-pane :label="`${bt('rcHolidays')} (${card.holidays.length})`" name="holidays">
           <p class="bht-cell-sub">{{ bt('rcHolidaysHint') }}</p>
-          <el-table :data="card.holidays" border size="small" class="data-table">
+          <el-form label-position="top" :disabled="!editable" class="rc-grid">
+            <el-form-item :label="bt('rcHolidayPct')">
+              <el-input-number v-model="card.rules.holidaySurchargePct" :min="0" :max="200" :precision="1" controls-position="right" />
+            </el-form-item>
+            <el-form-item :label="bt('rcYear')">
+              <el-select v-model="year" style="width: 120px">
+                <el-option v-for="y in years" :key="y" :label="y" :value="y" />
+              </el-select>
+            </el-form-item>
+            <el-form-item :label="bt('rcToConfirm')">
+              <span class="bht-cell-sub">{{ bt('rcToConfirmCount', { n: card.holidays.filter(h => h.confirmed === false).length }) }}</span>
+            </el-form-item>
+          </el-form>
+          <el-table :data="yearHolidays" border size="small" class="data-table">
             <el-table-column :label="bt('rcHolidayName')" min-width="180">
               <template #default="{ row }"><el-input v-model="row.name" size="small" maxlength="60" :disabled="!editable" /></template>
             </el-table-column>
@@ -165,14 +201,20 @@
                 />
               </template>
             </el-table-column>
-            <el-table-column :label="bt('rcSurchargePct')" width="150">
-              <template #default="{ row }"><el-input-number v-model="row.surchargePct" size="small" :min="0" :max="100" :precision="1" :disabled="!editable" controls-position="right" /></template>
+            <el-table-column :label="bt('rcConfirmed')" width="110" align="center">
+              <template #default="{ row }">
+                <el-checkbox :model-value="row.confirmed !== false" :disabled="!editable" @update:model-value="(v: any) => (row.confirmed = !!v)" />
+                <el-tag v-if="row.confirmed === false" size="small" type="warning" disable-transitions class="rc-confirm-tag">{{ bt('rcToConfirm') }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column :label="bt('rlNotes')" min-width="200">
+              <template #default="{ row }"><el-input v-model="row.note" size="small" maxlength="200" :disabled="!editable" /></template>
             </el-table-column>
             <el-table-column v-if="editable" width="50" align="center">
-              <template #default="{ $index }"><el-button link type="danger" icon="Delete" @click="card.holidays.splice($index, 1)" /></template>
+              <template #default="{ row }"><el-button link type="danger" icon="Delete" @click="card.holidays.splice(card.holidays.indexOf(row as HolidayPeriod), 1)" /></template>
             </el-table-column>
           </el-table>
-          <el-button v-if="editable" link type="primary" icon="Plus" class="rc-add" @click="card.holidays.push({ name: '', dateFrom: '', dateTo: '', surchargePct: 0 })">{{ bt('rcAddHoliday') }}</el-button>
+          <el-button v-if="editable" link type="primary" icon="Plus" class="rc-add" @click="card.holidays.push({ name: '', dateFrom: `${year}-01-01`, dateTo: `${year}-01-01`, confirmed: false })">{{ bt('rcAddHoliday') }}</el-button>
         </el-tab-pane>
       </el-tabs>
     </div>
@@ -185,7 +227,7 @@
 
 <script setup lang="ts">
 import { getRateCard, saveRateCard } from '@/api/boxhilltravel_manager/resource';
-import type { CityGroup, RateCardVO, RateKey, RoundingKey } from '@/api/boxhilltravel_manager/resource/types';
+import type { CityGroup, HolidayPeriod, RateCardVO, RateKey, RoundingKey } from '@/api/boxhilltravel_manager/resource/types';
 import modal from '@/plugins/modal';
 import DestinationSelect from '../tour_editor/components/DestinationSelect.vue';
 import { COST_CURRENCIES } from '../resource_library/config';
@@ -204,8 +246,11 @@ const STATIC_RATES: Array<{ key: RateKey; unit: string }> = [
   { key: 'HOTEL_DELUXE_5', unit: 'rcUnitRoomNight' }
 ];
 const AFTER_VEHICLE_RATES: Array<{ key: RateKey; unit: string }> = [
-  { key: 'VEHICLE_OVERTIME_HOUR', unit: 'rcUnitHour' },
+  { key: 'VEHICLE_OVERTIME_HOUR', unit: 'rcUnitHourFallback' },
+  { key: 'VEHICLE_EXTRA_KM', unit: 'rcUnitKm' },
   { key: 'GUIDE_DAY', unit: 'rcUnitGroupDay' },
+  { key: 'GUIDE_OTHER_LANGUAGE_DAY', unit: 'rcUnitDay' },
+  { key: 'GUIDE_HOLIDAY_DAY', unit: 'rcUnitHolidayDay' },
   { key: 'GUIDE_OVERTIME_HOUR', unit: 'rcUnitHour' },
   { key: 'GUIDE_ACCOMMODATION_NIGHT', unit: 'rcUnitNight' },
   { key: 'GUIDE_MEAL_ALLOWANCE', unit: 'rcUnitMeal' },
@@ -217,7 +262,7 @@ const blank = (): RateCardVO => ({
   countryId: '',
   currency: 'CNY',
   exchangeRates: {},
-  rules: { steps: {}, childrenPayAdultTickets: true, guideMealsPerDay: 2 },
+  rules: { steps: {}, childrenPayAdultTickets: true, guideMealsPerDay: 2, guideAccommodationRule: 'AWAY_FROM_HOME', holidaySurchargePct: 0, sellPriceStep: 10 },
   cityGroups: [
     { code: 'A', name: '', cityIds: [], cityNames: [] },
     { code: 'B', name: '', cityIds: [], cityNames: [], isDefault: true }
@@ -235,11 +280,24 @@ const editable = ref(false);
 const tab = ref('settings');
 const card = ref<RateCardVO>(blank());
 const newCurrency = ref<string>();
+const year = ref(new Date().getFullYear() + 1);
+const years = computed(() => {
+  const found = new Set(card.value.holidays.map(h => Number(String(h.dateFrom).slice(0, 4))).filter(Boolean));
+  found.add(year.value);
+  return [...found].toSorted();
+});
+/** The periods of the chosen year (dates carry the year) */
+const yearHolidays = computed(() => card.value.holidays.filter(h => String(h.dateFrom).startsWith(String(year.value))).toSorted((a, b) => a.dateFrom.localeCompare(b.dateFrom)));
 
 const title = computed(() => (card.value.id ? bt('rcEditTitle', { country: card.value.countryName || card.value.countryId }) : bt('rcAdd')));
 const rateRows = computed(() => [
   ...STATIC_RATES.map(r => ({ key: r.key, label: bt(`rcRate${r.key}`), unit: bt(r.unit) })),
-  ...card.value.vehicleClasses.map(c => ({ key: `VEHICLE_${c.code}`, label: bt('rcRateVehicle', { cls: c.label || c.code }), unit: bt('rcUnitGroupDay') })),
+  ...card.value.vehicleClasses.flatMap(c => [
+    { key: `VEHICLE_${c.code}`, label: bt('rcRateVehicle', { cls: c.label || c.code }), unit: bt('rcUnitVehicleDay') },
+    { key: `VEHICLE_OT_${c.code}`, label: bt('rcRateVehicleOt', { cls: c.label || c.code }), unit: bt('rcUnitHour') },
+    { key: `TRANSFER_${c.code}`, label: bt('rcRateTransfer', { cls: c.label || c.code }), unit: bt('rcUnitTransfer') },
+    { key: `DRIVER_TIP_${c.code}`, label: bt('rcRateDriverTip', { cls: c.label || c.code }), unit: bt('rcUnitVehicleDay') }
+  ]),
   ...AFTER_VEHICLE_RATES.map(r => ({ key: r.key, label: bt(`rcRate${r.key}`), unit: bt(r.unit) }))
 ]);
 
@@ -366,6 +424,10 @@ defineExpose({ open });
 
 .rc-subhead {
   margin: 16px 0 4px;
+}
+
+.rc-confirm-tag {
+  margin-left: 4px;
 }
 
 .rc-add {
