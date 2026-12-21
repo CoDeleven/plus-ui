@@ -7,7 +7,7 @@
   <div v-loading="loading" class="otp">
     <div class="otp-head">
       <strong>{{ bt('tpTitle') }}</strong>
-      <span v-if="deadlines.passport" class="bht-cell-sub">{{ bt('tdDeadlines', { passport: deadlines.passport, flights: deadlines.flights }) }}</span>
+      <span v-if="deadlines.passport" class="bht-cell-sub">{{ bt('tdDeadlines', { passport: deadlines.passport, flights: deadlines.flights, release: deadlines.release }) }}</span>
     </div>
     <trip-progress-strip :steps="steps" />
 

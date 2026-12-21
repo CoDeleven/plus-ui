@@ -23,8 +23,8 @@ const names = [
 const complete = (): OrderTripDetailsVO => ({
   orderId: 1,
   travellers: [
-    { travelerNo: 1, passportStatus: 'ENTERED', arrival: flight('2027-03-02', '14:00', 'XY 1'), departure: flight('2027-03-09', '10:00', 'XY 2', 'DAD'), diet: 'NONE' },
-    { travelerNo: 2, passportStatus: 'VERIFIED', arrival: flight('2027-03-02', '14:00', 'XY 1'), ownDeparture: true, diet: 'VEGAN' }
+    { travelerNo: 1, passportStatus: 'ENTERED', arrival: flight('2027-03-02', '14:00', 'XY 1'), departure: flight('2027-03-09', '10:00', 'XY 2', 'DAD'), diet: 'NONE', health: '' },
+    { travelerNo: 2, passportStatus: 'VERIFIED', arrival: flight('2027-03-02', '14:00', 'XY 1'), ownDeparture: true, diet: 'VEGAN', mobility: 'No long climbs' }
   ],
   roomType: 'DOUBLE',
   contactWhileTravelling: { phone: '+00 1' },
@@ -48,8 +48,8 @@ const order = {
 };
 
 describe('trip details deadlines and missing items', () => {
-  it('passport 30 days and flights 14 days before departure', () => {
-    expect(tripDeadlines('2027-03-02')).toEqual({ passport: '2027-01-31', flights: '2027-02-16' });
+  it('passport 30 days; flights, food, health, room and contacts 25 days; release 7 days before departure', () => {
+    expect(tripDeadlines('2027-03-02')).toEqual({ passport: '2027-01-31', flights: '2027-02-05', details: '2027-02-05', release: '2027-02-23' });
   });
 
   it('lists what is missing per kind with names, and late after the deadline', () => {
@@ -57,15 +57,16 @@ describe('trip details deadlines and missing items', () => {
     d.travellers[1] = { travelerNo: 2, passportStatus: 'MISSING' };
     delete d.roomType;
     const items = missingDetails(names, d, '2027-03-02', '2027-02-01');
-    expect(items.map(i => i.kind)).toEqual(['PASSPORT', 'ARRIVAL', 'DEPARTURE', 'FOOD', 'ROOM']);
+    expect(items.map(i => i.kind)).toEqual(['PASSPORT', 'ARRIVAL', 'DEPARTURE', 'FOOD', 'HEALTH', 'ROOM']);
     expect(items[0]).toMatchObject({ names: ['Ben Example'], due: '2027-01-31', late: true });
-    expect(items[1]).toMatchObject({ due: '2027-02-16', late: false });
+    expect(items[1]).toMatchObject({ due: '2027-02-05', late: false });
+    expect(items[5]).toMatchObject({ kind: 'ROOM', due: '2027-02-05', late: false });
     expect(missingText(items[0], '2027-02-01')).toBe('tpMissPASSPORT: Ben Example (tpLate {"due":"2027-01-31","days":1})');
   });
 
   it('own arrangements count as given; nothing saved yet means everything is missing', () => {
     expect(missingDetails(names, complete(), '2027-03-02', '2027-01-01')).toEqual([]);
-    expect(missingDetails(names, null, '2027-03-02', '2027-01-01').map(i => i.kind)).toEqual(['PASSPORT', 'ARRIVAL', 'DEPARTURE', 'FOOD', 'ROOM', 'CONTACT', 'EMERGENCY']);
+    expect(missingDetails(names, null, '2027-03-02', '2027-01-01').map(i => i.kind)).toEqual(['PASSPORT', 'ARRIVAL', 'DEPARTURE', 'FOOD', 'HEALTH', 'ROOM', 'CONTACT', 'EMERGENCY']);
   });
 });
 
@@ -83,6 +84,14 @@ describe('progress strip', () => {
     ]);
     expect(steps[1].missing).toEqual(['tpBalanceDue {"amount":"$1,500.00"}']);
     expect(steps[2].missing).toEqual(['tpToBook {"n":1}', 'tpRequested {"n":2}']);
+  });
+
+  it('final confirmation: plain until 9 days before, a warning from 9 days, late after 7 days', () => {
+    const conf = (today: string) => computeProgress(order, trip, today).find(s => s.key === 'CONFIRMATION')!;
+    expect(conf('2027-02-20')).toMatchObject({ state: 'todo', missing: ['tpNotReleased'] });
+    expect(conf('2027-02-21')).toMatchObject({ state: 'todo', missing: ['tpReleaseBy {"due":"2027-02-23","days":2}'] });
+    expect(conf('2027-02-23').state).toBe('todo');
+    expect(conf('2027-02-24')).toMatchObject({ state: 'late', missing: ['tpReleaseLate {"due":"2027-02-23","days":1}'] });
   });
 
   it('unpaid or cancelled orders have no progress; filters', () => {
@@ -172,8 +181,10 @@ describe('WhatsApp messages', () => {
     const msgs = buildMessages(order, d, null, '2027-01-02');
     expect(msgs.map(m => m.key)).toEqual(['WELCOME', 'NUDGE', 'ARRIVAL', 'THANKS']);
     expect(msgs[0].text).toContain('Hi Ann, thank you for booking Demo Trip');
-    expect(msgs[0].text).toContain('passport details by Sunday 31 January');
+    expect(msgs[0].text).toContain('passport details by Sunday 31 January; your arrival and departure flights, food preferences, health notes, room type, a phone number while travelling and an emergency contact by Friday 5 February');
+    expect(msgs[0].text).toContain('+1 (617) 942-0066');
     expect(msgs[1].text).toContain('- passport details for Ben Example (by Sunday 31 January)');
+    expect(msgs[2].text).toContain('- 24-hour emergency number: +1 (617) 942-0066.');
     expect(msgs[2]).toMatchObject({ sendOn: '2027-02-28', blockedBy: 'waNeedsRelease' });
     expect(msgs[3].sendOn).toBe('2027-03-10');
     expect(buildMessages(order, complete(), null, '2027-01-02')[1].blockedBy).toBe('waNothingMissing');

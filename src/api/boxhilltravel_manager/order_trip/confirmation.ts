@@ -9,6 +9,9 @@ import type { ConfirmationLegVO, ConfirmationSection, FinalConfirmationVO, Order
 
 export const SECTIONS: ConfirmationSection[] = ['HOTELS', 'PEOPLE', 'EMERGENCY', 'LEGS', 'MEETINGS'];
 
+/** BoxHillTravel 24-hour emergency number (owner, 2026-12-21): default on the final confirmation and in WhatsApp texts */
+export const EMERGENCY_NUMBER = '+1 (617) 942-0066';
+
 /** Arrival and departure legs of the travellers, one per flight / train */
 export const legsFromDetails = (details?: OrderTripDetailsVO | null): ConfirmationLegVO[] => {
   const legs = new Map<string, ConfirmationLegVO>();
@@ -50,6 +53,7 @@ export const prefillConfirmation = (
     hotels,
     guides: [{}],
     drivers: [{}],
+    emergencyNumber: EMERGENCY_NUMBER,
     legs: legsFromDetails(details),
     meetings: Array.from({ length: days }, (_v, i) => ({ dayNumber: i + 1, date: dateOf(i + 1) })),
     checked: []

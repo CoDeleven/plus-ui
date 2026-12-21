@@ -5,7 +5,7 @@
 import { bookingProgress } from '../order_ops/bookingItems';
 import type { BookingItemVO } from '../order_ops/types';
 import { type ArrivalOrder, buildArrivalRows } from './arrivals';
-import { canRelease } from './confirmation';
+import { EMERGENCY_NUMBER, canRelease } from './confirmation';
 import { diffTripDetails } from './tripProgress';
 import type { BookingCountsVO, FinalConfirmationVO, OrderTripDetailsVO, OrderTripVO } from './types';
 
@@ -87,7 +87,7 @@ const seedConfirmations = (): Record<string, FinalConfirmationVO> => ({
     ],
     guides: [person('Wang Fang', '+86 139 0000 0001')],
     drivers: [person('Li Qiang', '+86 139 0000 0002')],
-    emergencyNumber: '+86 139 0000 0009',
+    emergencyNumber: EMERGENCY_NUMBER,
     legs: [
       { date: '2027-01-10', mode: 'FLIGHT', number: 'ZQ 120', from: 'Madrid', to: 'PEK T3', arrive: '06:05' },
       { date: '2027-01-14', mode: 'TRAIN', number: 'G 1', from: 'Beijing South', to: 'Shanghai Hongqiao', depart: '07:00', arrive: '11:30' },
@@ -103,7 +103,7 @@ const seedConfirmations = (): Record<string, FinalConfirmationVO> => ({
     hotels: [{ fromDay: 1, toDay: 9, checkIn: '2026-12-28', nights: 9, city: 'Beijing', name: 'Lantern Court Hotel', nameLocal: '灯笼庭院酒店', address: '18 Example Hutong, Dongcheng, Beijing', addressLocal: '北京市东城区示例胡同18号' }],
     guides: [person('Zhao Min', '+86 139 0000 0003')],
     drivers: [person('Sun Hao', '+86 139 0000 0004')],
-    emergencyNumber: '+86 139 0000 0009',
+    emergencyNumber: EMERGENCY_NUMBER,
     legs: [{ date: '2026-12-28', mode: 'FLIGHT', number: 'ZQ 302', from: 'Sydney', to: 'PEK T3', arrive: '13:15' }],
     meetings: Array.from({ length: 10 }, (_v, i) => ({ dayNumber: i + 1, time: '09:00', place: 'Hotel lobby' })),
     checked: ['HOTELS', 'PEOPLE', 'EMERGENCY', 'LEGS', 'MEETINGS'],
