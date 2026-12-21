@@ -116,7 +116,7 @@
           <p class="bht-cell-sub">{{ bt('rcGroupsHint') }}</p>
           <el-form label-position="left" label-width="auto" :disabled="!editable" class="rc-default-group">
             <el-form-item :label="bt('rcDefaultGroup')">
-              <el-select :model-value="defaultGroupCode" style="width: 160px" @update:model-value="setDefaultGroup">
+              <el-select :model-value="defaultGroupCode" style="width: 280px" @update:model-value="setDefaultGroup">
                 <el-option v-for="g in card.cityGroups" :key="g.code" :label="`${bt('rcGroup')} ${g.code}${g.name ? ` · ${g.name}` : ''}`" :value="g.code" />
               </el-select>
               <span class="bht-cell-sub rc-inline-hint">{{ bt('rcDefaultGroupHint') }}</span>
