@@ -3,25 +3,40 @@
     <template #header>
       <span class="bht-detail-dialog__title">{{ detail?.fullName || bt('tmEnquiry') }}</span>
       <template v-if="detail">
-        <el-tag :type="statusTag(detail.pipelineStatus)" disable-transitions>{{ statusLabel(detail.pipelineStatus) }}</el-tag>
-        <el-tag v-if="detail.enquiryCategory" type="info" effect="plain" disable-transitions>{{ bt(`tmCategory${detail.enquiryCategory}`) }}</el-tag>
+        <el-tag v-if="isSales" :type="statusTag(detail.pipelineStatus)" disable-transitions data-testid="detail-status">{{ statusLabel(detail.pipelineStatus) }}</el-tag>
+        <el-tag v-else :type="handleStatusTag(detail.handleStatus)" disable-transitions data-testid="detail-status">{{ handleStatusLabel(detail.handleStatus) }}</el-tag>
+        <el-tag v-if="detail.readStatus != null" :type="detail.readStatus === 1 ? 'success' : 'warning'" effect="plain" disable-transitions data-testid="detail-read">
+          {{ detail.readStatus === 1 ? bt('read') : bt('unread') }}
+        </el-tag>
+        <el-tag type="info" effect="plain" disable-transitions data-testid="detail-tab">{{ isSales ? bt('inboxSalesTab') : bt('inboxOtherTab') }}</el-tag>
+        <el-tag v-if="detail.lastRepliedAt" type="success" effect="plain" disable-transitions>{{ bt('repliedOn', { time: parseTime(detail.lastRepliedAt) }) }}</el-tag>
         <el-tag type="info" effect="plain" disable-transitions data-testid="enquiry-source">{{ bt(`tmSource${source}`) }}</el-tag>
         <span class="bht-cell-sub">{{ bt('tmReceivedOn', { date: parseTime(detail.createTime, '{y}-{m}-{d} {h}:{i}') }) }}</span>
       </template>
     </template>
     <template v-if="detail" #footer>
+      <el-dropdown v-if="canDelete || canEditMessage" trigger="click" data-testid="detail-more" @command="(cmd: string) => (cmd === 'delete' ? removeRecord() : toggleRead())">
+        <el-button plain>{{ bt('more') }}<el-icon class="el-icon--right"><arrow-down /></el-icon></el-button>
+        <template #dropdown>
+          <el-dropdown-menu>
+            <el-dropdown-item v-if="canEditMessage" command="read" data-testid="detail-toggle-read">{{ detail.readStatus === 1 ? bt('inboxMarkUnread') : bt('inboxMarkRead') }}</el-dropdown-item>
+            <el-dropdown-item v-if="canDelete" command="delete" divided data-testid="detail-delete"><span class="ed-danger">{{ bt('delete') }}</span></el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
+      </el-dropdown>
+      <el-button plain data-testid="detail-move" :title="bt('inboxMoveLocalHint')" @click="move">{{ isSales ? bt('inboxNotSales') : bt('inboxMoveToSales') }}</el-button>
       <!-- Quick contact: they only open the mail app or WhatsApp, nothing is sent from the server -->
       <el-button v-if="emailHref" icon="Message" tag="a" :href="emailHref" data-testid="enquiry-email">{{ bt('tmEmailButton') }}</el-button>
       <el-button v-if="whatsapp" type="success" plain tag="a" :href="whatsapp" target="_blank" rel="noopener" data-testid="enquiry-whatsapp">WhatsApp</el-button>
       <el-button v-if="canReadReplies && canReply" type="primary" plain icon="Promotion" :disabled="!hasReplyEmail(detail.emailAddress)" data-testid="enquiry-reply" @click="replyVisible = true">
         {{ bt('replyToCustomer') }}
       </el-button>
-      <el-button v-if="canEdit && statusMoves.length" type="primary" data-testid="enquiry-change-status" @click="openStatus">{{ bt('tmChangeStatus') }}</el-button>
+      <el-button v-if="isSales && canEdit && statusMoves.length" type="primary" data-testid="enquiry-change-status" @click="openStatus">{{ bt('tmChangeStatus') }}</el-button>
     </template>
     <div v-loading="loading" class="enquiry-detail">
       <template v-if="detail">
         <el-alert
-          v-if="detail.pipelineStatus === 'LOST'"
+          v-if="isSales && detail.pipelineStatus === 'LOST'"
           type="error"
           :closable="false"
           class="mb-3"
@@ -31,8 +46,20 @@
 
         <el-alert v-if="partial" type="warning" show-icon :closable="false" class="mb-3" :title="bt('tmPartialDetail')" />
 
+        <!-- Other message: what they wrote -->
+        <section v-if="!isSales" class="ed-section">
+          <h4>{{ bt('yourMessage') }}</h4>
+          <el-descriptions :column="2" border size="small">
+            <el-descriptions-item :label="bt('enquiryType')">{{ enquiryTypeLabel(detail.enquiryType) }}</el-descriptions-item>
+            <el-descriptions-item :label="bt('tmSourcePage')">{{ detail.sourcePage || bt(`tmSource${source}`) }}</el-descriptions-item>
+            <el-descriptions-item :label="bt('yourMessage')" :span="2">
+              <div class="ed-message">{{ detail.message || '-' }}</div>
+            </el-descriptions-item>
+          </el-descriptions>
+        </section>
+
         <!-- Request -->
-        <section class="ed-section">
+        <section v-if="isSales" class="ed-section">
           <h4>{{ bt('tmRequest') }}</h4>
           <el-descriptions :column="2" border size="small">
             <el-descriptions-item :label="bt('tmDestination')">{{ detail.destination || parsed.destination || '-' }}</el-descriptions-item>
@@ -79,10 +106,19 @@
           </el-descriptions>
         </section>
 
-        <!-- Pipeline -->
+        <!-- Pipeline (sales) / handling (other messages) -->
         <section class="ed-section">
-          <h4>{{ bt('tmFollowUpSection') }}</h4>
+          <h4>{{ isSales ? bt('tmFollowUpSection') : bt('workflow') }}</h4>
           <div class="ed-grid">
+            <template v-if="!isSales">
+              <label>{{ bt('handleStatus') }}</label>
+              <div>
+                <el-select v-if="canEditMessage" :model-value="detail.handleStatus ?? 0" style="width: 220px" data-testid="detail-handle-status" @change="(value: any) => changeHandleStatus(Number(value))">
+                  <el-option v-for="item in handleStatusOptions" :key="item.value" :label="item.label" :value="item.value" />
+                </el-select>
+                <span v-else>{{ handleStatusLabel(detail.handleStatus) }}</span>
+              </div>
+            </template>
             <label>{{ bt('assignedTo') }}</label>
             <div>
               <el-select v-if="canAssign" :model-value="detail.assigneeId" :placeholder="bt('tmUnassigned')" clearable filterable style="width: 220px" @change="changeAssignee">
@@ -90,19 +126,39 @@
               </el-select>
               <span v-else>{{ detail.assigneeName || bt('tmUnassigned') }}</span>
             </div>
-            <label>{{ bt('tmNextFollowUp') }}</label>
-            <div>
+            <label v-if="isSales">{{ bt('tmNextFollowUp') }}</label>
+            <div v-if="isSales">
               <el-date-picker v-if="canEdit" v-model="followUp" type="date" value-format="YYYY-MM-DD" :placeholder="bt('tmPickDate')" style="width: 220px" @change="changeFollowUp" />
               <span v-else>{{ detail.nextFollowUp || '-' }}</span>
               <span v-if="isOverdue(detail.nextFollowUp, detail.pipelineStatus)" class="is-overdue ml-2">{{ bt('tmOverdue') }}</span>
             </div>
-            <label>{{ bt('tmLastContact') }}</label>
-            <div>{{ detail.lastContactTime ? parseTime(detail.lastContactTime, '{y}-{m}-{d} {h}:{i}') : '-' }}</div>
+            <label v-if="isSales">{{ bt('tmLastContact') }}</label>
+            <div v-if="isSales">{{ detail.lastContactTime ? parseTime(detail.lastContactTime, '{y}-{m}-{d} {h}:{i}') : '-' }}</div>
+          </div>
+          <!-- Internal note (from Messages): staff only, never shown or emailed to the customer -->
+          <div v-if="canReadMessage" class="ed-staff-note">
+            <label>{{ bt('staffNote') }}</label>
+            <el-input
+              v-model="staffNoteDraft"
+              type="textarea"
+              :rows="2"
+              :readonly="!canEditMessage"
+              :placeholder="bt('staffNotePlaceholder')"
+              maxlength="2000"
+              show-word-limit
+              data-testid="detail-staff-note"
+            />
+            <div v-if="canEditMessage" class="ed-note-actions">
+              <span />
+              <el-button size="small" type="primary" plain :loading="staffNoteSaving" :disabled="staffNoteDraft === (detail.staffNote || '')" @click="saveStaffNote">
+                {{ bt('saveStaffNote') }}
+              </el-button>
+            </div>
           </div>
         </section>
 
         <!-- Proposals -->
-        <section v-if="canQueryProposal" class="ed-section">
+        <section v-if="isSales && canQueryProposal" class="ed-section">
           <div class="ed-section-head">
             <h4>{{ bt('tmProposals') }}</h4>
             <el-button v-if="canAddProposal" type="primary" plain size="small" icon="Plus" data-testid="enquiry-create-proposal" @click="openEditor()">{{ bt('tmNewProposal') }}</el-button>
@@ -134,7 +190,7 @@
         </section>
 
         <!-- Activity -->
-        <section class="ed-section">
+        <section v-if="canEnquiryQuery" class="ed-section">
           <h4>{{ bt('tmActivity') }}</h4>
           <div v-if="canEdit" class="ed-note-form">
             <el-radio-group v-model="noteForm.noteType" size="small">
@@ -157,10 +213,22 @@
           </el-timeline>
           <p v-else class="bht-cell-sub">{{ bt('tmNoActivity') }}</p>
         </section>
+
+        <!-- Technical fields staff rarely need: folded away -->
+        <el-collapse class="ed-tech">
+          <el-collapse-item :title="bt('technicalDetails')" name="tech">
+            <el-descriptions :column="2" border size="small">
+              <el-descriptions-item :label="bt('id')">{{ detail.id }}</el-descriptions-item>
+              <el-descriptions-item :label="bt('ipAddress')">{{ detail.ipAddress || '-' }}</el-descriptions-item>
+              <el-descriptions-item :label="bt('readTime')">{{ parseTime(detail.readTime) || '-' }}</el-descriptions-item>
+              <el-descriptions-item :label="bt('updatedAt')">{{ parseTime(detail.updateTime) || '-' }}</el-descriptions-item>
+            </el-descriptions>
+          </el-collapse-item>
+        </el-collapse>
       </template>
     </div>
 
-    <contact-reply-dialog v-model="replyVisible" :message="replyMessage" @sent="loadReplies" @failed="loadReplies" />
+    <contact-reply-dialog v-model="replyVisible" :message="replyMessage" @sent="afterReply" @failed="afterReply" />
 
     <!-- Change status -->
     <el-dialog v-model="statusVisible" :title="bt('tmChangeStatus')" width="480px" append-to-body>
@@ -194,8 +262,17 @@
 </template>
 
 <script setup lang="ts">
+import { ArrowDown } from '@element-plus/icons-vue';
 import BhtDetailDialog from '@/components/BhtDetailDialog/index.vue';
-import { getCustomerContactUs, listCustomerContactUsReplies } from '@/api/boxhilltravel_manager/contact_us';
+import {
+  assignCustomerContactUs,
+  changeCustomerContactUsHandleStatus,
+  changeCustomerContactUsStatus,
+  delCustomerContactUs,
+  getCustomerContactUs,
+  listCustomerContactUsReplies,
+  updateCustomerContactUsStaffNote
+} from '@/api/boxhilltravel_manager/contact_us';
 import type { CustomerContactUsVO, HolidaysContactUsReplyVO } from '@/api/boxhilltravel_manager/contact_us/types';
 import { addEnquiryNote, assignEnquiry, getEnquiry, updateEnquiry, updateEnquiryStatus } from '@/api/boxhilltravel_manager/enquiry';
 import type { EnquiryDetailVO, EnquiryNoteForm, EnquiryStatus, EnquiryStatusForm, StaffOptionVO } from '@/api/boxhilltravel_manager/enquiry/types';
@@ -204,7 +281,8 @@ import { checkPermi } from '@/utils/permission';
 import { parseTime } from '@/utils/ruoyi';
 import ContactReplyDialog from '../../contact_us/ContactReplyDialog.vue';
 import ContactReplyHistory from '../../contact_us/ContactReplyHistory.vue';
-import { hasReplyEmail, replyEmailSubject } from '../../contact_us/contactView';
+import { enquiryTypeKey, hasReplyEmail, replyEmailSubject } from '../../contact_us/contactView';
+import { readOverrides, saveOverride, tabOf } from '../inbox';
 import { whatsappLink } from '../../order/orderView';
 import { enquirySource, mailtoLink, parseEnquiryMessage, whatsappNumberOf } from '../enquirySource';
 import { useBoxhillI18n } from '../../useBoxhillI18n';
@@ -213,7 +291,7 @@ import { ENQUIRY_STATUS_TAG, LOST_REASONS, NOTE_TYPES, PROPOSAL_CREATE_ENABLED, 
 import { useTailorMadeLabels } from '../useTailorMadeLabels';
 
 const props = defineProps<{ enquiryId?: string | number; staffOptions: StaffOptionVO[] }>();
-const emit = defineEmits<{ changed: [] }>();
+const emit = defineEmits<{ changed: []; moved: []; deleted: [] }>();
 const visible = defineModel<boolean>({ default: false });
 
 const { bt } = useBoxhillI18n();
@@ -222,7 +300,13 @@ const { openPage } = useMenuNav();
 const router = useRouter();
 
 const canEdit = checkPermi(['boxhilltravel_manager:enquiry:edit']);
-const canAssign = checkPermi(['boxhilltravel_manager:enquiry:assign']);
+const canEnquiryQuery = checkPermi(['boxhilltravel_manager:enquiry:query']);
+const canAssignEnquiry = checkPermi(['boxhilltravel_manager:enquiry:assign']);
+/** Messages permissions (same record): read it, change read state / handling / note / assignee, delete */
+const canReadMessage = checkPermi(['boxhilltravel_manager:contact_us:query']);
+const canEditMessage = checkPermi(['boxhilltravel_manager:contact_us:edit']);
+const canDelete = checkPermi(['boxhilltravel_manager:contact_us:remove']);
+const canAssign = canAssignEnquiry || canEditMessage;
 const canQueryProposal = checkPermi(['boxhilltravel_manager:tm_proposal:query']);
 const canAddPerm = checkPermi(['boxhilltravel_manager:tm_proposal:add']);
 const canAddProposal = PROPOSAL_CREATE_ENABLED && canAddPerm;
@@ -230,7 +314,8 @@ const canReadReplies = checkPermi(['boxhilltravel_manager:contact_us:query']);
 const canReply = checkPermi(['boxhilltravel_manager:contact_us:reply']);
 
 const loading = ref(false);
-const detail = ref<EnquiryDetailVO>();
+/** The enquiry detail and the Messages record of the same row, merged */
+const detail = ref<EnquiryDetailVO & Partial<CustomerContactUsVO>>();
 /** True when only the Messages record could be loaded */
 const partial = ref(false);
 
@@ -238,17 +323,34 @@ const load = async () => {
   if (!props.enquiryId) return;
   loading.value = true;
   try {
-    try {
-      detail.value = (await getEnquiry(props.enquiryId)).data;
-      partial.value = false;
-    } catch {
-      // The enquiry detail failed (e.g. a server error on its proposals): show the same record from
-      // Messages so staff can still read and answer it; proposals and activity are left out.
-      const base = (await getCustomerContactUs(props.enquiryId)).data;
-      detail.value = { ...(base as any), pipelineStatus: (base as any).pipelineStatus || 'NEW', notes: [], proposals: [] } as EnquiryDetailVO;
-      partial.value = true;
-    }
+    const id = props.enquiryId;
+    // Both views of the same row; either may be missing (permission) or fail (e.g. a server error
+    // on the enquiry's proposals): show what could be read.
+    const [message, enquiry] = await Promise.allSettled([
+      canReadMessage ? getCustomerContactUs(id).then(r => r.data) : Promise.reject(new Error('skip')),
+      canEnquiryQuery ? getEnquiry(id).then(r => r.data) : Promise.reject(new Error('skip'))
+    ]);
+    const base = message.status === 'fulfilled' ? message.value : undefined;
+    const full = enquiry.status === 'fulfilled' ? enquiry.value : undefined;
+    if (!base && !full) throw enquiry.status === 'rejected' ? enquiry.reason : new Error('Not found');
+    detail.value = { notes: [], proposals: [], ...(base as any), ...(full as any) };
+    if (!detail.value!.pipelineStatus) detail.value!.pipelineStatus = 'NEW';
+    // Keep the Messages values the enquiry detail does not carry
+    (['readStatus', 'readTime', 'handleStatus', 'staffNote', 'ipAddress', 'lastRepliedAt', 'updateTime'] as const).forEach(field => {
+      if (base && (detail.value as any)[field] == null) (detail.value as any)[field] = (base as any)[field];
+    });
+    partial.value = canEnquiryQuery && !full;
+    staffNoteDraft.value = detail.value!.staffNote || '';
     if (canReadReplies) loadReplies();
+    // Opening a record marks it read, as Messages did
+    if (detail.value!.readStatus === 0 && canEditMessage) {
+      changeCustomerContactUsStatus({ id, readStatus: 1 })
+        .then(() => {
+          if (detail.value && String(detail.value.id) === String(id)) detail.value.readStatus = 1;
+          emit('changed');
+        })
+        .catch(() => undefined);
+    }
   } finally {
     loading.value = false;
   }
@@ -267,6 +369,73 @@ watch(
 );
 
 const refresh = async () => {
+  await load();
+  emit('changed');
+};
+
+/* ---------- tab (Sales enquiries / Other messages) ---------- */
+const overrides = ref(readOverrides());
+const isSales = computed(() => !!detail.value && tabOf(detail.value as any, overrides.value) === 'sales');
+const move = () => {
+  if (!detail.value) return;
+  const target = isSales.value ? 'other' : 'sales';
+  overrides.value = saveOverride(detail.value as any, target);
+  const text = target === 'sales' ? bt('inboxMovedToSales') : bt('inboxMovedToOther');
+  modal.msgSuccess(text);
+  if (canEdit) addEnquiryNote(detail.value.id, { noteType: 'NOTE', content: text }).catch(() => undefined);
+  emit('moved');
+};
+
+/* ---------- Messages features: read state, handling status, internal note, delete ---------- */
+const handleStatusOptions = computed(() => [
+  { label: bt('handleStatusNew'), value: 0 },
+  { label: bt('handleStatusInProgress'), value: 1 },
+  { label: bt('handleStatusResolved'), value: 2 }
+]);
+const handleStatusLabel = (status?: number) => handleStatusOptions.value.find(item => item.value === (status ?? 0))?.label || '-';
+const handleStatusTag = (status?: number) => (status === 2 ? 'success' : status === 1 ? 'warning' : 'info');
+const enquiryTypeLabel = (type?: string) => {
+  const key = enquiryTypeKey(type);
+  return key ? bt(key) : type || '-';
+};
+const toggleRead = async () => {
+  if (!detail.value) return;
+  const next = detail.value.readStatus === 1 ? 0 : 1;
+  await changeCustomerContactUsStatus({ id: detail.value.id, readStatus: next });
+  detail.value.readStatus = next;
+  modal.msgSuccess(bt('statusUpdateSuccess'));
+  emit('changed');
+};
+const changeHandleStatus = async (value: number) => {
+  if (!detail.value) return;
+  await changeCustomerContactUsHandleStatus({ id: detail.value.id, handleStatus: value });
+  detail.value.handleStatus = value;
+  modal.msgSuccess(bt('statusUpdateSuccess'));
+  emit('changed');
+};
+const staffNoteDraft = ref('');
+const staffNoteSaving = ref(false);
+const saveStaffNote = async () => {
+  if (!detail.value) return;
+  staffNoteSaving.value = true;
+  try {
+    await updateCustomerContactUsStaffNote({ id: detail.value.id, staffNote: staffNoteDraft.value });
+    detail.value.staffNote = staffNoteDraft.value;
+    modal.msgSuccess(bt('statusUpdateSuccess'));
+  } finally {
+    staffNoteSaving.value = false;
+  }
+};
+const removeRecord = async () => {
+  if (!detail.value) return;
+  await modal.confirm(bt('confirmDeleteContactUs', { ids: detail.value.id }));
+  await delCustomerContactUs(detail.value.id);
+  modal.msgSuccess(bt('deleteSuccess'));
+  visible.value = false;
+  emit('deleted');
+};
+/** After a reply attempt the server marks the record replied / read / in progress */
+const afterReply = async () => {
   await load();
   emit('changed');
 };
@@ -331,7 +500,8 @@ watch(
 );
 const changeAssignee = async (value?: string | number) => {
   if (!detail.value) return;
-  await assignEnquiry(detail.value.id, value || undefined);
+  if (canAssignEnquiry) await assignEnquiry(detail.value.id, value || undefined);
+  else await assignCustomerContactUs({ id: detail.value.id, assigneeId: value || undefined });
   modal.msgSuccess(bt('tmAssigned'));
   refresh();
 };
@@ -537,6 +707,26 @@ const openCustomer = () => detail.value?.customerUserId && openPage('boxhilltrav
   white-space: pre-wrap;
   word-break: break-word;
   font-size: 13px;
+}
+
+.ed-danger {
+  color: var(--el-color-danger);
+}
+
+.ed-staff-note {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+  font-size: 13px;
+}
+
+.ed-staff-note label {
+  color: var(--el-text-color-secondary);
+}
+
+.ed-tech {
+  margin-top: 8px;
 }
 
 .is-overdue {

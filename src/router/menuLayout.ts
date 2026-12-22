@@ -87,8 +87,13 @@ export const MENU_GROUPS: MenuGroup[] = [
 /**
  * Pages kept out of the side menu even when the backend menu (sys_menu) still lists them.
  * Featured destinations has no backend API yet, so its page could only show errors.
+ * Messages (contact_us) was merged into Enquiries.
  */
-export const HIDDEN_MENU_PAGES = new Set<string>(['boxhilltravel_manager/featured_destination']);
+export const HIDDEN_MENU_PAGES = new Set<string>([
+  'boxhilltravel_manager/featured_destination',
+  // Messages is part of Enquiries now (Other messages tab); its address still works and forwards there
+  'boxhilltravel_manager/contact_us'
+]);
 
 const pageGroup = new Map<string, { group: MenuGroup; order: number }>();
 MENU_GROUPS.forEach(group => group.pages.forEach((page, order) => pageGroup.set(page, { group, order })));

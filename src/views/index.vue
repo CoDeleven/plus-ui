@@ -29,7 +29,7 @@
               <template v-else>{{ countText(todo.result) }}</template>
             </span>
             <span class="todo-hint">
-              {{ todo.result.state === 'error' ? bt('homeLoadFailed') : todo.result.state === 'ok' && todo.result.count === 0 ? bt('homeAllClear') : bt(todo.hint) }}
+              {{ todo.result.state === 'error' ? bt('homeLoadFailed') : todo.result.state === 'ok' && todo.result.count === 0 ? bt('homeAllClear') : todo.hintText || bt(todo.hint) }}
             </span>
           </span>
           <el-icon class="todo-arrow"><ArrowRight /></el-icon>
@@ -95,7 +95,7 @@
         <div v-if="canEnquiries && !enquiriesHidden" class="panel">
           <div class="panel-head">
             <h3>{{ bt('homeLatestEnquiries') }}</h3>
-            <el-link v-if="links.contact_us" type="primary" underline="never" @click="go('contact_us')">{{ bt('homeViewAll') }}</el-link>
+            <el-link v-if="links.enquiry" type="primary" underline="never" @click="go('enquiry')">{{ bt('homeViewAll') }}</el-link>
           </div>
           <el-skeleton v-if="latestEnquiriesLoading" animated :rows="4" />
           <el-empty v-else-if="!latestEnquiries.length" :image-size="60" :description="bt('homeNoEnquiries')" />
@@ -106,6 +106,9 @@
                 <span class="row-main">
                   <span class="row-title">
                     {{ enquirySender(item) }}<template v-if="item.enquiryType"> · {{ enquiryTypeLabel(item.enquiryType) }}</template>
+                    <el-tag size="small" :type="tabOf(item, inboxOverrides) === 'sales' ? 'primary' : 'info'" effect="plain" class="ml-1" disable-transitions>
+                      {{ tabOf(item, inboxOverrides) === 'sales' ? bt('inboxSalesShort') : bt('inboxOtherShort') }}
+                    </el-tag>
                   </span>
                   <span class="row-sub clamp">{{ messagePreview(item.message) || '-' }}</span>
                 </span>
@@ -128,12 +131,12 @@
           :key="link.key"
           type="button"
           class="link-card"
-          :data-testid="`quick-${link.page}`"
+          :data-testid="`quick-${link.key}`"
           @click="router.push(link.path)"
         >
           <el-icon><component :is="link.icon" /></el-icon>
           <span>{{ link.label }}</span>
-          <span v-if="link.badge" class="link-badge" :title="link.page === 'enquiry' ? bt('tmStatusNEW') : bt('homeUnread')">{{ link.badge }}</span>
+          <span v-if="link.badge" class="link-badge" :title="link.page === 'enquiry' ? bt('inboxAttention') : bt('homeUnread')">{{ link.badge }}</span>
         </button>
       </div>
     </section>
@@ -239,13 +242,8 @@
       <p v-else class="muted">{{ bt('homeOverviewText') }}</p>
     </section>
 
-    <!-- One customer message, opened from the card above (no page change, no menu needed) -->
-    <MessageDetailDialog
-      v-model="messageDialogOpen"
-      :message-id="messageDialogId"
-      @changed="onMessageChanged"
-      @open-page="openMessageOnPage"
-    />
+    <!-- One enquiry or message, opened from the card above: the same centred window as Bookings > Enquiries -->
+    <enquiry-detail-drawer v-model="messageDialogOpen" :enquiry-id="messageDialogId" :staff-options="staffOptions" @changed="loadInboxCards" @moved="loadInboxCards" @deleted="loadInboxCards" />
   </div>
 </template>
 
@@ -256,9 +254,7 @@ import { ArrowRight, ChatDotRound, ChatLineRound, Finished, Location, Promotion,
 import * as echarts from 'echarts';
 import { computed, nextTick, onMounted, onUnmounted, ref, toRefs } from 'vue';
 import { useRouter } from 'vue-router';
-import { listCustomerContactUs } from '@/api/boxhilltravel_manager/contact_us';
-import { getEnquirySummary } from '@/api/boxhilltravel_manager/enquiry';
-import type { CustomerContactUsVO } from '@/api/boxhilltravel_manager/contact_us/types';
+import type { StaffOptionVO } from '@/api/boxhilltravel_manager/enquiry/types';
 import { getDashboardSummary } from '@/api/boxhilltravel_manager/dashboard';
 import type { DashboardSummaryVO, MoneyAmount } from '@/api/boxhilltravel_manager/dashboard/types';
 import { listOrder } from '@/api/boxhilltravel_manager/order';
@@ -266,7 +262,6 @@ import type { OrderAmount, OrderVO } from '@/api/boxhilltravel_manager/order/typ
 import { listReview } from '@/api/boxhilltravel_manager/review';
 import { menuTitles } from '@/lang/menuTitles';
 import { resolveMenuPath } from '@/router/menuPath';
-import { CUSTOMER_MESSAGES_PATH } from '@/router/fixedPages';
 import { useAppStore } from '@/store/modules/app';
 import { usePermissionStore } from '@/store/modules/permission';
 import { useDict } from '@/utils/dict';
@@ -293,7 +288,11 @@ import {
   settleCount
 } from './dashboard/homeData';
 import type { CountResult } from './dashboard/homeData';
-import MessageDetailDialog from './dashboard/MessageDetailDialog.vue';
+import EnquiryDetailDrawer from '@/views/boxhilltravel_manager/enquiry/components/EnquiryDetailDrawer.vue';
+import { type InboxRow, inboxCounts, readOverrides, tabOf } from '@/views/boxhilltravel_manager/enquiry/inbox';
+import { INBOX_PERMS, loadInbox } from '@/views/boxhilltravel_manager/enquiry/inboxApi';
+import { enquiryPagePath } from '@/views/boxhilltravel_manager/enquiry/inboxLinks';
+import { loadStaffOptions } from '@/views/boxhilltravel_manager/enquiry/staffOptions';
 import { departureFlags, formatMoneyList, monthLabel, trendSeries } from './dashboard/overviewData';
 
 type TodoResult = CountResult | { state: 'loading' };
@@ -317,26 +316,24 @@ const PAGES = {
   tour: { key: 'boxhilltravel_manager/tour', perm: 'boxhilltravel_manager:tour:list', icon: Promotion },
   destination: { key: 'boxhilltravel_manager/destination', perm: 'boxhilltravel_manager:destination:list', icon: Location },
   review: { key: 'boxhilltravel_manager/review', perm: 'boxhilltravel_manager:review:list', icon: Star },
-  contact_us: { key: 'boxhilltravel_manager/contact_us', perm: 'boxhilltravel_manager:contact_us:list', icon: ChatLineRound },
+  // Bookings > Enquiries: sales enquiries and (since Messages was merged into it) other messages
   enquiry: { key: 'boxhilltravel_manager/enquiry', perm: 'boxhilltravel_manager:enquiry:list', icon: ChatDotRound }
 } as const;
 type PageName = keyof typeof PAGES;
 
-const can = (page: PageName) => checkPermi([PAGES[page].perm]);
+/** Enquiries opens with either the enquiry or the old Messages permission */
+const can = (page: PageName) => checkPermi(page === 'enquiry' ? INBOX_PERMS : [PAGES[page].perm]);
 const canOrders = can('order');
 const canReviews = can('review');
-const canEnquiries = can('contact_us');
-/** Enquiry pipeline (Bookings > Enquiries): its New count is a to-do and a badge */
-const canPipeline = can('enquiry');
+const canEnquiries = can('enquiry');
 
 /**
  * Real URL of a page, looked up by its component in the menu the backend sent (sys_menu paths can
  * differ from the file paths), or undefined when this user has no such menu. Never a guessed URL.
- * Customer messages has a fixed address built into the admin (like the mobile workbench), so it
- * opens for everyone allowed to read messages, whatever the backend menu holds.
+ * Enquiries is found the same way, with its usual address as the fallback (old Messages users).
  */
 const pagePath = (page: PageName): string | undefined => {
-  if (page === 'contact_us') return can('contact_us') ? CUSTOMER_MESSAGES_PATH : undefined;
+  if (page === 'enquiry') return can('enquiry') ? enquiryPagePath() : undefined;
   return resolveMenuPath(PAGES[page].key, {
     menuTree: permissionStore.getSidebarRoutes() as any,
     registered: router.getRoutes() as any
@@ -357,8 +354,10 @@ const menuTitle = (key: string) => {
 // ---- To-dos ----
 const paidUnconfirmed = ref<TodoResult>({ state: 'loading' });
 const pendingReviews = ref<TodoResult>({ state: 'loading' });
-const unreadEnquiries = ref<TodoResult>({ state: 'loading' });
-const newEnquiries = ref<TodoResult>({ state: 'loading' });
+/* Enquiries page (sales enquiries + other messages): counted once from the same records it shows */
+const salesAttention = ref<TodoResult>({ state: 'loading' });
+const otherUnread = ref<TodoResult>({ state: 'loading' });
+const salesHint = ref('');
 const departing = ref<{ result: TodoResult; rows: OrderVO[] }>({ result: { state: 'loading' }, rows: [] });
 /** Paid / confirmed orders whose return date has passed: still to be marked as traveled. */
 const toMark = ref<TodoResult>({ state: 'loading' });
@@ -374,6 +373,8 @@ interface Todo {
   key: string;
   label: string;
   hint: string;
+  /** Hint with figures, replacing `hint` when set */
+  hintText?: string;
   icon: Component;
   tone: 'blue' | 'green' | 'amber' | 'violet' | 'teal';
   show: boolean;
@@ -413,24 +414,27 @@ const todos = computed<Todo[]>(() => [
     open: () => go('order', { view: 'toMark' })
   },
   {
-    key: 'newEnquiries',
-    label: 'homeTodoNewEnquiries',
-    hint: 'homeTodoNewEnquiriesHint',
+    // Sales enquiries needing attention: new, unread or follow-up overdue (each enquiry once)
+    key: 'salesAttention',
+    label: 'homeTodoSalesAttention',
+    hint: 'homeTodoSalesAttentionHint',
+    hintText: salesHint.value,
     icon: ChatDotRound,
     tone: 'amber',
-    show: canPipeline,
-    result: newEnquiries.value,
-    open: () => go('enquiry', { status: 'NEW' })
+    show: canEnquiries,
+    result: salesAttention.value,
+    open: () => go('enquiry', { tab: 'sales', attention: '1' })
   },
   {
-    key: 'enquiries',
-    label: 'homeTodoEnquiries',
-    hint: 'homeTodoEnquiriesHint',
+    // Other messages (general questions, feedback...) nobody has opened yet
+    key: 'otherUnread',
+    label: 'homeTodoOtherUnread',
+    hint: 'homeTodoOtherUnreadHint',
     icon: ChatLineRound,
     tone: 'amber',
     show: canEnquiries,
-    result: unreadEnquiries.value,
-    open: () => go('contact_us', { readStatus: String(ENQUIRY_UNREAD) })
+    result: otherUnread.value,
+    open: () => go('enquiry', { tab: 'other', unread: '1' })
   },
   {
     key: 'reviews',
@@ -470,7 +474,7 @@ const loadDeparting = async () => {
 const latestOrders = ref<OrderVO[]>([]);
 const latestOrdersLoading = ref(false);
 const ordersHidden = ref(false);
-const latestEnquiries = ref<CustomerContactUsVO[]>([]);
+const latestEnquiries = ref<InboxRow[]>([]);
 const latestEnquiriesLoading = ref(false);
 const enquiriesHidden = ref(false);
 
@@ -488,13 +492,30 @@ const loadLatestOrders = async () => {
   }
 };
 
-const loadLatestEnquiries = async () => {
+/** Staff choices "Move to sales" / "Not a sales enquiry" (kept in this browser, see inbox.ts) */
+const inboxOverrides = ref(readOverrides());
+
+/**
+ * The enquiry cards: one read of the records the Enquiries page shows, so the counts here match
+ * its tabs exactly and nothing is counted twice.
+ */
+const loadInboxCards = async () => {
   latestEnquiriesLoading.value = true;
+  salesAttention.value = { state: 'loading' };
+  otherUnread.value = { state: 'loading' };
   try {
-    const res = await listCustomerContactUs({ pageNum: 1, pageSize: 10 });
-    latestEnquiries.value = res.data?.rows ?? [];
+    const { rows, truncated } = await loadInbox();
+    inboxOverrides.value = readOverrides();
+    const counts = inboxCounts(rows, inboxOverrides.value);
+    salesAttention.value = { state: 'ok', count: counts.salesAttention, partial: truncated };
+    otherUnread.value = { state: 'ok', count: counts.otherUnread, partial: truncated };
+    salesHint.value = bt('homeTodoSalesAttentionDetail', { fresh: counts.salesNew, overdue: counts.salesOverdue });
+    latestEnquiries.value = rows.slice(0, 8);
   } catch (error) {
-    if (isForbidden(error)) enquiriesHidden.value = true;
+    const hidden = isForbidden(error);
+    if (hidden) enquiriesHidden.value = true;
+    salesAttention.value = hidden ? { state: 'hidden' } : { state: 'error' };
+    otherUnread.value = salesAttention.value;
     latestEnquiries.value = [];
   } finally {
     latestEnquiriesLoading.value = false;
@@ -557,21 +578,7 @@ const loadAll = async () => {
       loadLatestOrders()
     );
   }
-  if (canEnquiries) {
-    unreadEnquiries.value = { state: 'loading' };
-    jobs.push(
-      settleCount(async () => (await listCustomerContactUs({ pageNum: 1, pageSize: 1, readStatus: ENQUIRY_UNREAD })).data).then(
-        r => (unreadEnquiries.value = r)
-      ),
-      loadLatestEnquiries()
-    );
-  }
-  if (canPipeline) {
-    newEnquiries.value = { state: 'loading' };
-    jobs.push(
-      settleCount(async () => ({ total: (await getEnquirySummary()).data?.countsByStatus?.NEW ?? 0 })).then(r => (newEnquiries.value = r))
-    );
-  }
+  if (canEnquiries) jobs.push(loadInboxCards());
   if (canReviews) {
     pendingReviews.value = { state: 'loading' };
     jobs.push(
@@ -601,21 +608,31 @@ const countBadge = (result: TodoResult) => {
   if (result.state !== 'ok' || !result.count) return '';
   return result.count > 99 ? '99+' : String(result.count);
 };
-const unreadBadge = computed(() => countBadge(unreadEnquiries.value));
-const newEnquiriesBadge = computed(() => countBadge(newEnquiries.value));
+const attentionBadge = computed(() => countBadge(salesAttention.value));
+const otherUnreadBadge = computed(() => countBadge(otherUnread.value));
 
-const quickLinks = computed(() =>
-  (['order', 'enquiry', 'tour', 'destination', 'review', 'contact_us'] as PageName[])
-    .map(page => ({
-      page,
-      key: PAGES[page].key as string,
-      label: page === 'contact_us' ? bt('homeCustomerMessages') : menuTitle(PAGES[page].key),
-      icon: PAGES[page].icon as Component,
-      path: links.value[page],
-      badge: page === 'contact_us' ? unreadBadge.value : page === 'enquiry' ? newEnquiriesBadge.value : ''
-    }))
-    .filter((link): link is QuickLink => Boolean(link.path))
-);
+const quickLinks = computed(() => {
+  const list: Array<Omit<QuickLink, 'path'> & { path?: string }> = (['order', 'enquiry', 'tour', 'destination', 'review'] as PageName[]).map(page => ({
+    page,
+    key: PAGES[page].key as string,
+    label: menuTitle(PAGES[page].key),
+    icon: PAGES[page].icon as Component,
+    path: page === 'enquiry' && links.value.enquiry ? `${links.value.enquiry}?tab=sales` : links.value[page],
+    badge: page === 'enquiry' ? attentionBadge.value : ''
+  }));
+  // Other messages: the second tab of Enquiries (what used to be Messages)
+  if (links.value.enquiry) {
+    list.push({
+      page: 'enquiry',
+      key: 'enquiry-other',
+      label: bt('inboxOtherTab'),
+      icon: ChatLineRound,
+      path: `${links.value.enquiry}?tab=other`,
+      badge: otherUnreadBadge.value
+    });
+  }
+  return list.filter((link): link is QuickLink => Boolean(link.path));
+});
 
 // ---- Formatting ----
 const orderStatusKeys: Record<number, string> = { 0: 'pendingPayment', 1: 'paid', 2: 'confirmed', 3: 'completed', 4: 'cancelled', 5: 'refunded' };
@@ -661,34 +678,23 @@ const enquiryTypeLabel = (type?: string) => {
   return key ? bt(key) : type;
 };
 
-// ---- One message, in a dialog on this page ----
+// ---- One enquiry or message, in the same centred window as the Enquiries page ----
 const messageDialogOpen = ref(false);
 const messageDialogId = ref<string | number>();
+const staffOptions = ref<StaffOptionVO[]>([]);
+let staffLoaded = false;
 
-/** Open that message here (its detail needs the query permission; without it: the Messages list). */
-const openEnquiry = (item: CustomerContactUsVO) => {
-  if (checkPermi(['boxhilltravel_manager:contact_us:query'])) {
+const openEnquiry = (item: InboxRow) => {
+  if (checkPermi(['boxhilltravel_manager:contact_us:query', 'boxhilltravel_manager:enquiry:query'])) {
     messageDialogId.value = item.id;
     messageDialogOpen.value = true;
+    if (!staffLoaded) {
+      staffLoaded = true;
+      loadStaffOptions().then(list => (staffOptions.value = list));
+    }
   } else {
-    go('contact_us', { readStatus: String(item.readStatus) });
+    go('enquiry', { id: String(item.id) });
   }
-};
-
-/** Marked read / unread in the dialog: update the card and the unread count */
-const onMessageChanged = (changed: CustomerContactUsVO) => {
-  const row = latestEnquiries.value.find(item => String(item.id) === String(changed.id));
-  if (row) row.readStatus = changed.readStatus;
-  settleCount(async () => (await listCustomerContactUs({ pageNum: 1, pageSize: 1, readStatus: ENQUIRY_UNREAD })).data).then(
-    r => (unreadEnquiries.value = r)
-  );
-};
-
-/** "Open Messages page" in the dialog: the same message, on the full page */
-const openMessageOnPage = () => {
-  const id = messageDialogId.value;
-  messageDialogOpen.value = false;
-  go('contact_us', id != null ? { id: String(id) } : undefined);
 };
 
 const resolveCurrencyCode = (currency?: string) => {

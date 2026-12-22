@@ -17,7 +17,8 @@ import type { CustomerUserVO } from '@/api/boxhilltravel_manager/customer_user/t
 import { listCustomerContactUs } from '@/api/boxhilltravel_manager/contact_us';
 import type { CustomerContactUsVO } from '@/api/boxhilltravel_manager/contact_us/types';
 import tab from '@/plugins/tab';
-import { CUSTOMER_MESSAGES_PATH } from '@/router/fixedPages';
+import { listEnquiry } from '@/api/boxhilltravel_manager/enquiry';
+import { enquiryPagePath } from '@/views/boxhilltravel_manager/enquiry/inboxLinks';
 import { checkPermi } from '@/utils/permission';
 import { useBoxhillI18n } from '@/views/boxhilltravel_manager/useBoxhillI18n';
 import { useMenuNav } from '@/views/boxhilltravel_manager/useMenuNav';
@@ -140,11 +141,18 @@ export const useRecordSearch = () => {
       }));
   };
 
+  /** Enquiries and messages (one page now: Bookings > Enquiries); opens the record there */
   const findMessages = async (q: string): Promise<FoundRecord[]> => {
-    if (!checkPermi(['boxhilltravel_manager:contact_us:list'])) return [];
-    const rows = await rowsOf<CustomerContactUsVO>(
-      listCustomerContactUs({ ...page, ...(q.includes('@') ? { emailAddress: q } : { fullName: q }) } as any) as any
-    );
+    let rows: CustomerContactUsVO[];
+    if (checkPermi(['boxhilltravel_manager:contact_us:list'])) {
+      rows = await rowsOf<CustomerContactUsVO>(
+        listCustomerContactUs({ ...page, ...(q.includes('@') ? { emailAddress: q } : { fullName: q }) } as any) as any
+      );
+    } else if (checkPermi(['boxhilltravel_manager:enquiry:list'])) {
+      rows = await rowsOf<CustomerContactUsVO>(listEnquiry({ ...page, keyword: q } as any) as any);
+    } else {
+      return [];
+    }
     return rows.map(m => ({
       kind: 'message' as const,
       id: m.id,
@@ -152,7 +160,7 @@ export const useRecordSearch = () => {
       title: join(m.fullName, m.enquiryType),
       sub: join(m.emailAddress, (m.message || '').replace(/\s+/g, ' ').slice(0, 70)),
       badge: Number(m.readStatus) === 0 ? bt('unread') : undefined,
-      open: () => router.push({ path: CUSTOMER_MESSAGES_PATH, query: { id: String(m.id) } })
+      open: () => router.push({ path: enquiryPagePath(), query: { id: String(m.id) } })
     }));
   };
 

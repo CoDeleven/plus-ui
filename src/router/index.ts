@@ -151,20 +151,19 @@ export const dynamicRoutes: RouteRecordRaw[] = [
     ]
   },
   {
-    // Messages page at a fixed address built into the admin (like the mobile workbench), for the
-    // home page's "View all" and "Customer messages" links: works whatever the backend menu holds.
-    // The side menu keeps its own entry (backend menu row, or the menuFallback row).
+    // Old Messages address (/customer-messages): Messages is now part of Bookings > Enquiries, so
+    // the page only forwards there (Other messages tab, or the record of ?id=). Kept for bookmarks.
     path: CUSTOMER_MESSAGES_PATH,
     component: Layout,
     hidden: true,
-    permissions: ['boxhilltravel_manager:contact_us:list'],
+    permissions: ['boxhilltravel_manager:contact_us:list', 'boxhilltravel_manager:enquiry:list'],
     children: [
       {
         path: '',
         component: () => import('@/views/boxhilltravel_manager/contact_us/index.vue'),
         // Same name as the page component, so the open tab is kept like other pages
         name: CUSTOMER_MESSAGES_ROUTE,
-        meta: { title: 'boxhilltravel_manager/contact_us', activeMenu: '/boxhilltravel_manager/contact_us' }
+        meta: { title: 'boxhilltravel_manager/enquiry', activeMenu: '/boxhilltravel_manager/enquiry', noCache: true }
       }
     ]
   },
