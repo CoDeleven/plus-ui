@@ -43,9 +43,9 @@ describe('addMissingMenuPages', () => {
     const bookings = tree.find(r => r.path === '/bht-orders')!;
     expect(bookings.children!.map(c => c.path)).toEqual([
       '/travel/bookings',
+      '/boxhilltravel_manager/contact_us',
       '/boxhilltravel_manager/customer_user',
-      '/travel/reviews',
-      '/boxhilltravel_manager/contact_us'
+      '/travel/reviews'
     ]);
     const withMeta = (nodes: any[]): any[] =>
       nodes.map(n => ({ ...n, meta: { ...n.meta, componentPath: n.component }, children: n.children && withMeta(n.children) }));

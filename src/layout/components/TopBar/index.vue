@@ -56,7 +56,7 @@ const activeMenu = computed(() => {
   return path;
 });
 
-// Top bar only: the BoxHillTravel groups (Tours, Destinations, Bookings, Website) come right after
+// Top bar only: the BoxHillTravel groups (Tours, Bookings, Website, Destinations) come right after
 // the Dashboard, ahead of System/Monitoring/Tools/Demo. The side menu keeps the backend order.
 const BHT_GROUP_PATHS = MENU_GROUPS.map(g => g.path);
 const isHome = (r: RouteRecordRaw) => r.redirect === '/index' || !!r.children?.some(c => c.path === '/index' || c.path === 'index');
@@ -82,6 +82,8 @@ const menuRef = ref();
 let itemWidths: number[] = [];
 const MORE_WIDTH = 124; // the "More" pill + gap (longest label: 更多菜单)
 const GAP = 6;
+/** Highest rank kept out of "More": 0 Dashboard, 1 Tours, 2 Bookings (order of MENU_GROUPS) */
+const PINNED_RANK = 2;
 
 function measureItems() {
   const el: HTMLElement | undefined = menuRef.value?.$el;
@@ -105,7 +107,9 @@ function setVisibleNumber() {
     used = next;
     count++;
   }
-  visibleNumber.value = Math.max(1, count);
+  // Dashboard, Tours and Bookings never fold into "More" (owner decision); the rest folds first
+  const pinned = allMenus.value.findIndex(r => topRank(r) > PINNED_RANK);
+  visibleNumber.value = Math.max(1, count, pinned === -1 ? allMenus.value.length : pinned);
 }
 
 async function remeasure() {

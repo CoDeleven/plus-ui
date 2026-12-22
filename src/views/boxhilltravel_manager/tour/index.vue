@@ -107,7 +107,7 @@
           <template #default="scope">
             <div class="tour-placements">
               <el-tooltip v-for="tag in placementTags(scope.row)" :key="tag.key" :content="bt(tag.hidden ? 'wpTagHiddenTip' : 'wpTagTip')" placement="top" :show-after="300">
-                <el-tag size="small" :type="tag.type" :effect="tag.hidden ? 'plain' : 'light'" class="tour-placement-tag" disable-transitions @click="router.push(tag.path)">{{ bt(tag.labelKey, tag.named) }}</el-tag>
+                <el-tag size="small" :type="tag.type" :effect="tag.hidden ? 'plain' : 'light'" class="tour-placement-tag" disable-transitions @click="openPage(tag.page)">{{ bt(tag.labelKey, tag.named) }}</el-tag>
               </el-tooltip>
             </div>
           </template>
@@ -475,6 +475,7 @@ import { activeFilterCount } from '@/components/BhtFilterPanel/activeFilters';
 import { queryText, useRouteFilter } from '../useRouteFilter';
 
 import { useBoxhillI18n } from '../useBoxhillI18n';
+import { useMenuNav } from '../useMenuNav';
 import { PLACEMENT_FILTERS, PLACEMENT_LABEL_KEYS, useTourPlacements, type PlacementFilter } from '../website_placements/useTourPlacements';
 import {
   addTour,
@@ -723,7 +724,7 @@ const openEditor = (row?: Partial<TourVO>) => {
 
 
 // Where each tour shows on the website (read-only; edited in the Featured tours / Hot Deals lists)
-const router = useRouter();
+const { openPage } = useMenuNav();
 const { load: loadPlacements, tagsFor, matches: matchesPlacement } = useTourPlacements();
 const placementTags = (row: Partial<TourVO>) => (row.id ? tagsFor(row.id, row.status) : []);
 
