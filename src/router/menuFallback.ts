@@ -22,7 +22,8 @@ export interface FallbackPage {
   /** Name as the backend would store it (translated by menuTitles) */
   title: string;
   icon: string;
-  permission: string;
+  /** List permission; with several, any one of them */
+  permission: string | string[];
 }
 
 export const FALLBACK_PAGES: FallbackPage[] = [
@@ -51,21 +52,14 @@ export const FALLBACK_PAGES: FallbackPage[] = [
     permission: 'boxhilltravel_manager:review:list'
   },
   {
-    component: 'boxhilltravel_manager/contact_us',
-    path: '/boxhilltravel_manager/contact_us',
-    name: 'BhtFallbackContactUs',
-    title: '联系我们',
-    icon: 'email',
-    permission: 'boxhilltravel_manager:contact_us:list'
-  },
-  {
-    // #142 tailor-made: the backend migration adds this menu row; until it runs, this one is used
+    // #142 tailor-made: the backend migration adds this menu row; until it runs, this one is used.
+    // Messages was merged into this page: staff who only have the Messages permission get it too.
     component: 'boxhilltravel_manager/enquiry',
     path: '/boxhilltravel_manager/enquiry',
     name: 'BhtFallbackEnquiry',
     title: 'Enquiries',
     icon: 'message',
-    permission: 'boxhilltravel_manager:enquiry:list'
+    permission: ['boxhilltravel_manager:enquiry:list', 'boxhilltravel_manager:contact_us:list']
   },
   {
     // #142 tailor-made: no backend menu row yet (SQL in the plus-ui PR description)
@@ -102,7 +96,8 @@ const componentsIn = (routes: RouteRecordRaw[] | undefined, found = new Set<stri
 /** The pages of FALLBACK_PAGES the backend menu lacks and the user may open */
 export const missingMenuPages = (routes: RouteRecordRaw[], hasPermission: (permission: string) => boolean): FallbackPage[] => {
   const present = componentsIn(routes);
-  return FALLBACK_PAGES.filter(page => !present.has(page.component) && hasPermission(page.permission));
+  const allowed = (permission: string | string[]) => (Array.isArray(permission) ? permission.some(hasPermission) : hasPermission(permission));
+  return FALLBACK_PAGES.filter(page => !present.has(page.component) && allowed(page.permission));
 };
 
 /**

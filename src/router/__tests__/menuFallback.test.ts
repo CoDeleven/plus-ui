@@ -23,14 +23,14 @@ describe('addMissingMenuPages', () => {
   it('adds only the booking pages the backend menu lacks', () => {
     expect(missingMenuPages(backend(), all).map(p => p.component)).toEqual([
       'boxhilltravel_manager/customer_user',
-      'boxhilltravel_manager/contact_us',
       'boxhilltravel_manager/enquiry',
       'boxhilltravel_manager/tm_proposal'
     ]);
   });
   it('adds nothing the user may not open', () => {
+    // Messages is part of Enquiries: the old Messages permission alone still gets the Enquiries page
     const only = (perm: string) => perm === 'boxhilltravel_manager:contact_us:list';
-    expect(missingMenuPages(backend(), only).map(p => p.component)).toEqual(['boxhilltravel_manager/contact_us']);
+    expect(missingMenuPages(backend(), only).map(p => p.component)).toEqual(['boxhilltravel_manager/enquiry']);
     expect(addMissingMenuPages(backend(), () => false)).toHaveLength(1);
   });
   it('never duplicates a page the backend has', () => {
@@ -49,12 +49,20 @@ describe('addMissingMenuPages', () => {
       '/boxhilltravel_manager/enquiry',
       '/boxhilltravel_manager/tm_proposal',
       '/travel/bookings',
-      '/boxhilltravel_manager/contact_us',
       '/boxhilltravel_manager/customer_user',
       '/travel/reviews'
     ]);
     const withMeta = (nodes: any[]): any[] =>
       nodes.map(n => ({ ...n, meta: { ...n.meta, componentPath: n.component }, children: n.children && withMeta(n.children) }));
-    expect(resolveMenuPath('boxhilltravel_manager/contact_us', { menuTree: withMeta(tree) })).toBe('/boxhilltravel_manager/contact_us');
+    expect(resolveMenuPath('boxhilltravel_manager/enquiry', { menuTree: withMeta(tree) })).toBe('/boxhilltravel_manager/enquiry');
+  });
+  it('keeps a backend Messages row out of the menu (merged into Enquiries) but still routable', () => {
+    const data = backend();
+    data[0].children.push({ path: 'inbox', component: 'boxhilltravel_manager/contact_us/index', meta: { title: '联系我们' } });
+    const tree = regroupMenus(addMissingMenuPages(data, all) as any);
+    const bookings = tree.find(r => r.path === '/bht-orders')!;
+    const inbox = bookings.children!.find(c => c.path === '/travel/inbox')!;
+    expect(inbox.hidden).toBe(true);
+    expect(bookings.children!.filter(c => !c.hidden).map(c => c.path)).toContain('/boxhilltravel_manager/enquiry');
   });
 });
