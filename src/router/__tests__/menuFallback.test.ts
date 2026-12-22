@@ -46,9 +46,9 @@ describe('addMissingMenuPages', () => {
     expect(tree.some(r => r.path === '/bht-fallback')).toBe(false);
     const bookings = tree.find(r => r.path === '/bht-orders')!;
     expect(bookings.children!.map(c => c.path)).toEqual([
-      '/travel/bookings',
       '/boxhilltravel_manager/enquiry',
       '/boxhilltravel_manager/tm_proposal',
+      '/travel/bookings',
       '/boxhilltravel_manager/contact_us',
       '/boxhilltravel_manager/customer_user',
       '/travel/reviews'

@@ -22,6 +22,19 @@
       </div>
     </el-card>
 
+    <!-- What the customer asked for, so the quote can be built from it without going back to the enquiry -->
+    <el-collapse v-if="enquiry?.message" v-model="requestOpen" class="tm-request mb-2" data-testid="proposal-customer-request">
+      <el-collapse-item name="request" :title="bt('tmCustomerRequest')">
+        <dl class="tm-request-grid">
+          <template v-for="item in requestFields" :key="item.label">
+            <dt>{{ item.label }}</dt>
+            <dd>{{ item.value }}</dd>
+          </template>
+        </dl>
+        <div class="tm-request-message">{{ enquiry.message }}</div>
+      </el-collapse-item>
+    </el-collapse>
+
     <div v-loading="loading" class="tm-body">
       <el-empty v-if="!loading && !proposal" :description="route.query.enquiryId ? bt('tmNoProposalsYet') : bt('tmOpenFromEnquiry')" class="tm-empty">
         <el-button v-if="canAdd && enquiry" type="primary" @click="openCreate">{{ bt('tmNewProposal') }}</el-button>
@@ -432,6 +445,7 @@ import {
   todayText,
   tripDates
 } from './tailorMade';
+import { parseEnquiryMessage } from './enquirySource';
 import { useTailorMadeLabels } from './useTailorMadeLabels';
 
 type HeaderModel = Omit<TmVersionHeaderForm, 'totalPrice' | 'adults' | 'hotelLevel' | 'inclusions' | 'exclusions' | 'nonRefundableItems' | 'nonRefundableAmount'> & {
@@ -449,7 +463,7 @@ const PROPOSAL_CURRENCY = 'USD';
 const route = useRoute();
 const router = useRouter();
 const { bt } = useBoxhillI18n();
-const { versionLabel, hotelLevelLabel } = useTailorMadeLabels();
+const { versionLabel, hotelLevelLabel, travellersText } = useTailorMadeLabels();
 const { openPage } = useMenuNav();
 const mockOn = tailorMadeMockOn();
 
@@ -840,12 +854,32 @@ const openPreview = async () => {
   }
 };
 
+/* ---------- customer request ---------- */
+const requestOpen = ref<string[]>(['request']);
+const enquiryParsed = computed(() => parseEnquiryMessage(enquiry.value?.message));
+const requestFields = computed(() => {
+  const e = enquiry.value;
+  const p = enquiryParsed.value;
+  if (!e) return [];
+  const travellers = e.adults || e.children ? travellersText(e.adults, e.children) : p.travellers;
+  return [
+    { label: bt('tmDestination'), value: e.destination || p.destination },
+    { label: bt('tmTourToCustomise'), value: e.tourName || p.tour },
+    { label: bt('tmWhen'), value: e.startDate || e.travelWhen || p.when },
+    { label: bt('tmTravellers'), value: travellers },
+    { label: bt('tmHotelLevelAsked'), value: p.hotelLevel },
+    { label: bt('tmTravelStyle'), value: p.travelStyle },
+    { label: bt('tmBudgetPp'), value: e.budgetPerPerson || p.budget }
+  ].filter(item => item.value);
+});
+
 /* ---------- create ---------- */
 const createVisible = ref(false);
 const createTitle = ref('');
 const openCreate = () => {
   const e = enquiry.value;
-  createTitle.value = e?.destination ? bt('tmDefaultTitle', { destination: e.destination }) : '';
+  const destination = e?.destination || enquiryParsed.value.destination;
+  createTitle.value = destination ? bt('tmDefaultTitle', { destination }) : enquiryParsed.value.tour || '';
   createVisible.value = true;
 };
 const submitCreate = async () => {
@@ -1269,5 +1303,41 @@ const backToEnquiries = () => router.push({ path: '/boxhilltravel_manager/enquir
   .tm-span-4 {
     grid-column: auto;
   }
+}
+
+.tm-request :deep(.el-collapse-item__header) {
+  padding: 0 12px;
+  font-weight: 600;
+}
+
+.tm-request :deep(.el-collapse-item__content) {
+  padding: 0 12px 12px;
+}
+
+.tm-request-grid {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+
+.tm-request-grid dt {
+  color: var(--el-text-color-secondary);
+}
+
+.tm-request-grid dd {
+  margin: 0;
+}
+
+.tm-request-message {
+  max-height: 160px;
+  overflow: auto;
+  padding: 8px 10px;
+  font-size: 13px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: var(--el-fill-color-lighter);
+  border-radius: 4px;
 }
 </style>

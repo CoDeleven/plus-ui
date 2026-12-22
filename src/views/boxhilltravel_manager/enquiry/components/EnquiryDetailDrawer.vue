@@ -5,8 +5,12 @@
         <div class="ed-head">
           <el-tag :type="statusTag(detail.pipelineStatus)" disable-transitions>{{ statusLabel(detail.pipelineStatus) }}</el-tag>
           <el-tag v-if="detail.enquiryCategory" type="info" effect="plain" disable-transitions>{{ bt(`tmCategory${detail.enquiryCategory}`) }}</el-tag>
+          <el-tag type="info" effect="plain" disable-transitions data-testid="enquiry-source">{{ bt(`tmSource${source}`) }}</el-tag>
           <span class="bht-cell-sub">{{ bt('tmReceivedOn', { date: parseTime(detail.createTime, '{y}-{m}-{d} {h}:{i}') }) }}</span>
           <span class="ed-head-actions">
+            <!-- Quick contact: they only open the mail app or WhatsApp, nothing is sent from the server -->
+            <el-button v-if="emailHref" size="small" icon="Message" tag="a" :href="emailHref" data-testid="enquiry-email">{{ bt('tmEmailButton') }}</el-button>
+            <el-button v-if="whatsapp" size="small" type="success" plain tag="a" :href="whatsapp" target="_blank" rel="noopener" data-testid="enquiry-whatsapp">WhatsApp</el-button>
             <el-button v-if="canEdit && statusMoves.length" type="primary" plain size="small" @click="openStatus">{{ bt('tmChangeStatus') }}</el-button>
           </span>
         </div>
@@ -23,14 +27,17 @@
         <section class="ed-section">
           <h4>{{ bt('tmRequest') }}</h4>
           <el-descriptions :column="2" border size="small">
-            <el-descriptions-item :label="bt('tmDestination')">{{ detail.destination || '-' }}</el-descriptions-item>
-            <el-descriptions-item :label="bt('tmTourToCustomise')">{{ detail.tourName || '-' }}</el-descriptions-item>
-            <el-descriptions-item :label="bt('tmWhen')">{{ detail.travelWhen || '-' }}</el-descriptions-item>
+            <el-descriptions-item :label="bt('tmDestination')">{{ detail.destination || parsed.destination || '-' }}</el-descriptions-item>
+            <el-descriptions-item :label="bt('tmTourToCustomise')">{{ detail.tourName || parsed.tour || '-' }}</el-descriptions-item>
+            <el-descriptions-item :label="bt('tmWhen')">{{ detail.travelWhen || parsed.when || '-' }}</el-descriptions-item>
             <el-descriptions-item :label="bt('tmStartDate')">{{ detail.startDate || '-' }}</el-descriptions-item>
             <el-descriptions-item :label="bt('tmTravellers')">{{ travellersLine }}</el-descriptions-item>
-            <el-descriptions-item :label="bt('tmBudgetPp')">{{ detail.budgetPerPerson || '-' }}</el-descriptions-item>
+            <el-descriptions-item :label="bt('tmBudgetPp')">{{ detail.budgetPerPerson || parsed.budget || '-' }}</el-descriptions-item>
+            <el-descriptions-item :label="bt('tmHotelLevelAsked')">{{ parsed.hotelLevel || '-' }}</el-descriptions-item>
+            <el-descriptions-item :label="bt('tmTravelStyle')">{{ parsed.travelStyle || '-' }}</el-descriptions-item>
+            <el-descriptions-item v-if="parsed.country" :label="bt('tmCountry')">{{ parsed.country }}</el-descriptions-item>
             <el-descriptions-item :label="bt('enquiryType')">{{ detail.enquiryType || '-' }}</el-descriptions-item>
-            <el-descriptions-item :label="bt('tmSourcePage')">{{ detail.sourcePage || '-' }}</el-descriptions-item>
+            <el-descriptions-item :label="bt('tmSourcePage')">{{ detail.sourcePage || bt(`tmSource${source}`) }}</el-descriptions-item>
             <el-descriptions-item :label="bt('yourMessage')" :span="2">
               <div class="ed-message">{{ detail.message || '-' }}</div>
             </el-descriptions-item>
@@ -46,10 +53,13 @@
               <span v-else>-</span>
             </el-descriptions-item>
             <el-descriptions-item :label="bt('phoneNumber')">
-              <span>{{ detail.phoneNumber || '-' }}</span>
+              <span>{{ phoneShown || '-' }}</span>
               <a v-if="whatsapp" :href="whatsapp" target="_blank" rel="noopener" class="ml-2">WhatsApp</a>
             </el-descriptions-item>
-            <el-descriptions-item :label="bt('tmReplyBy')">{{ detail.replyChannel ? channelLabel(detail.replyChannel) : '-' }}</el-descriptions-item>
+            <el-descriptions-item :label="bt('tmReplyBy')">
+              {{ detail.replyChannel ? channelLabel(detail.replyChannel) : parsed.preferredContact || '-' }}
+              <span v-if="parsed.bestTime" class="bht-cell-sub"> · {{ parsed.bestTime }}</span>
+            </el-descriptions-item>
             <el-descriptions-item :label="bt('tmCustomerAccount')">
               <el-link v-if="detail.customerUserId" type="primary" @click="openCustomer">{{ detail.customerName || detail.customerEmail || `#${detail.customerUserId}` }}</el-link>
               <span v-else class="bht-cell-sub">{{ bt('tmNoAccount') }}</span>
@@ -84,10 +94,10 @@
         </section>
 
         <!-- Proposals -->
-        <section v-if="canQueryProposal && detail.enquiryCategory !== 'GENERAL'" class="ed-section">
+        <section v-if="canQueryProposal" class="ed-section">
           <div class="ed-section-head">
             <h4>{{ bt('tmProposals') }}</h4>
-            <el-button v-if="canAddProposal" type="primary" plain size="small" icon="Plus" @click="openEditor()">{{ bt('tmNewProposal') }}</el-button>
+            <el-button v-if="canAddProposal" type="primary" plain size="small" icon="Plus" data-testid="enquiry-create-proposal" @click="openEditor()">{{ bt('tmNewProposal') }}</el-button>
           </div>
           <p v-if="!detail.proposals?.length" class="bht-cell-sub">{{ bt('tmNoProposals') }}</p>
           <div v-for="proposal in detail.proposals" :key="proposal.id" class="ed-proposal">
@@ -105,6 +115,18 @@
               </span>
             </div>
           </div>
+        </section>
+
+        <!-- Conversation: the same replies as the Messages screen (same record), not a second inbox -->
+        <section v-if="canReadReplies" class="ed-section" data-testid="enquiry-conversation">
+          <div class="ed-section-head">
+            <h4>{{ bt('tmConversation') }}</h4>
+            <el-button v-if="canReply" size="small" type="primary" plain icon="Promotion" :disabled="!hasReplyEmail(detail.emailAddress)" @click="replyVisible = true">
+              {{ bt('replyToCustomer') }}
+            </el-button>
+          </div>
+          <p v-if="canReply && !hasReplyEmail(detail.emailAddress)" class="bht-cell-sub">{{ bt('replyNoEmail') }}</p>
+          <contact-reply-history :replies="replies" :loading="repliesLoading" />
         </section>
 
         <!-- Activity -->
@@ -133,6 +155,8 @@
         </section>
       </template>
     </div>
+
+    <contact-reply-dialog v-model="replyVisible" :message="replyMessage" @sent="loadReplies" @failed="loadReplies" />
 
     <!-- Change status -->
     <el-dialog v-model="statusVisible" :title="bt('tmChangeStatus')" width="480px" append-to-body>
@@ -166,12 +190,18 @@
 </template>
 
 <script setup lang="ts">
+import { listCustomerContactUsReplies } from '@/api/boxhilltravel_manager/contact_us';
+import type { CustomerContactUsVO, HolidaysContactUsReplyVO } from '@/api/boxhilltravel_manager/contact_us/types';
 import { addEnquiryNote, assignEnquiry, getEnquiry, updateEnquiry, updateEnquiryStatus } from '@/api/boxhilltravel_manager/enquiry';
 import type { EnquiryDetailVO, EnquiryNoteForm, EnquiryStatus, EnquiryStatusForm, StaffOptionVO } from '@/api/boxhilltravel_manager/enquiry/types';
 import modal from '@/plugins/modal';
 import { checkPermi } from '@/utils/permission';
 import { parseTime } from '@/utils/ruoyi';
+import ContactReplyDialog from '../../contact_us/ContactReplyDialog.vue';
+import ContactReplyHistory from '../../contact_us/ContactReplyHistory.vue';
+import { hasReplyEmail, replyEmailSubject } from '../../contact_us/contactView';
 import { whatsappLink } from '../../order/orderView';
+import { enquirySource, mailtoLink, parseEnquiryMessage, whatsappNumberOf } from '../enquirySource';
 import { useBoxhillI18n } from '../../useBoxhillI18n';
 import { useMenuNav } from '../../useMenuNav';
 import { ENQUIRY_STATUS_TAG, LOST_REASONS, NOTE_TYPES, VERSION_STATUS_TAG, allowedStatusMoves, formatMoney, isOverdue } from '../tailorMade';
@@ -190,6 +220,8 @@ const canEdit = checkPermi(['boxhilltravel_manager:enquiry:edit']);
 const canAssign = checkPermi(['boxhilltravel_manager:enquiry:assign']);
 const canQueryProposal = checkPermi(['boxhilltravel_manager:tm_proposal:query']);
 const canAddProposal = checkPermi(['boxhilltravel_manager:tm_proposal:add']);
+const canReadReplies = checkPermi(['boxhilltravel_manager:contact_us:query']);
+const canReply = checkPermi(['boxhilltravel_manager:contact_us:reply']);
 
 const loading = ref(false);
 const detail = ref<EnquiryDetailVO>();
@@ -200,6 +232,7 @@ const load = async () => {
   try {
     const res = await getEnquiry(props.enquiryId);
     detail.value = res.data;
+    if (canReadReplies) loadReplies();
   } finally {
     loading.value = false;
   }
@@ -210,6 +243,7 @@ watch(
   ([open]) => {
     if (open) {
       detail.value = undefined;
+      replies.value = [];
       load();
     }
   },
@@ -221,13 +255,48 @@ const refresh = async () => {
   emit('changed');
 };
 
+/** Trip details the website wrote into the message (the forms have no columns for them yet) */
+const parsed = computed(() => parseEnquiryMessage(detail.value?.message));
+const source = computed(() => enquirySource(detail.value?.enquiryType, detail.value?.message));
 const travellersLine = computed(() => {
   if (!detail.value) return '-';
   const { adults, children } = detail.value;
-  if (!adults && !children) return '-';
+  if (!adults && !children) return parsed.value.travellers || '-';
   return travellersText(adults, children);
 });
-const whatsapp = computed(() => whatsappLink(detail.value?.phoneNumber));
+const phoneShown = computed(() => whatsappNumberOf(detail.value?.phoneNumber, parsed.value));
+const whatsapp = computed(() => whatsappLink(phoneShown.value));
+const emailHref = computed(() => mailtoLink(detail.value?.emailAddress, replyEmailSubject(detail.value?.enquiryType)));
+
+/* ---------- conversation (replies saved by the Messages screen's reply endpoint) ---------- */
+const replies = ref<HolidaysContactUsReplyVO[]>([]);
+const repliesLoading = ref(false);
+const replyVisible = ref(false);
+const loadReplies = async () => {
+  if (!detail.value) return;
+  repliesLoading.value = true;
+  try {
+    replies.value = (await listCustomerContactUsReplies(detail.value.id)).data || [];
+  } catch {
+    replies.value = [];
+  } finally {
+    repliesLoading.value = false;
+  }
+};
+/** The reply dialog takes a Messages record: the enquiry is the same row */
+const replyMessage = computed(
+  () =>
+    detail.value &&
+    ({
+      id: detail.value.id,
+      fullName: detail.value.fullName,
+      emailAddress: detail.value.emailAddress,
+      phoneNumber: detail.value.phoneNumber,
+      enquiryType: detail.value.enquiryType,
+      message: detail.value.message,
+      createTime: detail.value.createTime
+    } as unknown as CustomerContactUsVO)
+);
 /** Newest first */
 const timeline = computed(() => (detail.value?.notes || []).toReversed());
 const statusMoves = computed(() => allowedStatusMoves(detail.value?.pipelineStatus));

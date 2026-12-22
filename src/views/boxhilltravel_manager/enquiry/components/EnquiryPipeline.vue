@@ -93,17 +93,34 @@
                 <el-badge v-if="row.readStatus === 0" is-dot class="unread-dot" />
                 <a class="bht-cell-main" @click.prevent="openDetail(row)">{{ row.fullName || '-' }}</a>
               </span>
-              <span class="bht-cell-sub">{{ row.emailAddress || row.phoneNumber || '-' }}</span>
+              <span v-if="row.emailAddress" class="bht-cell-sub">{{ row.emailAddress }}</span>
+              <span v-if="phoneOf(row)" class="bht-cell-sub">{{ phoneOf(row) }}</span>
+              <span v-if="!row.emailAddress && !phoneOf(row)" class="bht-cell-sub">-</span>
               <span v-if="row.replyChannel" class="bht-cell-sub">{{ bt('tmPrefers', { channel: bt(`tmChannel${row.replyChannel}`) }) }}</span>
+              <span v-else-if="extraOf(row).parsed.preferredContact" class="bht-cell-sub">{{ bt('tmPrefers', { channel: extraOf(row).parsed.preferredContact }) }}</span>
             </div>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('tmTrip')" min-width="200">
+        <el-table-column :label="bt('tmSource')" width="150">
+          <template #default="{ row }">
+            <div class="bht-cell-stack">
+              <span v-if="extraOf(row).loaded"><el-tag size="small" type="info" effect="plain" disable-transitions>{{ bt(`tmSource${extraOf(row).source}`) }}</el-tag></span>
+              <span v-if="extraOf(row).enquiryType && extraOf(row).source === 'CONTACT_US'" class="bht-cell-sub">{{ extraOf(row).enquiryType }}</span>
+              <span class="bht-cell-sub">{{ bt(`tmCategory${row.enquiryCategory || 'GENERAL'}`) }}</span>
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column :label="bt('tmTrip')" min-width="230">
           <template #default="{ row }">
             <div class="bht-cell-stack">
               <span class="bht-cell-main-text">{{ tripLine(row) }}</span>
-              <span v-if="row.tourName" class="bht-cell-sub" :title="row.tourName">{{ bt('tmBasedOn', { tour: row.tourName }) }}</span>
-              <span v-if="row.enquiryCategory === 'GENERAL'"><el-tag size="small" type="info" effect="plain" disable-transitions>{{ bt('tmCategoryGENERAL') }}</el-tag></span>
+              <span v-if="row.tourName || extraOf(row).parsed.tour" class="bht-cell-sub" :title="row.tourName || extraOf(row).parsed.tour">
+                {{ bt('tmBasedOn', { tour: row.tourName || extraOf(row).parsed.tour }) }}
+              </span>
+              <span v-if="extraOf(row).parsed.hotelLevel || extraOf(row).parsed.travelStyle || extraOf(row).budget" class="bht-cell-sub">
+                {{ [extraOf(row).parsed.hotelLevel, extraOf(row).parsed.travelStyle, extraOf(row).budget].filter(Boolean).join(' · ') }}
+              </span>
+              <span v-if="extraOf(row).excerpt" class="bht-cell-sub message-excerpt" :title="extraOf(row).excerpt">{{ extraOf(row).excerpt }}</span>
             </div>
           </template>
         </el-table-column>
@@ -154,7 +171,7 @@
           <template #default="{ row }">
             <div class="bht-row-actions">
               <el-button link type="primary" @click="openDetail(row)">{{ bt('tmOpen') }}</el-button>
-              <el-button v-if="canQueryProposal && row.enquiryCategory !== 'GENERAL'" link type="primary" @click="openProposals(row)">{{ bt('tmProposal') }}</el-button>
+              <el-button v-if="canQueryProposal" link type="primary" @click="openProposals(row)">{{ bt('tmProposal') }}</el-button>
             </div>
           </template>
         </el-table-column>
@@ -180,7 +197,8 @@
 
 <script setup lang="ts">
 import { activeFilterCount } from '@/components/BhtFilterPanel/activeFilters';
-import { bulkAssignEnquiry, getEnquirySummary, listEnquiry, listEnquiryStaffOptions } from '@/api/boxhilltravel_manager/enquiry';
+import { changeCustomerContactUsStatus } from '@/api/boxhilltravel_manager/contact_us';
+import { bulkAssignEnquiry, getEnquiry, getEnquirySummary, listEnquiry, listEnquiryStaffOptions } from '@/api/boxhilltravel_manager/enquiry';
 import type { EnquiryListVO, EnquiryQuery, EnquiryStatus, EnquirySummaryVO, StaffOptionVO } from '@/api/boxhilltravel_manager/enquiry/types';
 import { tailorMadeMockOn } from '@/api/boxhilltravel_manager/tailor_made_mock/tmRequest';
 import { useLoading } from '@/hooks/async/useLoading';
@@ -196,6 +214,7 @@ import { useMenuNav } from '../../useMenuNav';
 import { queryText, useRouteFilter } from '../../useRouteFilter';
 import { ENQUIRY_STATUS_TAG, PIPELINE_TABS, VERSION_STATUS_TAG, isOverdue } from '../tailorMade';
 import { useTailorMadeLabels } from '../useTailorMadeLabels';
+import { type EnquirySource, enquirySource, messageExcerpt, parseEnquiryMessage, whatsappNumberOf } from '../enquirySource';
 import EnquiryDetailDrawer from './EnquiryDetailDrawer.vue';
 
 const props = withDefaults(defineProps<{ mode?: 'enquiries' | 'proposals' }>(), { mode: 'enquiries' });
@@ -207,6 +226,7 @@ const router = useRouter();
 const mockOn = tailorMadeMockOn();
 
 const canAssign = checkPermi(['boxhilltravel_manager:enquiry:assign']);
+const canMarkRead = checkPermi(['boxhilltravel_manager:contact_us:edit']);
 const canQueryProposal = checkPermi(['boxhilltravel_manager:tm_proposal:query']);
 
 /** Proposals view: only the stages where a proposal has gone out */
@@ -263,6 +283,7 @@ const getList = async () => {
     const res = await listEnquiry(requestQuery());
     rows.value = res.data?.rows || [];
     total.value = res.data?.total || 0;
+    loadExtras(rows.value);
   });
 };
 
@@ -306,8 +327,13 @@ const detailId = ref<string | number>();
 const openDetail = (row: Record<string, any>) => {
   detailId.value = row.id;
   detailVisible.value = true;
+  // Opening an enquiry marks it read, as opening it in Messages does (same record, same unread count)
   const listed = rows.value.find(r => r.id === row.id);
-  if (listed) listed.readStatus = 1;
+  if (listed && listed.readStatus === 0 && canMarkRead) {
+    changeCustomerContactUsStatus({ id: listed.id, readStatus: 1 })
+      .then(() => (listed.readStatus = 1))
+      .catch(() => undefined);
+  }
 };
 
 const openProposals = (row: Record<string, any>) => {
@@ -356,10 +382,51 @@ const loadStaff = async () => {
 
 const statusTag = (status?: string) => ENQUIRY_STATUS_TAG[(status || 'NEW') as EnquiryStatus] || 'info';
 const versionTag = (status?: string) => VERSION_STATUS_TAG[status || ''] || 'info';
+/*
+ * The list API has no enquiry type or message, and the website forms write destination, dates,
+ * travellers and hotel level into the message. So each row on the page is completed from the
+ * detail endpoint (one call per row, at most one page, cached by id).
+ */
+interface RowExtra {
+  loaded: boolean;
+  source: EnquirySource;
+  enquiryType?: string;
+  budget?: string;
+  excerpt: string;
+  phone?: string;
+  parsed: ReturnType<typeof parseEnquiryMessage>;
+}
+const EMPTY_EXTRA: RowExtra = { loaded: false, source: 'CONTACT_US', excerpt: '', parsed: {} };
+const extras = ref<Record<string, RowExtra>>({});
+const extraOf = (row: Record<string, any>): RowExtra => extras.value[String(row.id)] || EMPTY_EXTRA;
+const loadExtras = async (list: EnquiryListVO[]) => {
+  const missing = list.filter(row => !extras.value[String(row.id)]);
+  await Promise.all(
+    missing.map(async row => {
+      try {
+        const d = (await getEnquiry(row.id)).data;
+        extras.value[String(row.id)] = {
+          loaded: true,
+          source: enquirySource(d.enquiryType, d.message),
+          enquiryType: d.enquiryType,
+          budget: d.budgetPerPerson,
+          excerpt: messageExcerpt(d.message),
+          phone: d.phoneNumber,
+          parsed: parseEnquiryMessage(d.message)
+        };
+      } catch {
+        /* the row still shows the list fields */
+      }
+    })
+  );
+};
+const phoneOf = (row: Record<string, any>) => whatsappNumberOf(row.phoneNumber, extraOf(row).parsed);
 const tripLine = (row: Record<string, any>) => {
-  const parts = [row.destination, row.travelWhen].filter(Boolean);
+  const parsed = extraOf(row).parsed;
+  const parts = [row.destination || parsed.destination, row.travelWhen || parsed.when].filter(Boolean);
   const travellers = (row.adults || 0) + (row.children || 0);
   if (travellers) parts.push(travellersText(row.adults, row.children));
+  else if (parsed.travellers) parts.push(parsed.travellers);
   return parts.join(' · ') || '-';
 };
 
@@ -407,5 +474,13 @@ onMounted(() => {
 
 .bht-cell-main-text {
   color: var(--el-text-color-primary);
+}
+
+.message-excerpt {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
 }
 </style>
