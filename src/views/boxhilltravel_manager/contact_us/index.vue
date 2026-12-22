@@ -162,23 +162,22 @@
       />
     </el-card>
 
-    <el-drawer v-model="detailVisible" :title="bt('contactUsDetails')" size="64%" append-to-body destroy-on-close>
-      <div v-if="detail" class="contact-us-detail">
-        <el-card shadow="never">
-          <template #header>
-            <div class="detail-header">
-              <div>
-                <h3>{{ detail.fullName }}</h3>
-                <p>{{ detail.emailAddress }}</p>
-              </div>
-              <div class="detail-header-tags">
-                <el-tag :type="readStatusTagType(detail.readStatus)">{{ readStatusLabel(detail.readStatus) }}</el-tag>
-                <el-tag :type="handleStatusTagType(detail.handleStatus)">{{ handleStatusLabel(detail.handleStatus) }}</el-tag>
-                <el-tag v-if="detail.lastRepliedAt" type="success" data-testid="contact-replied-tag">{{ bt('repliedOn', { time: parseTime(detail.lastRepliedAt) }) }}</el-tag>
-              </div>
-            </div>
-          </template>
-          <div class="reply-actions">
+    <bht-detail-dialog v-model="detailVisible" :title="bt('contactUsDetails')" testid="contact-detail-dialog">
+      <template #header>
+        <div v-if="detail" class="detail-header">
+          <div>
+            <h3>{{ detail.fullName || bt('contactUsDetails') }}</h3>
+            <p>{{ detail.emailAddress }}</p>
+          </div>
+          <div class="detail-header-tags">
+            <el-tag :type="readStatusTagType(detail.readStatus)">{{ readStatusLabel(detail.readStatus) }}</el-tag>
+            <el-tag :type="handleStatusTagType(detail.handleStatus)">{{ handleStatusLabel(detail.handleStatus) }}</el-tag>
+            <el-tag v-if="detail.lastRepliedAt" type="success" data-testid="contact-replied-tag">{{ bt('repliedOn', { time: parseTime(detail.lastRepliedAt) }) }}</el-tag>
+          </div>
+        </div>
+        <span v-else class="bht-detail-dialog__title">{{ bt('contactUsDetails') }}</span>
+      </template>
+      <template v-if="detail" #footer>
             <el-button
               v-if="canReply"
               type="primary"
@@ -200,6 +199,9 @@
             >
               {{ bt('openWhatsApp') }}
             </el-button>
+      </template>
+      <div v-if="detail" class="contact-us-detail">
+          <div v-if="(canReply && !hasReplyEmail(detail.emailAddress)) || (detail.phoneNumber && !whatsappLink(detail.phoneNumber))" class="reply-actions">
             <span v-if="canReply && !hasReplyEmail(detail.emailAddress)" class="muted">{{ bt('replyNoEmail') }}</span>
             <span v-if="detail.phoneNumber && !whatsappLink(detail.phoneNumber)" class="muted">{{ bt('whatsappNeedsCountryCode') }}</span>
           </div>
@@ -265,15 +267,15 @@
               </el-descriptions>
             </el-collapse-item>
           </el-collapse>
-        </el-card>
       </div>
-    </el-drawer>
+    </bht-detail-dialog>
 
     <contact-reply-dialog v-model="replyDialogVisible" :message="detail" @sent="handleReplyDone" @failed="handleReplyDone" />
   </div>
 </template>
 
 <script setup name="CustomerContactUs" lang="ts">
+import BhtDetailDialog from '@/components/BhtDetailDialog/index.vue';
 import { activeFilterCount } from '@/components/BhtFilterPanel/activeFilters';
 import {
   assignCustomerContactUs,
@@ -529,9 +531,12 @@ onMounted(() => {
 
 .detail-header {
   display: flex;
-  align-items: flex-start;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 8px 16px;
+  min-width: 0;
 }
 
 .detail-header h3 {
@@ -549,11 +554,6 @@ onMounted(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  margin-bottom: 16px;
-}
-
-.reply-actions .el-button + .el-button {
-  margin-left: 0;
 }
 
 .muted {
@@ -583,8 +583,8 @@ onMounted(() => {
 
 .detail-header-tags {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
 }
 
