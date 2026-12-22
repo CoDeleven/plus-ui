@@ -134,6 +134,30 @@ export const markTraveledState = (order: Pick<OrderVO, 'status' | 'returnDate'>,
   return days <= 0 ? 'ok' : 'hidden';
 };
 
+/** Days ahead in which missing passport details need chasing (same as the backend's urgent window). */
+export const PASSPORT_URGENT_DAYS = 60;
+
+/**
+ * Paid, confirmed or deposit-paid order departing within `days` (today included) whose travellers'
+ * passport details are not all on file. Uses `passportComplete` from the order list.
+ */
+export const needsPassportDetails = (
+  order: Pick<OrderVO, 'status' | 'departureDate' | 'passportComplete'>,
+  today: Date,
+  days = PASSPORT_URGENT_DAYS
+) => {
+  if (![ORDER_STATUS_PAID, ORDER_STATUS_CONFIRMED, ORDER_STATUS_DEPOSIT_PAID].includes(Number(order.status))) return false;
+  if (order.passportComplete !== false) return false;
+  const left = daysFromToday(order.departureDate, today);
+  return left !== undefined && left >= 0 && left <= days;
+};
+
+/** Orders missing passport details, the soonest departure first. */
+export const missingPassports = (orders: OrderVO[], today: Date, days = PASSPORT_URGENT_DAYS): OrderVO[] =>
+  orders
+    .filter(order => needsPassportDetails(order, today, days))
+    .toSorted((a, b) => String(a.departureDate).localeCompare(String(b.departureDate)) || Number(a.id) - Number(b.id));
+
 /** Back-from-trip orders, the longest-returned first. */
 export const backFromTrip = (orders: OrderVO[], today: Date): OrderVO[] =>
   orders

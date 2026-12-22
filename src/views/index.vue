@@ -8,56 +8,94 @@
       <el-button :icon="Refresh" :loading="loading" @click="loadAll">{{ bt('homeRefresh') }}</el-button>
     </header>
 
-    <!-- Today's to-dos -->
-    <section v-if="visibleTodos.length" class="home-section" aria-labelledby="home-todos">
-      <h2 id="home-todos">{{ bt('homeTodos') }}</h2>
-      <div class="todo-grid">
-        <button
-          v-for="todo in visibleTodos"
-          :key="todo.key"
-          type="button"
-          class="todo-card"
-          :class="{ 'is-clear': todo.result.state === 'ok' && todo.result.count === 0, 'is-error': todo.result.state === 'error' }"
-          :data-testid="`todo-${todo.key}`"
-          @click="todo.open()"
-        >
-          <span class="todo-icon" :class="`tone-${todo.tone}`"><el-icon><component :is="todo.icon" /></el-icon></span>
-          <span class="todo-body">
-            <span class="todo-label">{{ bt(todo.label) }}</span>
-            <span class="todo-count">
-              <el-skeleton v-if="todo.result.state === 'loading'" animated :rows="0" class="todo-skeleton" />
-              <template v-else>{{ countText(todo.result) }}</template>
-            </span>
-            <span class="todo-hint">
-              {{ todo.result.state === 'error' ? bt('homeLoadFailed') : todo.result.state === 'ok' && todo.result.count === 0 ? bt('homeAllClear') : todo.hintText || bt(todo.hint) }}
-            </span>
-          </span>
-          <el-icon class="todo-arrow"><ArrowRight /></el-icon>
-        </button>
+    <!-- Needs attention (owner approved 2026-12-22): what staff must do, grouped by action.
+         Every enquiry and booking is counted on one line only (see dashboard/attention.ts). -->
+    <section v-if="attentionGroups.length" class="home-section" aria-labelledby="home-attention">
+      <div class="section-head">
+        <h2 id="home-attention">{{ bt('homeAttention') }}</h2>
+        <span class="muted small" data-testid="attention-total">
+          {{ attentionTotal ? bt('homeAttentionSummary', { n: attentionTotal }) : attentionLoading ? '' : bt('homeAttentionAllClear') }}
+        </span>
       </div>
-      <p v-if="departing.result.state === 'ok' && departing.result.partial" class="muted small">{{ bt('homeDepartingPartial', { n: DEPARTING_SCAN_LIMIT }) }}</p>
+      <div class="attn-grid">
+        <div v-for="group in attentionGroups" :key="group.key" class="panel attn-group" :data-testid="`attn-${group.key}`">
+          <div class="attn-head">
+            <span class="todo-icon" :class="`tone-${group.tone}`"><el-icon><component :is="group.icon" /></el-icon></span>
+            <h3>{{ group.title }}</h3>
+            <span v-if="group.state === 'ok'" class="attn-total" :class="{ clear: !group.total }">{{ group.total || '✓' }}</span>
+          </div>
+          <el-skeleton v-if="group.state === 'loading'" animated :rows="2" />
+          <p v-else-if="group.state === 'error'" class="attn-error">{{ bt('homeLoadFailed') }}</p>
+          <ul v-else class="attn-lines">
+            <li v-for="line in group.lines.filter(l => l.count)" :key="line.key">
+              <button type="button" class="attn-line" :data-testid="`attn-line-${line.key}`" @click="line.open()">
+                <span class="attn-count">{{ line.count }}</span>
+                <span class="attn-text">{{ line.label }}</span>
+                <el-icon class="todo-arrow"><ArrowRight /></el-icon>
+              </button>
+            </li>
+            <li v-if="!group.total" class="attn-clear">{{ group.clear }}</li>
+          </ul>
+        </div>
+      </div>
+      <p v-if="ordersPartial" class="muted small">{{ bt('homeOrdersPartial', { n: ORDER_SCAN_LIMIT }) }}</p>
     </section>
 
-    <!-- Departing within 30 days (the click-through of that card) -->
-    <section v-if="canOrders && departing.result.state === 'ok' && departingRows.length" ref="departingRef" class="home-section panel" aria-labelledby="home-departing">
-      <div class="panel-head">
-        <h2 id="home-departing">{{ bt('homeDepartingTitle', { days: DEPARTING_SOON_DAYS }) }}</h2>
+    <!-- This month: the few numbers that matter, against last month -->
+    <section v-if="overview.state === 'ok'" class="home-section" aria-labelledby="home-kpis" data-testid="business-overview">
+      <div class="section-head">
+        <h2 id="home-kpis">{{ bt('homeThisMonth') }}</h2>
+        <span class="muted small">{{ bt('homeThisMonthNote', { time: relativeTime(overview.data.generatedAt) }) }}</span>
       </div>
-      <ul class="row-list">
-        <li v-for="order in departingRows" :key="order.id">
-          <button type="button" class="row-item" @click="openOrder(order)">
-            <span class="date-chip" :class="{ urgent: (daysUntil(order.departureDate, today) ?? 99) <= 7 }">
-              <strong>{{ shortDate(order.departureDate) }}</strong>
-              <small>{{ daysLeftText(order.departureDate) }}</small>
-            </span>
-            <span class="row-main">
-              <span class="row-title">{{ order.tourName }}</span>
-              <span class="row-sub">{{ order.orderNo }} · {{ customerName(order) }} · {{ bt('homeTravellers', { n: order.travelerCount }) }}</span>
-            </span>
-            <el-tag :type="statusTagType(order.status)" size="small">{{ orderStatusLabel(order.status) }}</el-tag>
-          </button>
-        </li>
-      </ul>
+      <div class="kpi-grid">
+        <div v-for="kpi in kpis" :key="kpi.key" class="kpi" :data-testid="`kpi-${kpi.key}`">
+          <span class="kpi-label">{{ kpi.label }}</span>
+          <span class="kpi-value">{{ kpi.value }}</span>
+          <span class="kpi-sub" :class="kpi.trend">{{ kpi.sub }}</span>
+        </div>
+      </div>
+    </section>
+    <section v-else-if="overview.state !== 'hidden'" class="home-section overview-placeholder" aria-labelledby="home-kpis" data-testid="business-overview">
+      <div class="panel-head">
+        <h2 id="home-kpis">{{ bt('homeThisMonth') }}</h2>
+        <el-tag v-if="overview.state === 'loading'" type="info" effect="plain" size="small">{{ bt('homeOverviewLoading') }}</el-tag>
+        <el-tag v-else type="danger" effect="plain" size="small">{{ bt('homeLoadFailed') }}</el-tag>
+      </div>
+      <el-skeleton v-if="overview.state === 'loading'" animated :rows="2" />
+    </section>
+
+    <!-- Departures in the next 14 days that have travellers (5 at most) and the 12-month trend -->
+    <section v-if="overview.state === 'ok'" class="home-section two-col">
+      <div class="panel" data-testid="coming-up">
+        <div class="panel-head">
+          <h3>{{ bt('homeComingUpTitle', { days: COMING_UP_DAYS }) }}</h3>
+          <el-link v-if="canDepartures" type="primary" underline="never" @click="router.push(DEPARTURE_PAGE)">{{ bt('homeComingUpViewAll') }}</el-link>
+        </div>
+        <el-empty v-if="!comingUp.length" :image-size="50" :description="bt('homeComingUpEmpty', { days: COMING_UP_DAYS })" />
+        <ul v-else class="row-list">
+          <li v-for="departure in comingUp" :key="departure.departureId">
+            <div class="row-item overview-static-row">
+              <span class="date-chip" :class="{ urgent: (daysUntil(departure.departureDate, today) ?? 99) <= 7 }">
+                <strong>{{ shortDate(departure.departureDate) }}</strong>
+                <small>{{ daysLeftText(departure.departureDate) }}</small>
+              </span>
+              <span class="row-main">
+                <span class="row-title">{{ departure.tourName }}</span>
+                <span class="row-sub">{{ bt('homeComingUpRow', { travellers: departure.bookedCount, orders: departure.orders, left: departure.availableCount }) }}</span>
+              </span>
+              <span class="row-side overview-flags">
+                <el-tag v-if="departure.passportsIncomplete" type="danger" size="small">{{ bt('homeComingUpPassports', { n: departure.passportsIncomplete }) }}</el-tag>
+              </span>
+            </div>
+          </li>
+        </ul>
+        <p v-if="comingUpMore" class="muted small">{{ bt('homeComingUpMore', { n: comingUpMore, days: COMING_UP_DAYS }) }}</p>
+      </div>
+      <div class="panel overview-chart-panel">
+        <div class="panel-head"><h3>{{ bt('homeTrendTitle') }}</h3></div>
+        <div ref="trendChartEl" class="overview-chart compact-chart" data-testid="overview-trend-chart"></div>
+        <p v-if="overview.data.topTours[0]" class="muted small">{{ bt('homeTopTourYear', { name: overview.data.topTours[0].tourName }) }}</p>
+      </div>
     </section>
 
     <!-- Latest activity -->
@@ -72,7 +110,7 @@
           <el-skeleton v-if="latestOrdersLoading" animated :rows="4" />
           <el-empty v-else-if="!latestOrders.length" :image-size="60" :description="bt('homeNoOrders')" />
           <ul v-else class="row-list">
-            <li v-for="order in latestOrders" :key="order.id">
+            <li v-for="order in latestOrders.slice(0, 5)" :key="order.id">
               <button type="button" class="row-item" @click="openOrder(order)">
                 <span class="row-main">
                   <span class="row-title">{{ order.tourName }}</span>
@@ -100,7 +138,7 @@
           <el-skeleton v-if="latestEnquiriesLoading" animated :rows="4" />
           <el-empty v-else-if="!latestEnquiries.length" :image-size="60" :description="bt('homeNoEnquiries')" />
           <ul v-else class="row-list">
-            <li v-for="item in latestEnquiries" :key="item.id">
+            <li v-for="item in latestEnquiries.slice(0, 5)" :key="item.id">
               <button type="button" class="row-item" @click="openEnquiry(item)">
                 <span class="unread-dot" :class="{ on: item.readStatus === ENQUIRY_UNREAD }" :title="item.readStatus === ENQUIRY_UNREAD ? bt('homeUnread') : ''" />
                 <span class="row-main">
@@ -122,126 +160,6 @@
       </div>
     </section>
 
-    <!-- Quick links -->
-    <section v-if="quickLinks.length" class="home-section" aria-labelledby="home-links">
-      <h2 id="home-links">{{ bt('homeQuickLinks') }}</h2>
-      <div class="link-grid">
-        <button
-          v-for="link in quickLinks"
-          :key="link.key"
-          type="button"
-          class="link-card"
-          :data-testid="`quick-${link.key}`"
-          @click="router.push(link.path)"
-        >
-          <el-icon><component :is="link.icon" /></el-icon>
-          <span>{{ link.label }}</span>
-          <span v-if="link.badge" class="link-badge" :title="link.page === 'enquiry' ? bt('inboxAttention') : bt('homeUnread')">{{ link.badge }}</span>
-        </button>
-      </div>
-    </section>
-
-    <!-- Business overview: real figures once the statistics API answers; a placeholder otherwise
-         (no permission, or the request failed) so the page never shows broken numbers. -->
-    <section v-if="overview.state === 'ok'" class="home-section panel overview-panel" aria-labelledby="home-overview" data-testid="business-overview">
-      <div class="panel-head">
-        <h2 id="home-overview">{{ bt('homeOverview') }}</h2>
-        <span class="muted small">{{ bt('homeOverviewGenerated', { time: relativeTime(overview.data.generatedAt) }) }}</span>
-      </div>
-
-      <div class="overview-tiles">
-        <div class="overview-tile">
-          <span class="overview-tile-label">{{ bt('homeOverviewThisMonth') }}</span>
-          <span class="overview-tile-value">{{ overview.data.thisMonth.orders }}</span>
-          <span class="overview-tile-sub">{{ bt('homeOverviewTravellers', { n: overview.data.thisMonth.travellers }) }}</span>
-        </div>
-        <div class="overview-tile">
-          <span class="overview-tile-label">{{ bt('homeOverviewRevenueThisMonth') }}</span>
-          <span class="overview-tile-value">{{ overviewFormatMoneyList(overview.data.thisMonth.revenue) }}</span>
-          <span class="overview-tile-sub">{{ bt('homeOverviewRefunds') }}: {{ overviewFormatMoneyList(overview.data.thisMonth.refunds) }}</span>
-        </div>
-        <div class="overview-tile">
-          <span class="overview-tile-label">{{ bt('homeOverviewLastMonth') }}</span>
-          <span class="overview-tile-value">{{ overview.data.lastMonth.orders }}</span>
-          <span class="overview-tile-sub">{{ overviewFormatMoneyList(overview.data.lastMonth.revenue) }}</span>
-        </div>
-        <div class="overview-tile">
-          <span class="overview-tile-label">{{ bt('homeOverviewCancellations') }}</span>
-          <span class="overview-tile-value">{{ overview.data.thisMonth.cancellations }}</span>
-        </div>
-        <div v-if="overview.data.todos.balanceDue !== null" class="overview-tile">
-          <span class="overview-tile-label">{{ bt('homeOverviewBalanceDue') }}</span>
-          <span class="overview-tile-value">{{ overview.data.todos.balanceDue }}</span>
-          <span v-if="overview.data.todos.balanceOverdue" class="overview-tile-sub overview-tile-warn">
-            {{ bt('homeOverviewBalanceOverdue', { n: overview.data.todos.balanceOverdue }) }}
-          </span>
-        </div>
-        <div class="overview-tile">
-          <span class="overview-tile-label">{{ bt('homeOverviewPassportsSoon') }}</span>
-          <span class="overview-tile-value">{{ overview.data.todos.passportsIncompleteDeparting60 }}</span>
-          <span class="overview-tile-sub">{{ bt('homeOverviewPassportsTotal', { n: overview.data.todos.passportsIncomplete }) }}</span>
-        </div>
-      </div>
-
-      <div class="overview-grid">
-        <div class="panel overview-chart-panel">
-          <h3>{{ bt('homeOverviewTrend') }}</h3>
-          <div ref="trendChartEl" class="overview-chart" data-testid="overview-trend-chart"></div>
-        </div>
-
-        <div class="panel">
-          <h3>{{ bt('homeOverviewTopTours') }}</h3>
-          <el-empty v-if="!overview.data.topTours.length" :image-size="50" :description="bt('homeOverviewNoData')" />
-          <ul v-else class="row-list">
-            <li v-for="tour in overview.data.topTours" :key="tour.tourId">
-              <div class="row-item overview-static-row">
-                <span class="row-main">
-                  <span class="row-title">{{ tour.tourName }}</span>
-                  <span class="row-sub">{{ bt('homeOverviewTourOrders', { orders: tour.orders, travellers: tour.travellers }) }}</span>
-                </span>
-                <span class="row-meta">{{ overviewFormatMoneyList(tour.revenue) }}</span>
-              </div>
-            </li>
-          </ul>
-        </div>
-
-        <div class="panel overview-departures-panel">
-          <h3>{{ bt('homeOverviewDepartures') }}</h3>
-          <el-empty v-if="!overview.data.upcomingDepartures.length" :image-size="50" :description="bt('homeOverviewNoData')" />
-          <ul v-else class="row-list">
-            <li v-for="departure in overview.data.upcomingDepartures" :key="departure.departureId">
-              <div class="row-item overview-static-row">
-                <span class="date-chip">
-                  <strong>{{ shortDate(departure.departureDate) }}</strong>
-                </span>
-                <span class="row-main">
-                  <span class="row-title">{{ departure.tourName }}</span>
-                  <span class="row-sub">
-                    {{ bt('homeOverviewSeats', { booked: departure.bookedCount, max: departure.maxCapacity, left: departure.availableCount }) }}
-                  </span>
-                </span>
-                <span class="row-side overview-flags">
-                  <el-tag v-for="flag in departureFlags(departure)" :key="flag.key" :type="flag.tone" size="small">
-                    {{ flag.key === 'passportsIncomplete' ? bt('homeOverviewFlagPassports', { n: flag.count }) : bt(`homeOverviewFlag${flag.key}`) }}
-                  </el-tag>
-                </span>
-              </div>
-            </li>
-          </ul>
-        </div>
-      </div>
-    </section>
-
-    <section v-else-if="overview.state !== 'hidden'" class="home-section overview-placeholder" aria-labelledby="home-overview" data-testid="business-overview">
-      <div class="panel-head">
-        <h2 id="home-overview">{{ bt('homeOverview') }}</h2>
-        <el-tag v-if="overview.state === 'loading'" type="info" effect="plain" size="small">{{ bt('homeOverviewLoading') }}</el-tag>
-        <el-tag v-else type="danger" effect="plain" size="small">{{ bt('homeLoadFailed') }}</el-tag>
-      </div>
-      <el-skeleton v-if="overview.state === 'loading'" animated :rows="4" />
-      <p v-else class="muted">{{ bt('homeOverviewText') }}</p>
-    </section>
-
     <!-- One enquiry or message, opened from the card above: the same centred window as Bookings > Enquiries -->
     <enquiry-detail-drawer v-model="messageDialogOpen" :enquiry-id="messageDialogId" :staff-options="staffOptions" @changed="loadInboxCards" @moved="loadInboxCards" @deleted="loadInboxCards" />
   </div>
@@ -250,7 +168,7 @@
 <script setup name="Index" lang="ts">
 import type { Component } from 'vue';
 import type { TagProps } from 'element-plus';
-import { ArrowRight, ChatDotRound, ChatLineRound, Finished, Location, Promotion, Refresh, ShoppingCart, Star, Tickets, Van } from '@element-plus/icons-vue';
+import { ArrowRight, ChatDotRound, ChatLineRound, Finished, Location, Promotion, Refresh, ShoppingCart, Star, Tickets } from '@element-plus/icons-vue';
 import * as echarts from 'echarts';
 import { computed, nextTick, onMounted, onUnmounted, ref, toRefs } from 'vue';
 import { useRouter } from 'vue-router';
@@ -260,7 +178,6 @@ import type { DashboardSummaryVO, MoneyAmount } from '@/api/boxhilltravel_manage
 import { listOrder } from '@/api/boxhilltravel_manager/order';
 import type { OrderAmount, OrderVO } from '@/api/boxhilltravel_manager/order/types';
 import { listReview } from '@/api/boxhilltravel_manager/review';
-import { menuTitles } from '@/lang/menuTitles';
 import { resolveMenuPath } from '@/router/menuPath';
 import { useAppStore } from '@/store/modules/app';
 import { usePermissionStore } from '@/store/modules/permission';
@@ -269,13 +186,9 @@ import { checkPermi } from '@/utils/permission';
 import { useBoxhillI18n } from '@/views/boxhilltravel_manager/useBoxhillI18n';
 import { useMenuNav } from '@/views/boxhilltravel_manager/useMenuNav';
 import { enquiryTypeKey } from '@/views/boxhilltravel_manager/contact_us/contactView';
-import { backFromTrip } from '@/views/boxhilltravel_manager/order/orderView';
+import { fetchAllPages, ORDER_STATUS_DEPOSIT_PAID, PASSPORT_URGENT_DAYS } from '@/views/boxhilltravel_manager/order/orderView';
 import {
-  countText,
-  DEPARTING_SCAN_LIMIT,
-  DEPARTING_SOON_DAYS,
   daysUntil,
-  departingSoon,
   ENQUIRY_UNREAD,
   enquirySender,
   isForbidden,
@@ -289,11 +202,22 @@ import {
 } from './dashboard/homeData';
 import type { CountResult } from './dashboard/homeData';
 import EnquiryDetailDrawer from '@/views/boxhilltravel_manager/enquiry/components/EnquiryDetailDrawer.vue';
-import { type InboxRow, inboxCounts, readOverrides, tabOf } from '@/views/boxhilltravel_manager/enquiry/inbox';
+import { type InboxRow, readOverrides, tabOf } from '@/views/boxhilltravel_manager/enquiry/inbox';
 import { INBOX_PERMS, loadInbox } from '@/views/boxhilltravel_manager/enquiry/inboxApi';
 import { enquiryPagePath } from '@/views/boxhilltravel_manager/enquiry/inboxLinks';
 import { loadStaffOptions } from '@/views/boxhilltravel_manager/enquiry/staffOptions';
-import { departureFlags, formatMoneyList, monthLabel, trendSeries } from './dashboard/overviewData';
+import { formatMoneyList, monthLabel, sumAmounts, trendSeries } from './dashboard/overviewData';
+import {
+  BALANCE_DUE_DAYS,
+  countLines,
+  type EnquiryLine,
+  enquiryLine,
+  type OrderLine,
+  orderLine,
+  percentChange,
+  QUOTE_EXPIRING_DAYS,
+  recentCounts
+} from './dashboard/attention';
 
 type TodoResult = CountResult | { state: 'loading' };
 
@@ -346,127 +270,33 @@ const go = (page: PageName, query?: Record<string, string>) => {
   else warnUnavailable(PAGES[page].key, PAGES[page].perm);
 };
 
-const menuTitle = (key: string) => {
-  const entry = menuTitles[key];
-  return entry ? (isZh.value ? entry.zh : entry.en) : key;
-};
-
-// ---- To-dos ----
-const paidUnconfirmed = ref<TodoResult>({ state: 'loading' });
+// ---- Needs attention: each enquiry and booking counted on one line only ----
+type LoadState = 'loading' | 'ok' | 'hidden' | 'error';
+/** Paid / confirmed / deposit-paid orders read per status to sort them into the lines */
+const ORDER_SCAN_LIMIT = 2000;
+const ordersState = ref<LoadState>(canOrders ? 'loading' : 'hidden');
+const ordersPartial = ref(false);
+const orderCounts = ref<Partial<Record<OrderLine, number>>>({});
+const enquiriesState = ref<LoadState>(canEnquiries ? 'loading' : 'hidden');
+const enquiryCounts = ref<Partial<Record<EnquiryLine, number>>>({});
 const pendingReviews = ref<TodoResult>({ state: 'loading' });
-/* Enquiries page (sales enquiries + other messages): counted once from the same records it shows */
-const salesAttention = ref<TodoResult>({ state: 'loading' });
-const otherUnread = ref<TodoResult>({ state: 'loading' });
-const salesHint = ref('');
-const departing = ref<{ result: TodoResult; rows: OrderVO[] }>({ result: { state: 'loading' }, rows: [] });
-/** Paid / confirmed orders whose return date has passed: still to be marked as traveled. */
-const toMark = ref<TodoResult>({ state: 'loading' });
-const departingRows = computed(() => departing.value.rows);
-const departingRef = ref<HTMLElement>();
 
-const scrollToDeparting = async () => {
-  await nextTick();
-  departingRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-};
-
-interface Todo {
-  key: string;
-  label: string;
-  hint: string;
-  /** Hint with figures, replacing `hint` when set */
-  hintText?: string;
-  icon: Component;
-  tone: 'blue' | 'green' | 'amber' | 'violet' | 'teal';
-  show: boolean;
-  result: TodoResult;
-  open: () => void;
-}
-
-const todos = computed<Todo[]>(() => [
-  {
-    key: 'paid',
-    label: 'homeTodoPaid',
-    hint: 'homeTodoPaidHint',
-    icon: Tickets,
-    tone: 'blue',
-    show: canOrders,
-    result: paidUnconfirmed.value,
-    open: () => go('order', { status: String(ORDER_STATUS_PAID) })
-  },
-  {
-    key: 'departing',
-    label: 'homeTodoDeparting',
-    hint: 'homeTodoDepartingHint',
-    icon: Van,
-    tone: 'green',
-    show: canOrders,
-    result: departing.value.result,
-    open: () => (departingRows.value.length ? scrollToDeparting() : go('order'))
-  },
-  {
-    key: 'toMark',
-    label: 'homeTodoToMark',
-    hint: 'homeTodoToMarkHint',
-    icon: Finished,
-    tone: 'teal',
-    show: canOrders,
-    result: toMark.value,
-    open: () => go('order', { view: 'toMark' })
-  },
-  {
-    // Sales enquiries needing attention: new, unread or follow-up overdue (each enquiry once)
-    key: 'salesAttention',
-    label: 'homeTodoSalesAttention',
-    hint: 'homeTodoSalesAttentionHint',
-    hintText: salesHint.value,
-    icon: ChatDotRound,
-    tone: 'amber',
-    show: canEnquiries,
-    result: salesAttention.value,
-    open: () => go('enquiry', { tab: 'sales', attention: '1' })
-  },
-  {
-    // Other messages (general questions, feedback...) nobody has opened yet
-    key: 'otherUnread',
-    label: 'homeTodoOtherUnread',
-    hint: 'homeTodoOtherUnreadHint',
-    icon: ChatLineRound,
-    tone: 'amber',
-    show: canEnquiries,
-    result: otherUnread.value,
-    open: () => go('enquiry', { tab: 'other', unread: '1' })
-  },
-  {
-    key: 'reviews',
-    label: 'homeTodoReviews',
-    hint: 'homeTodoReviewsHint',
-    icon: Star,
-    tone: 'violet',
-    show: canReviews,
-    result: pendingReviews.value,
-    open: () => go('review', { status: String(REVIEW_STATUS_PENDING) })
-  }
-]);
-
-/** A card disappears when the user lacks the permission or the API answers 403. */
-const visibleTodos = computed(() => todos.value.filter(todo => todo.show && todo.result.state !== 'hidden'));
-
-const loadDeparting = async () => {
-  departing.value = { result: { state: 'loading' }, rows: [] };
-  toMark.value = { state: 'loading' };
+const loadOrderCards = async () => {
+  ordersState.value = 'loading';
   try {
-    // Only paid and confirmed orders can depart; read the most recent ones of each (no departure filter exists yet).
-    const pages = await Promise.all(
-      [ORDER_STATUS_PAID, ORDER_STATUS_CONFIRMED].map(status => listOrder({ pageNum: 1, pageSize: DEPARTING_SCAN_LIMIT, status }))
+    const results = await Promise.all(
+      [ORDER_STATUS_PAID, ORDER_STATUS_CONFIRMED, ORDER_STATUS_DEPOSIT_PAID].map(status =>
+        fetchAllPages<OrderVO>(async (pageNum, pageSize) => (await listOrder({ pageNum, pageSize, status })).data, { maxRows: ORDER_SCAN_LIMIT })
+      )
     );
-    const rows = pages.flatMap(page => page.data?.rows ?? []);
-    const partial = pages.some(page => Number(page.data?.total ?? 0) > (page.data?.rows?.length ?? 0));
-    const soon = departingSoon(rows, today);
-    departing.value = { result: { state: 'ok', count: soon.length, partial }, rows: soon };
-    toMark.value = { state: 'ok', count: backFromTrip(rows, today).length, partial };
+    orderCounts.value = countLines(
+      results.flatMap(result => result.rows),
+      order => orderLine(order, today)
+    );
+    ordersPartial.value = results.some(result => !result.complete);
+    ordersState.value = 'ok';
   } catch (error) {
-    departing.value = { result: isForbidden(error) ? { state: 'hidden' } : { state: 'error' }, rows: [] };
-    toMark.value = departing.value.result;
+    ordersState.value = isForbidden(error) ? 'hidden' : 'error';
   }
 };
 
@@ -475,6 +305,8 @@ const latestOrders = ref<OrderVO[]>([]);
 const latestOrdersLoading = ref(false);
 const ordersHidden = ref(false);
 const latestEnquiries = ref<InboxRow[]>([]);
+/** Every enquiry / message the Enquiries page shows (for the attention lines and the numbers) */
+const inboxRows = ref<InboxRow[]>([]);
 const latestEnquiriesLoading = ref(false);
 const enquiriesHidden = ref(false);
 
@@ -501,21 +333,18 @@ const inboxOverrides = ref(readOverrides());
  */
 const loadInboxCards = async () => {
   latestEnquiriesLoading.value = true;
-  salesAttention.value = { state: 'loading' };
-  otherUnread.value = { state: 'loading' };
+  enquiriesState.value = 'loading';
   try {
-    const { rows, truncated } = await loadInbox();
+    const { rows } = await loadInbox();
     inboxOverrides.value = readOverrides();
-    const counts = inboxCounts(rows, inboxOverrides.value);
-    salesAttention.value = { state: 'ok', count: counts.salesAttention, partial: truncated };
-    otherUnread.value = { state: 'ok', count: counts.otherUnread, partial: truncated };
-    salesHint.value = bt('homeTodoSalesAttentionDetail', { fresh: counts.salesNew, overdue: counts.salesOverdue });
-    latestEnquiries.value = rows.slice(0, 8);
+    enquiryCounts.value = countLines(rows, row => enquiryLine(row, inboxOverrides.value, today));
+    latestEnquiries.value = rows.slice(0, 5);
+    inboxRows.value = rows;
+    enquiriesState.value = 'ok';
   } catch (error) {
     const hidden = isForbidden(error);
     if (hidden) enquiriesHidden.value = true;
-    salesAttention.value = hidden ? { state: 'hidden' } : { state: 'error' };
-    otherUnread.value = salesAttention.value;
+    enquiriesState.value = hidden ? 'hidden' : 'error';
     latestEnquiries.value = [];
   } finally {
     latestEnquiriesLoading.value = false;
@@ -538,12 +367,13 @@ const renderTrendChart = (data: DashboardSummaryVO) => {
   const series = trendSeries(data.monthly);
   trendChartInstance.setOption({
     tooltip: { trigger: 'axis' },
-    legend: { data: [bt('homeOverviewOrders'), bt('homeOverviewRevenueShort')] },
-    grid: { left: 48, right: 20, top: 40, bottom: 30 },
+    // Legend above the chart, so it never runs into the month labels
+    legend: { top: 0, left: 'center', data: [bt('homeTrendBookings'), bt('homeOverviewRevenueShort')] },
+    grid: { left: 8, right: 8, top: 36, bottom: 4, containLabel: true },
     xAxis: { type: 'category', data: series.labels.map(m => monthLabel(m, isZh.value)) },
     yAxis: [{ type: 'value' }, { type: 'value', splitLine: { show: false } }],
     series: [
-      { name: bt('homeOverviewOrders'), type: 'bar', data: series.orders },
+      { name: bt('homeTrendBookings'), type: 'bar', data: series.orders },
       { name: bt('homeOverviewRevenueShort'), type: 'line', yAxisIndex: 1, smooth: true, data: series.revenue }
     ]
   });
@@ -570,14 +400,7 @@ const loadAll = async () => {
   loading.value = true;
   const jobs: Promise<unknown>[] = [];
   if (canOverview) jobs.push(loadOverview());
-  if (canOrders) {
-    paidUnconfirmed.value = { state: 'loading' };
-    jobs.push(
-      settleCount(async () => (await listOrder({ pageNum: 1, pageSize: 1, status: ORDER_STATUS_PAID })).data).then(r => (paidUnconfirmed.value = r)),
-      loadDeparting(),
-      loadLatestOrders()
-    );
-  }
+  if (canOrders) jobs.push(loadOrderCards(), loadLatestOrders());
   if (canEnquiries) jobs.push(loadInboxCards());
   if (canReviews) {
     pendingReviews.value = { state: 'loading' };
@@ -589,50 +412,9 @@ const loadAll = async () => {
   loading.value = false;
 };
 
-// ---- Quick links ----
+// ---- Links ----
 /** Resolved URL of each page (menus are loaded before this page renders). */
 const links = computed(() => Object.fromEntries((Object.keys(PAGES) as PageName[]).map(page => [page, can(page) ? pagePath(page) : undefined])) as Record<PageName, string | undefined>);
-
-interface QuickLink {
-  page: PageName;
-  key: string;
-  label: string;
-  icon: Component;
-  path: string;
-  /** Unread count shown on the button ('' for none) */
-  badge: string;
-}
-
-/** Unread messages on the "Customer messages" button: '' while loading, on error or at 0 */
-const countBadge = (result: TodoResult) => {
-  if (result.state !== 'ok' || !result.count) return '';
-  return result.count > 99 ? '99+' : String(result.count);
-};
-const attentionBadge = computed(() => countBadge(salesAttention.value));
-const otherUnreadBadge = computed(() => countBadge(otherUnread.value));
-
-const quickLinks = computed(() => {
-  const list: Array<Omit<QuickLink, 'path'> & { path?: string }> = (['order', 'enquiry', 'tour', 'destination', 'review'] as PageName[]).map(page => ({
-    page,
-    key: PAGES[page].key as string,
-    label: menuTitle(PAGES[page].key),
-    icon: PAGES[page].icon as Component,
-    path: page === 'enquiry' && links.value.enquiry ? `${links.value.enquiry}?tab=sales` : links.value[page],
-    badge: page === 'enquiry' ? attentionBadge.value : ''
-  }));
-  // Other messages: the second tab of Enquiries (what used to be Messages)
-  if (links.value.enquiry) {
-    list.push({
-      page: 'enquiry',
-      key: 'enquiry-other',
-      label: bt('inboxOtherTab'),
-      icon: ChatLineRound,
-      path: `${links.value.enquiry}?tab=other`,
-      badge: otherUnreadBadge.value
-    });
-  }
-  return list.filter((link): link is QuickLink => Boolean(link.path));
-});
 
 // ---- Formatting ----
 const orderStatusKeys: Record<number, string> = { 0: 'pendingPayment', 1: 'paid', 2: 'confirmed', 3: 'completed', 4: 'cancelled', 5: 'refunded' };
@@ -720,6 +502,157 @@ onUnmounted(() => {
   window.removeEventListener('resize', handleTrendResize);
   trendChartInstance?.dispose();
 });
+// ---- Needs attention groups ----
+const countOf = (result: TodoResult) => (result.state === 'ok' ? result.count : 0);
+interface AttentionLine {
+  key: string;
+  count: number;
+  label: string;
+  open: () => void;
+}
+interface AttentionGroup {
+  key: string;
+  title: string;
+  icon: Component;
+  tone: string;
+  clear: string;
+  state: LoadState;
+  lines: AttentionLine[];
+  total: number;
+}
+const groupState = (...states: LoadState[]): LoadState => {
+  const shown = states.filter(state => state !== 'hidden');
+  if (shown.includes('loading')) return 'loading';
+  if (shown.length && shown.every(state => state === 'error')) return 'error';
+  return shown.length ? 'ok' : 'hidden';
+};
+const reviewsState = computed<LoadState>(() => (canReviews ? (pendingReviews.value.state === 'loading' ? 'loading' : pendingReviews.value.state) : 'hidden'));
+
+const attentionGroups = computed<AttentionGroup[]>(() => {
+  const e = enquiryCounts.value;
+  const o = orderCounts.value;
+  const groups: Omit<AttentionGroup, 'total'>[] = [
+    {
+      key: 'reply',
+      title: bt('homeGroupReply'),
+      icon: ChatDotRound,
+      tone: 'amber',
+      clear: bt('homeGroupReplyClear'),
+      state: enquiriesState.value,
+      lines: [
+        { key: 'newSales', count: e.newSales ?? 0, label: bt('homeLineNewSales'), open: () => go('enquiry', { tab: 'sales', attention: '1' }) },
+        { key: 'changes', count: e.changes ?? 0, label: bt('homeLineChanges'), open: () => go('enquiry', { tab: 'sales', status: 'PROPOSAL_SENT' }) },
+        { key: 'otherUnread', count: e.otherUnread ?? 0, label: bt('homeLineOtherUnread'), open: () => go('enquiry', { tab: 'other', unread: '1' }) }
+      ]
+    },
+    {
+      key: 'follow',
+      title: bt('homeGroupFollow'),
+      icon: ChatLineRound,
+      tone: 'violet',
+      clear: bt('homeGroupFollowClear'),
+      state: enquiriesState.value,
+      lines: [
+        { key: 'followUpOverdue', count: e.followUpOverdue ?? 0, label: bt('homeLineFollowUp'), open: () => go('enquiry', { tab: 'sales', overdue: '1' }) },
+        { key: 'quoteExpiring', count: e.quoteExpiring ?? 0, label: bt('homeLineQuoteExpiring', { days: QUOTE_EXPIRING_DAYS }), open: () => go('enquiry', { tab: 'sales', status: 'PROPOSAL_SENT' }) },
+        { key: 'quoteWaiting', count: e.quoteWaiting ?? 0, label: bt('homeLineQuoteWaiting'), open: () => go('enquiry', { tab: 'sales', status: 'PROPOSAL_SENT' }) }
+      ]
+    },
+    {
+      key: 'orders',
+      title: bt('homeGroupBookings'),
+      icon: Tickets,
+      tone: 'blue',
+      clear: bt('homeGroupBookingsClear'),
+      state: ordersState.value,
+      lines: [
+        { key: 'paid', count: o.paid ?? 0, label: bt('homeLinePaid'), open: () => go('order', { status: String(ORDER_STATUS_PAID) }) },
+        { key: 'passports', count: o.passports ?? 0, label: bt('homeLinePassports', { days: PASSPORT_URGENT_DAYS }), open: () => go('order', { view: 'passports' }) },
+        { key: 'toMark', count: o.toMark ?? 0, label: bt('homeLineToMark'), open: () => go('order', { view: 'toMark' }) }
+      ]
+    },
+    {
+      key: 'payments',
+      title: bt('homeGroupPayments'),
+      icon: Finished,
+      tone: 'teal',
+      clear: bt('homeGroupPaymentsClear'),
+      state: groupState(ordersState.value, reviewsState.value),
+      lines: [
+        { key: 'balanceOverdue', count: o.balanceOverdue ?? 0, label: bt('homeLineBalanceOverdue'), open: () => go('order', { balanceFilter: 'OVERDUE' }) },
+        { key: 'balanceDue', count: o.balanceDue ?? 0, label: bt('homeLineBalanceDue', { days: BALANCE_DUE_DAYS }), open: () => go('order', { balanceFilter: 'DUE_SOON' }) },
+        ...(canReviews
+          ? [{ key: 'reviews', count: countOf(pendingReviews.value), label: bt('homeLineReviews'), open: () => go('review', { status: String(REVIEW_STATUS_PENDING) }) }]
+          : [])
+      ]
+    }
+  ];
+  return groups
+    .filter(group => group.state !== 'hidden')
+    .map(group => ({ ...group, total: group.state === 'ok' ? group.lines.reduce((n, line) => n + line.count, 0) : 0 }));
+});
+const attentionTotal = computed(() => attentionGroups.value.reduce((n, group) => n + group.total, 0));
+const attentionLoading = computed(() => attentionGroups.value.some(group => group.state === 'loading'));
+
+// ---- This month ----
+const trendText = (now: number, before: number) => {
+  const change = percentChange(now, before);
+  return bt('homeKpiTrend', { arrow: change >= 0 ? '▲' : '▼', pct: Math.abs(change), before });
+};
+const kpis = computed(() => {
+  if (overview.value.state !== 'ok') return [];
+  const d = overview.value.data;
+  const recent = recentCounts(inboxRows.value, today);
+  const quotesOut = inboxRows.value.filter(row => ['PROPOSAL_SENT', 'ACCEPTED'].includes(String(row.pipelineStatus))).length;
+  const revenueNow = sumAmounts(d.thisMonth.revenue);
+  const revenueBefore = sumAmounts(d.lastMonth.revenue);
+  const revenueChange = percentChange(revenueNow, revenueBefore);
+  const list = [
+    ...(canEnquiries && enquiriesState.value === 'ok'
+      ? [
+          {
+            key: 'enquiries',
+            label: bt('homeKpiEnquiries'),
+            value: recent.current,
+            sub: bt('homeKpiEnquiriesSub', { n: recent.previous }),
+            trend: recent.current >= recent.previous ? 'up' : 'down'
+          },
+          { key: 'quotes', label: bt('homeKpiQuotes'), value: quotesOut, sub: bt('homeKpiQuotesSub'), trend: '' }
+        ]
+      : []),
+    {
+      key: 'bookings',
+      label: bt('homeKpiBookings'),
+      value: d.thisMonth.orders,
+      sub: trendText(d.thisMonth.orders, d.lastMonth.orders),
+      trend: d.thisMonth.orders >= d.lastMonth.orders ? 'up' : 'down'
+    },
+    {
+      key: 'revenue',
+      label: bt('homeKpiRevenue'),
+      // Whole amounts in the tile (cents only add width): USD 14,000.00 → USD 14,000
+      value: overviewFormatMoneyList(d.thisMonth.revenue).replace(/\.00\b/g, ''),
+      sub: bt('homeKpiRevenueTrend', { arrow: revenueChange >= 0 ? '▲' : '▼', pct: Math.abs(revenueChange) }),
+      trend: revenueNow >= revenueBefore ? 'up' : 'down'
+    },
+    { key: 'travellers', label: bt('homeKpiTravellers'), value: d.thisMonth.travellers, sub: bt('homeKpiLastMonth', { n: d.lastMonth.travellers }), trend: '' },
+    { key: 'cancellations', label: bt('homeKpiCancellations'), value: d.thisMonth.cancellations, sub: bt('homeKpiLastMonth', { n: d.lastMonth.cancellations }), trend: '' }
+  ];
+  return list;
+});
+
+// ---- Departing soon: departures with travellers in the next 14 days, 5 at most ----
+const COMING_UP_DAYS = 14;
+const DEPARTURE_PAGE = '/boxhilltravel_manager/departure';
+const canDepartures = checkPermi(['boxhilltravel_manager:departure:list']);
+const comingUpAll = computed(() =>
+  overview.value.state === 'ok'
+    ? overview.value.data.upcomingDepartures.filter(d => d.bookedCount > 0 && (daysUntil(d.departureDate, today) ?? 99) <= COMING_UP_DAYS)
+    : []
+);
+const comingUp = computed(() => comingUpAll.value.slice(0, 5));
+const comingUpMore = computed(() => Math.max(0, comingUpAll.value.length - 5));
+
 </script>
 
 <style lang="scss" scoped>
@@ -1160,4 +1093,35 @@ onUnmounted(() => {
     display: none;
   }
 }
+
+/* Needs attention, This month, Departing soon */
+.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.section-head h2 { margin: 0; }
+.attn-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 1100px) { .attn-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .attn-grid { grid-template-columns: 1fr; } }
+.attn-group { padding: 14px 16px; }
+.attn-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.attn-head h3 { margin: 0; font-size: 15px; flex: 1; }
+.attn-total { min-width: 28px; height: 28px; padding: 0 8px; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; background: var(--el-color-warning-light-8); color: var(--el-color-warning-dark-2); }
+.attn-total.clear { background: var(--el-color-success-light-8); color: var(--el-color-success-dark-2); }
+.attn-lines { list-style: none; margin: 0; padding: 0; }
+.attn-line { width: 100%; display: flex; align-items: center; gap: 10px; padding: 7px 6px; border: 0; background: none; border-radius: 6px; cursor: pointer; text-align: left; font-size: 13px; color: var(--el-text-color-regular); }
+.attn-line:hover { background: var(--el-fill-color-light); }
+.attn-count { min-width: 26px; font-size: 18px; font-weight: 700; color: var(--el-text-color-primary); }
+.attn-text { flex: 1; }
+.attn-error { margin: 0; padding: 7px 6px; font-size: 13px; color: var(--el-color-danger); }
+.attn-clear { padding: 7px 6px; font-size: 13px; color: var(--el-color-success); }
+.kpi-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 1100px) { .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.kpi { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px solid var(--el-border-color-lighter); border-radius: 10px; background: var(--el-bg-color); }
+.kpi-label { font-size: 12px; color: var(--el-text-color-secondary); }
+.kpi-value { font-size: clamp(17px, 1.6vw, 22px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; color: var(--el-text-color-primary); }
+.kpi-sub { font-size: 12px; color: var(--el-text-color-secondary); }
+.kpi-sub.up { color: var(--el-color-success); }
+.kpi-sub.down { color: var(--el-color-danger); }
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.compact-chart { height: 220px !important; }
+@media (max-width: 1100px) { .two-col { grid-template-columns: 1fr; } }
 </style>

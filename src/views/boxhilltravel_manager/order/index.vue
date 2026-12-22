@@ -78,6 +78,7 @@
             {{ item.label }}
           </el-radio-button>
           <el-radio-button value="toMark">{{ bt('toMarkTraveledTab') }}</el-radio-button>
+          <el-radio-button value="passports" data-testid="orders-passports-tab">{{ bt('passportsMissingTab') }}</el-radio-button>
         </el-radio-group>
         <el-switch v-if="statusTab === 'all'" v-model="showAbandoned" :active-text="bt('showAllOrders')" />
       </div>
@@ -93,6 +94,14 @@
         :closable="false"
         class="mb-3"
         :title="bt(toMarkPartial ? 'toMarkTraveledNoticePartial' : 'toMarkTraveledNotice', { n: toMarkRows.length, limit: TO_MARK_SCAN_LIMIT })"
+      />
+      <el-alert
+        v-if="passportsMode"
+        type="warning"
+        show-icon
+        :closable="false"
+        class="mb-3"
+        :title="bt(toMarkPartial ? 'passportsMissingNoticePartial' : 'passportsMissingNotice', { n: toMarkRows.length, days: PASSPORT_URGENT_DAYS, limit: TO_MARK_SCAN_LIMIT })"
       />
       <el-alert v-if="queryParams.customerKeyword && routeCustomer" type="info" :closable="false" class="mb-3">
         <template #title>
@@ -1005,6 +1014,8 @@ import { queryInt, queryText, useRouteFilter } from '../useRouteFilter';
 import {
   BALANCE_DUE_SOON_DAYS,
   backFromTrip,
+  missingPassports,
+  PASSPORT_URGENT_DAYS,
   canChangeTravelerLock,
   balancePaidTime,
   balanceState,
@@ -1054,24 +1065,29 @@ const orderStatusOptions = computed(() => [
 const orderList = ref<OrderVO[]>([]);
 const showAbandoned = ref(false);
 const toMarkMode = ref(false);
+/** "Passports missing" view (home page link): departing within 60 days without full passport details.
+ * Filtered here because the order list API has no such filter yet; it reuses the to-mark rows. */
+const passportsMode = ref(false);
 const toMarkRows = ref<OrderVO[]>([]);
 const toMarkPartial = ref(false);
 const routeCustomer = ref(false);
-const statusTab = computed<'all' | 'toMark' | number>(() =>
-  toMarkMode.value ? 'toMark' : (queryParams.value.status ?? 'all')
+const statusTab = computed<'all' | 'toMark' | 'passports' | number>(() =>
+  toMarkMode.value ? 'toMark' : passportsMode.value ? 'passports' : (queryParams.value.status ?? 'all')
 );
+/** A view whose rows are loaded and paged here */
+const localView = computed(() => toMarkMode.value || passportsMode.value);
 /** Looking for a booking ref, customer or tour: then nothing is hidden, not even abandoned checkouts */
 const textSearch = computed(() => Boolean(queryParams.value.orderNo?.trim() || queryParams.value.customerKeyword?.trim() || queryParams.value.tourName?.trim()));
 const hidingAbandoned = computed(() => statusTab.value === 'all' && !showAbandoned.value && !textSearch.value);
 const visibleOrderList = computed(() => {
-  if (toMarkMode.value) {
+  if (localView.value) {
     const start = (queryParams.value.pageNum - 1) * queryParams.value.pageSize;
     return toMarkRows.value.slice(start, start + queryParams.value.pageSize);
   }
   // The backend already excludes abandoned checkouts from orderList/total when hidingAbandoned is set.
   return orderList.value;
 });
-const shownTotal = computed(() => (toMarkMode.value ? toMarkRows.value.length : total.value));
+const shownTotal = computed(() => (localView.value ? toMarkRows.value.length : total.value));
 const revealedPassports = ref(new Set<string | number>());
 const detail = ref<OrderVO>();
 const selectedTraveler = ref<OrderTravelerVO>();
@@ -1308,6 +1324,13 @@ const getList = async () => {
       toMarkPartial.value = !complete;
       return;
     }
+    if (passportsMode.value) {
+      if (toMarkRows.value.length && queryParams.value.pageNum > 1) return;
+      const { rows, complete } = await loadAllMatching([ORDER_STATUS_PAID, ORDER_STATUS_CONFIRMED, ORDER_STATUS_DEPOSIT_PAID]);
+      toMarkRows.value = missingPassports(rows, today);
+      toMarkPartial.value = !complete;
+      return;
+    }
     const res = await listOrder(withDepartureRange(applyDateRange({ ...queryParams.value, excludeAbandoned: hidingAbandoned.value })));
     orderList.value = res.data?.rows || [];
     total.value = res.data?.total || 0;
@@ -1346,6 +1369,7 @@ const handleQuery = () => {
 const searchFromFilters = () => {
   if (textSearch.value) {
     toMarkMode.value = false;
+    passportsMode.value = false;
     queryParams.value.status = undefined;
   }
   handleQuery();
@@ -1355,12 +1379,13 @@ const searchFromFilters = () => {
 // or ?view=toMark (home page "back from trip" card). Without status the link shows all statuses.
 useRouteFilter(query => {
   toMarkMode.value = queryText(query, 'view') === 'toMark';
-  queryParams.value.status = toMarkMode.value ? undefined : queryInt(query, 'status');
+  passportsMode.value = queryText(query, 'view') === 'passports';
+  queryParams.value.status = toMarkMode.value || passportsMode.value ? undefined : queryInt(query, 'status');
   queryParams.value.orderNo = queryText(query, 'orderNo');
   queryParams.value.customerKeyword = queryText(query, 'customerKeyword');
   const balanceFilter = queryText(query, 'balanceFilter');
   queryParams.value.balanceFilter = balanceFilter === 'DUE_SOON' || balanceFilter === 'OVERDUE' ? balanceFilter : undefined;
-  if (queryParams.value.balanceFilter && queryParams.value.status === undefined && !toMarkMode.value) {
+  if (queryParams.value.balanceFilter && queryParams.value.status === undefined && !localView.value) {
     queryParams.value.status = ORDER_STATUS_DEPOSIT_PAID;
   }
   routeCustomer.value = Boolean(queryParams.value.customerKeyword);
@@ -1373,7 +1398,8 @@ useRouteFilter(query => {
 
 const handleStatusTab = (value: string | number | boolean | undefined) => {
   toMarkMode.value = value === 'toMark';
-  queryParams.value.status = value === 'all' || value === 'toMark' ? undefined : Number(value);
+  passportsMode.value = value === 'passports';
+  queryParams.value.status = value === 'all' || value === 'toMark' || value === 'passports' ? undefined : Number(value);
   // A balance due soon / overdue filter only matches deposit-paid orders.
   if (queryParams.value.status !== ORDER_STATUS_DEPOSIT_PAID && value !== 'all') queryParams.value.balanceFilter = undefined;
   handleQuery();
@@ -1383,6 +1409,7 @@ const handleStatusTab = (value: string | number | boolean | undefined) => {
 const handleBalanceFilter = (value?: string) => {
   if (value) {
     toMarkMode.value = false;
+    passportsMode.value = false;
     queryParams.value.status = ORDER_STATUS_DEPOSIT_PAID;
   } else {
     queryParams.value.balanceFilter = undefined;
@@ -1406,6 +1433,7 @@ const { resetQuery } = useSearchReset({
     resetDateRange();
     departureDateRange.value = null;
     toMarkMode.value = false;
+    passportsMode.value = false;
     routeCustomer.value = false;
     queryParams.value.status = DEFAULT_STATUS;
   },
