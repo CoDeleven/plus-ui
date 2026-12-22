@@ -33,6 +33,8 @@ const PAGE_ICONS: Record<string, string> = {
   'boxhilltravel_manager/customer_user': 'peoples',
   'boxhilltravel_manager/review': 'rate',
   'boxhilltravel_manager/contact_us': 'email',
+  'boxhilltravel_manager/enquiry': 'message',
+  'boxhilltravel_manager/tm_proposal': 'documentation',
   'boxhilltravel_manager/home_banner': 'picture',
   'boxhilltravel_manager/faq_group': 'list',
   'boxhilltravel_manager/faq_item': 'question',
