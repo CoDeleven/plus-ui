@@ -183,6 +183,22 @@ export const dynamicRoutes: RouteRecordRaw[] = [
     ]
   },
   {
+    // Tailor-made proposal editor (#142 Step 2), opened from an enquiry: ?enquiryId=&proposalId=&versionId=
+    // The backend menu row for it ("Proposal editor", hidden) only carries its permissions.
+    path: '/boxhilltravel_manager/enquiry/proposal',
+    component: Layout,
+    hidden: true,
+    permissions: ['boxhilltravel_manager:tm_proposal:query'],
+    children: [
+      {
+        path: '',
+        component: () => import('@/views/boxhilltravel_manager/enquiry/proposal.vue'),
+        name: 'TmProposalEditor',
+        meta: { title: 'Proposal editor', activeMenu: '/boxhilltravel_manager/enquiry', noCache: true }
+      }
+    ]
+  },
+  {
     path: '/boxhilltravel_manager/destination_editor',
     component: Layout,
     hidden: true,

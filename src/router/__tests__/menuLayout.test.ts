@@ -18,7 +18,7 @@ describe('regroupMenus (top menu owner layout)', () => {
     const tree = regroupMenus(structuredClone(backend) as any);
     expect(tree.map(r => r.path)).toEqual(['/index', '/bht-tours', '/bht-orders', '/bht-website', '/bht-destinations', '/system']);
     const children = (p: string) => tree.find(r => r.path === p)!.children!.map(c => c.path);
-    expect(children('/bht-orders')).toEqual(['/bht/order', '/bht/enquiry', '/bht/contact_us']);
+    expect(children('/bht-orders')).toEqual(['/bht/enquiry', '/bht/order', '/bht/contact_us']);
     expect(children('/bht-website')).toEqual(['/bht/featured_tour', '/bht/hot_deal_tour', '/bht/destination_tag', '/bht/home_banner', '/bht/faq_group', '/bht/faq_item']);
   });
 });

@@ -47,8 +47,9 @@ export const MENU_GROUPS: MenuGroup[] = [
     name: 'BhtOrders',
     icon: 'shopping',
     pages: [
-      'boxhilltravel_manager/order',
       'boxhilltravel_manager/enquiry',
+      'boxhilltravel_manager/tm_proposal',
+      'boxhilltravel_manager/order',
       'boxhilltravel_manager/contact_us',
       'boxhilltravel_manager/customer_user',
       'boxhilltravel_manager/review'

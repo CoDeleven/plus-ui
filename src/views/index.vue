@@ -133,7 +133,7 @@
         >
           <el-icon><component :is="link.icon" /></el-icon>
           <span>{{ link.label }}</span>
-          <span v-if="link.badge" class="link-badge" :title="bt('homeUnread')">{{ link.badge }}</span>
+          <span v-if="link.badge" class="link-badge" :title="link.page === 'enquiry' ? bt('tmStatusNEW') : bt('homeUnread')">{{ link.badge }}</span>
         </button>
       </div>
     </section>
@@ -252,11 +252,12 @@
 <script setup name="Index" lang="ts">
 import type { Component } from 'vue';
 import type { TagProps } from 'element-plus';
-import { ArrowRight, ChatLineRound, Finished, Location, Promotion, Refresh, ShoppingCart, Star, Tickets, Van } from '@element-plus/icons-vue';
+import { ArrowRight, ChatDotRound, ChatLineRound, Finished, Location, Promotion, Refresh, ShoppingCart, Star, Tickets, Van } from '@element-plus/icons-vue';
 import * as echarts from 'echarts';
 import { computed, nextTick, onMounted, onUnmounted, ref, toRefs } from 'vue';
 import { useRouter } from 'vue-router';
 import { listCustomerContactUs } from '@/api/boxhilltravel_manager/contact_us';
+import { getEnquirySummary } from '@/api/boxhilltravel_manager/enquiry';
 import type { CustomerContactUsVO } from '@/api/boxhilltravel_manager/contact_us/types';
 import { getDashboardSummary } from '@/api/boxhilltravel_manager/dashboard';
 import type { DashboardSummaryVO, MoneyAmount } from '@/api/boxhilltravel_manager/dashboard/types';
@@ -316,7 +317,8 @@ const PAGES = {
   tour: { key: 'boxhilltravel_manager/tour', perm: 'boxhilltravel_manager:tour:list', icon: Promotion },
   destination: { key: 'boxhilltravel_manager/destination', perm: 'boxhilltravel_manager:destination:list', icon: Location },
   review: { key: 'boxhilltravel_manager/review', perm: 'boxhilltravel_manager:review:list', icon: Star },
-  contact_us: { key: 'boxhilltravel_manager/contact_us', perm: 'boxhilltravel_manager:contact_us:list', icon: ChatLineRound }
+  contact_us: { key: 'boxhilltravel_manager/contact_us', perm: 'boxhilltravel_manager:contact_us:list', icon: ChatLineRound },
+  enquiry: { key: 'boxhilltravel_manager/enquiry', perm: 'boxhilltravel_manager:enquiry:list', icon: ChatDotRound }
 } as const;
 type PageName = keyof typeof PAGES;
 
@@ -324,6 +326,8 @@ const can = (page: PageName) => checkPermi([PAGES[page].perm]);
 const canOrders = can('order');
 const canReviews = can('review');
 const canEnquiries = can('contact_us');
+/** Enquiry pipeline (Bookings > Enquiries): its New count is a to-do and a badge */
+const canPipeline = can('enquiry');
 
 /**
  * Real URL of a page, looked up by its component in the menu the backend sent (sys_menu paths can
@@ -354,6 +358,7 @@ const menuTitle = (key: string) => {
 const paidUnconfirmed = ref<TodoResult>({ state: 'loading' });
 const pendingReviews = ref<TodoResult>({ state: 'loading' });
 const unreadEnquiries = ref<TodoResult>({ state: 'loading' });
+const newEnquiries = ref<TodoResult>({ state: 'loading' });
 const departing = ref<{ result: TodoResult; rows: OrderVO[] }>({ result: { state: 'loading' }, rows: [] });
 /** Paid / confirmed orders whose return date has passed: still to be marked as traveled. */
 const toMark = ref<TodoResult>({ state: 'loading' });
@@ -406,6 +411,16 @@ const todos = computed<Todo[]>(() => [
     show: canOrders,
     result: toMark.value,
     open: () => go('order', { view: 'toMark' })
+  },
+  {
+    key: 'newEnquiries',
+    label: 'homeTodoNewEnquiries',
+    hint: 'homeTodoNewEnquiriesHint',
+    icon: ChatDotRound,
+    tone: 'amber',
+    show: canPipeline,
+    result: newEnquiries.value,
+    open: () => go('enquiry', { status: 'NEW' })
   },
   {
     key: 'enquiries',
@@ -551,6 +566,12 @@ const loadAll = async () => {
       loadLatestEnquiries()
     );
   }
+  if (canPipeline) {
+    newEnquiries.value = { state: 'loading' };
+    jobs.push(
+      settleCount(async () => ({ total: (await getEnquirySummary()).data?.countsByStatus?.NEW ?? 0 })).then(r => (newEnquiries.value = r))
+    );
+  }
   if (canReviews) {
     pendingReviews.value = { state: 'loading' };
     jobs.push(
@@ -576,21 +597,22 @@ interface QuickLink {
 }
 
 /** Unread messages on the "Customer messages" button: '' while loading, on error or at 0 */
-const unreadBadge = computed(() => {
-  const result = unreadEnquiries.value;
+const countBadge = (result: TodoResult) => {
   if (result.state !== 'ok' || !result.count) return '';
   return result.count > 99 ? '99+' : String(result.count);
-});
+};
+const unreadBadge = computed(() => countBadge(unreadEnquiries.value));
+const newEnquiriesBadge = computed(() => countBadge(newEnquiries.value));
 
 const quickLinks = computed(() =>
-  (['order', 'tour', 'destination', 'review', 'contact_us'] as PageName[])
+  (['order', 'enquiry', 'tour', 'destination', 'review', 'contact_us'] as PageName[])
     .map(page => ({
       page,
       key: PAGES[page].key as string,
       label: page === 'contact_us' ? bt('homeCustomerMessages') : menuTitle(PAGES[page].key),
       icon: PAGES[page].icon as Component,
       path: links.value[page],
-      badge: page === 'contact_us' ? unreadBadge.value : ''
+      badge: page === 'contact_us' ? unreadBadge.value : page === 'enquiry' ? newEnquiriesBadge.value : ''
     }))
     .filter((link): link is QuickLink => Boolean(link.path))
 );
