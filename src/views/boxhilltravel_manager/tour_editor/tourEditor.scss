@@ -68,6 +68,23 @@ html.dark .boxhilltravel_manager-destination-page {
     padding: 12px 20px;
   }
 }
+.te-website {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--el-border-color-lighter);
+  font-size: 13px;
+}
+.te-website-label {
+  font-weight: 600;
+  color: var(--el-text-color-regular);
+}
+.te-website-links {
+  margin-left: 4px;
+}
 .te-header-row {
   display: flex;
   align-items: center;

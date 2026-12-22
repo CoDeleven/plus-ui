@@ -254,6 +254,10 @@ export interface TourForm extends BaseEntity {
 
 export interface TourQuery extends PageQuery {
   /**
+   * Website spot filter of the tour list (frontend only, removed before the request)
+   */
+  placement?: string;
+  /**
    * 线路代码(唯一)
    */
   code?: string;

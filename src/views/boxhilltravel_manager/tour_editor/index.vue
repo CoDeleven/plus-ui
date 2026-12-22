@@ -33,6 +33,19 @@
           </el-button>
         </div>
       </div>
+      <!-- Read-only: where this tour shows on the website. Changed only in the Featured tours / Hot Deals lists. -->
+      <div v-if="!isNew && placementsLoaded && !placementsFailed" class="te-website">
+        <span class="te-website-label">{{ bt('wpOnWebsite') }}:</span>
+        <template v-if="websiteTags.length">
+          <el-tag v-for="tag in websiteTags" :key="tag.key" size="small" :type="tag.type" :effect="tag.hidden ? 'plain' : 'light'" disable-transitions>{{ bt(tag.labelKey, tag.named) }}</el-tag>
+        </template>
+        <span v-else class="te-muted">{{ bt('wpNotOnAnyList') }}</span>
+        <span class="te-website-links">
+          <el-button link type="primary" size="small" @click="router.push(LIST_PATHS.featured)">{{ bt('wpOpenFeaturedList') }}</el-button>
+          <el-button link type="primary" size="small" @click="router.push(LIST_PATHS.hot)">{{ bt('wpOpenHotList') }}</el-button>
+        </span>
+        <span class="te-muted te-small">{{ bt('wpReadOnlyHint') }}</span>
+      </div>
     </el-card>
 
     <div class="te-body">
@@ -256,6 +269,8 @@ import ItinerarySection from './components/ItinerarySection.vue';
 import DepartureSection from './components/DepartureSection.vue';
 import ServiceItemSection from './components/ServiceItemSection.vue';
 import { snapshotOf } from './editorUtils';
+import { useTourPlacements } from '../website_placements/useTourPlacements';
+import { LIST_PATHS } from '../websitePlacements';
 import { checkPermi } from '@/utils/permission';
 import { useDict } from '@/utils/dict';
 import modal from '@/plugins/modal';
@@ -573,6 +588,13 @@ watch(
   () => [section.value, tourId.value],
   () => loadCounts()
 );
+
+// Where the tour shows on the website (read-only)
+const { load: loadPlacements, loaded: placementsLoaded, failed: placementsFailed, tagsFor } = useTourPlacements();
+const websiteTags = computed(() => (tourId.value ? tagsFor(tourId.value, savedForm.value.status) : []));
+watch(() => [tourId.value, savedForm.value.status], () => {
+  if (tourId.value) loadPlacements();
+});
 
 onMounted(async () => {
   window.addEventListener('beforeunload', beforeUnload);

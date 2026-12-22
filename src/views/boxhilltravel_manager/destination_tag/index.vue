@@ -1,5 +1,6 @@
 <template>
   <div class="p-2 page-shell boxhilltravel_manager-destination_tag-page">
+    <destination-spots-panel ref="spotsPanelRef" />
     <bht-filter-panel ref="queryFormRef" v-model:show="showSearch" :model="queryParams" @search="handleQuery" @reset="resetQuery">
       <el-form-item :label="bt('destination')" prop="destinationName">
         <el-input v-model="queryParams.destinationName" :placeholder="bt('enterDestinationName')" clearable />
@@ -115,6 +116,7 @@
 import { checkPermi } from '@/utils/permission';
 
 import { useBoxhillI18n } from '../useBoxhillI18n';
+import DestinationSpotsPanel from '../website_placements/DestinationSpotsPanel.vue';
 import {
   addDestinationTag,
   delDestinationTag,
@@ -224,12 +226,18 @@ const ensureDestinationOption = async (row?: DestinationTagVO) => {
 
 const toDestinationTagRow = (row: unknown) => row as DestinationTagVO;
 
+const spotsPanelRef = ref<InstanceType<typeof DestinationSpotsPanel>>();
+let firstLoad = true;
+
 const getList = async () => {
   await withLoading(async () => {
     const res = await listDestinationTag(queryParams.value);
     destinationTagList.value = res.data?.rows || [];
     total.value = res.data?.total || 0;
   });
+  // After a change, refresh the website check too (the panel loads itself the first time)
+  if (!firstLoad) spotsPanelRef.value?.reload();
+  firstLoad = false;
 };
 
 const handleQuery = () => {
