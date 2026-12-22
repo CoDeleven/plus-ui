@@ -77,6 +77,20 @@
                 </div>
               </el-form-item>
 
+              <template v-if="type === 'PACKAGE'">
+                <el-form-item label="航向 / Direction">
+                  <el-select v-model="form.cruiseDirection" clearable><el-option label="下水 3晚 / Downstream" value="DOWNSTREAM" /><el-option label="上水 4晚 / Upstream" value="UPSTREAM" /></el-select>
+                </el-form-item>
+                <div v-if="form.cruiseDirection" class="rl-span-3">
+                  <p>航次 / Sailings — 未列日期禁止报价 / Unlisted dates cannot be quoted</p>
+                  <div v-for="(sailing, index) in form.sailings" :key="index" style="display:flex;gap:8px;margin-bottom:8px">
+                    <el-date-picker v-model="sailing.date" value-format="YYYY-MM-DD" />
+                    <el-select v-model="sailing.status"><el-option label="已确认 / Confirmed" value="CONFIRMED" /><el-option label="待询 / On request" value="ON_REQUEST" /><el-option label="禁止 / Blocked" value="BLOCKED" /></el-select>
+                    <el-button @click="form.sailings?.splice(index, 1)">移除 / Remove</el-button>
+                  </div>
+                  <el-button @click="(form.sailings ||= []).push({ date: '', status: 'ON_REQUEST' })">添加航次 / Add sailing</el-button>
+                </div>
+              </template>
               <el-form-item v-if="meta.pictures" :label="bt('rlPictures')" class="rl-span-3">
                 <div class="rl-block">
                   <image-upload v-if="!readOnly" v-model="form.images" :limit="PICTURE_LIMIT" :file-size="PICTURE_MAX_MB" :file-type="PICTURE_TYPES" :is-show-tip="false" />

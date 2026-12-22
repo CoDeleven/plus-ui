@@ -12,6 +12,7 @@
   <el-drawer v-model="visible" :title="bt('csTitle')" size="min(1220px, 97vw)" append-to-body destroy-on-close class="cs-drawer">
     <div v-loading="loading" class="cs">
       <el-alert type="info" :closable="false" show-icon :title="bt('csStaffOnly')" class="cs-alert" />
+      <el-alert v-if="quoteBlocked" type="error" :closable="false" show-icon :title="bt('csCruiseBlocked')" />
       <el-alert v-if="mockOn" type="warning" :closable="false" show-icon :title="bt('csMockBanner')" class="cs-alert" />
 
       <div class="cs-snapshot">
@@ -21,6 +22,11 @@
         <el-button v-if="editable" link type="primary" icon="Refresh" @click="refreshRates">{{ bt('csRefreshRates') }}</el-button>
       </div>
 
+      <div v-for="plan in cruisePlans" :key="plan.key" style="margin:12px 0">
+        <strong>{{ plan.title }} — 行程航向与夜数 / Itinerary direction and nights</strong>
+        <el-select :model-value="inputs.cruisePlans?.[plan.key]?.direction" :disabled="!editable" @update:model-value="v => updateCruisePlan(plan.key, 'direction', v)"><el-option label="下水 / Downstream" value="DOWNSTREAM" /><el-option label="上水 / Upstream" value="UPSTREAM" /></el-select>
+        <el-input-number :model-value="inputs.cruisePlans?.[plan.key]?.nights" :disabled="!editable" :min="1" :max="30" @update:model-value="v => updateCruisePlan(plan.key, 'nights', v)" />
+      </div>
       <!-- Trip inputs -->
       <el-form label-position="top" :disabled="!editable" class="cs-inputs">
         <el-form-item :label="bt('csTravellers')">
@@ -185,7 +191,7 @@
         </el-table-column>
         <el-table-column :label="bt('csUnitRate')" width="100" align="right">
           <template #default="{ row }">
-            <span :class="{ 'cs-struck': row.override != null }">{{ money(row.unitRate) }}</span>
+            <span :class="{ 'cs-struck': row.override != null }">{{ row.blocking ? '—' : money(row.unitRate) }}</span>
           </template>
         </el-table-column>
         <el-table-column :label="bt('csOverride')" width="110" align="right">
@@ -248,7 +254,7 @@
           </el-table-column>
         </el-table>
         <div v-if="editable" class="cs-use">
-          <el-button v-for="opt in options" :key="opt.level" size="small" :disabled="!opt.total" @click="usePrice(opt.total)">
+          <el-button v-for="opt in options" :key="opt.level" size="small" :disabled="!opt.total || quoteBlocked" @click="usePrice(opt.total)">
             {{ bt('csUsePriceOf', { level: hotelLevelLabel(opt.level) }) }}
           </el-button>
         </div>
@@ -498,6 +504,12 @@ const autoPlan = computed(() => {
 
 /* ---------- price ---------- */
 const priceOpts = computed(() => ({ holidayDays: holidayDayCount.value, serviceDays: props.days.length, sellPriceStep: firstCard.value?.rules.sellPriceStep }));
+const cruisePlans = computed(() => props.days.flatMap(day => (day.activities || []).filter(a => a.resourceType === 'PACKAGE').map(a => ({ key: `${day.dayNumber}:${a.resourceId}`, title: a.title }))));
+const updateCruisePlan = (key: string, field: 'direction' | 'nights', value: any) => {
+  inputs.value.cruisePlans ||= {};
+  inputs.value.cruisePlans[key] = { ...inputs.value.cruisePlans[key], [field]: value };
+};
+const quoteBlocked = computed(() => lines.value.some(line => line.blocking));
 const options = computed(() => priceOptions(lines.value, inputs.value, priceOpts.value));
 const holidayShare = computed(() => suggestPrice([], inputs.value, priceOpts.value).holidayShare);
 const priceRows = computed(() => {
@@ -617,6 +629,7 @@ const addService = () => {
 };
 
 const usePrice = (total: number) => {
+  if (quoteBlocked.value) return;
   emit('use-price', total);
   modal.msgSuccess(bt('csPriceCopied', { v: money(total) }));
 };
@@ -627,6 +640,7 @@ const cleanTexts = (): QuoteTexts => ({
   notes: texts.value.notes.map(s => s.trim()).filter(Boolean)
 });
 const copyTexts = () => {
+  if (quoteBlocked.value) return;
   emit('use-texts', cleanTexts());
   modal.msgSuccess(bt('csTextsCopied'));
 };

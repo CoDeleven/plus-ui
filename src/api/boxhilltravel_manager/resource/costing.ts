@@ -80,11 +80,11 @@ export const vehicleClassFor = (card: RateCardVO | undefined, guests: number): V
 export const costRowFor = (costs: ResourceCostVO[] | undefined, kind: string, date?: string): ResourceCostVO | undefined => {
   const rows = (costs || []).filter(row => row.kind === kind);
   const day = date?.slice(0, 10);
-  return (
-    (day && rows.find(row => row.dateFrom && row.dateTo && row.dateFrom <= day && day <= row.dateTo)) ||
-    rows.find(row => !row.dateFrom && !row.dateTo) ||
-    rows[0]
-  );
+  const dated = rows.filter(row => day && row.dateFrom && row.dateTo && row.dateFrom <= day && day <= row.dateTo);
+  if (dated.length) return dated.length === 1 ? dated[0] : undefined;
+  // Explicit all-year rows are valid only when no seasonal schedule exists.
+  const annual = rows.filter(row => !row.dateFrom && !row.dateTo);
+  return annual.length === 1 ? annual[0] : undefined;
 };
 
 
@@ -266,7 +266,7 @@ export interface CostingDay {
   hotelName?: string;
   hotelLevel?: string;
   hotelResourceId?: string | number;
-  activities?: Array<{ title?: string; resourceType?: ResourceType; resourceId?: string | number }>;
+  activities?: Array<{ title?: string; resourceType?: ResourceType; resourceId?: string | number; cruiseDirection?: 'DOWNSTREAM' | 'UPSTREAM'; nights?: number }>;
 }
 
 export interface CostingInput {
@@ -416,18 +416,26 @@ export const buildCostLines = (input: CostingInput, snap: CostingSnapshot, t: Tr
     packages.forEach(({ day, act, pkg }) => {
       const card = cardOf(snap, dayPlace(day));
       const rowsForLevel = (pkg?.costs || []).filter(r => r.kind === 'CABIN');
-      const row = rowsForLevel.find(r => r.level === level) || rowsForLevel.find(r => !r.level) || rowsForLevel[0];
-      const unit = row ? toUsd(row.costAdult, row.currency, card, 'ACCOMMODATION') : undefined;
+      const matching = rowsForLevel.filter(r => (r.level === level || !r.level) && (!pkg?.record.cruiseDirection || (r.dateFrom && r.dateTo)));
+      const row = costRowFor(matching, 'CABIN', day.dayDate);
+      const cruise = pkg?.record.cruiseDirection;
+      const sailings = pkg?.record.sailings?.filter(s => s.date === day.dayDate?.slice(0, 10)) || [];
+      const sailing = sailings.length === 1 ? sailings[0] : undefined;
+      const plan = inputs.cruisePlans?.[`${day.dayNumber}:${act.resourceId}`] || { direction: act.cruiseDirection, nights: act.nights };
+      const directionMatches = !cruise || (plan.direction === cruise && plan.nights === pkg?.record.nights && pkg.record.nights === (cruise === 'DOWNSTREAM' ? 3 : 4));
+      const problem = !directionMatches ? 'csCruiseDirection' : cruise && sailing?.status !== 'CONFIRMED' ? 'csCruiseSailing' : cruise && travellers === 1 && row?.singleCost == null ? 'csCruiseSingle' : !row ? 'csCruiseRate' : undefined;
+      const unit = problem ? undefined : row ? toUsd(cruise && travellers === 1 ? row.singleCost : row.costAdult, row.currency, card, 'ACCOMMODATION') : undefined;
       const nights = Number(pkg?.record.nights) || 1;
       const name = pkg?.record.name || act.title || '-';
       add(lines, {
         key: `PACKAGE:${level}:${act.resourceId}:${day.dayNumber}`,
         category: 'PACKAGE',
         label: row ? `${name} (${row.label})` : name,
-        basis: t(pkg?.record.coversMeals ? 'csBasisPackageMeals' : 'csBasisPackage', { n: travellers, from: day.dayNumber, to: day.dayNumber + nights - 1, nights }),
+        basis: t(pkg?.record.coversMeals ? 'csBasisPackageMeals' : 'csBasisPackage', { n: travellers, from: day.dayNumber, to: day.dayNumber + nights - 1, nights }) + ` · ${row?.source || '-'} · ${row?.checkedOn || '-'}`,
         quantity: travellers,
         unitRate: unit ?? 0,
-        warning: unit === undefined ? missing(ctx, name) : undefined,
+        warning: problem ? t(problem) : unit === undefined ? missing(ctx, name) : undefined,
+        blocking: !!problem || unit === undefined,
         level,
         source: { type: 'PACKAGE', id: act.resourceId }
       });
@@ -902,6 +910,7 @@ export const defaultInputs = (travellers: number, cards: RateCardVO[], days: Cos
  * fee pro rata, so they add up to the total the customer sees.
  */
 export const priceOptions = (lines: CostLine[], inputs: CostSheetInputs, options: PriceOptions = {}): PriceOption[] => {
+  if (lines.some(line => line.blocking)) return [];
   const levels = inputs.levels?.length ? inputs.levels : [''];
   return levels.map(level => {
     const own = linesForLevel(lines, level, levels);
