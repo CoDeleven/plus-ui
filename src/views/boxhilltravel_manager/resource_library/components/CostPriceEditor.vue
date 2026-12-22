@@ -57,6 +57,7 @@
           <el-input-number v-model="row.costAdult" :disabled="disabled" :min="0" :precision="2" :controls="false" size="small" style="width: 100%" />
         </template>
       </el-table-column>
+      <el-table-column v-if="type === 'PACKAGE'" label="单人总价 / Single total" width="150"><template #default="{ row }"><el-input-number v-model="row.singleCost" :disabled="disabled" :min="0" :controls="false" style="width:100%" /></template></el-table-column>
       <el-table-column v-if="hasChildPrice" :label="bt('rlCostChild')" width="90">
         <template #default="{ row }">
           <el-input-number v-model="row.costChild" :disabled="disabled" :min="0" :precision="2" :controls="false" size="small" style="width: 100%" />

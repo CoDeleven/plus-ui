@@ -463,7 +463,9 @@ export const seedPackages = (): PackageVO[] => [
   {
     ...base,
     id: 1101,
-    name: 'Yangtze River cruise, Three Gorges',
+    name: 'Fictional River Star cruise (demo only)',
+    cruiseDirection: 'DOWNSTREAM',
+    sailings: [{ date: '2027-04-02', status: 'CONFIRMED' }, { date: '2027-04-09', status: 'ON_REQUEST' }, { date: '2027-04-16', status: 'BLOCKED' }],
     nameLocal: '长江三峡游轮',
     countryId: 101,
     cityId: 2106,

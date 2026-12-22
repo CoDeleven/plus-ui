@@ -180,6 +180,9 @@ export interface ServiceVO extends ResourceBaseVO {
  */
 export interface PackageVO extends ResourceBaseVO {
   nights: number;
+  cruiseDirection?: 'DOWNSTREAM' | 'UPSTREAM';
+  sailings?: Array<{ date: string; status: 'CONFIRMED' | 'ON_REQUEST' | 'BLOCKED' }>;
+
   /** "Balcony cabin", shown to customers */
   cabinText?: string;
   coversMeals: boolean;
@@ -236,6 +239,7 @@ export interface ResourceCostVO {
   /** Adult / room / vehicle price */
   costAdult?: number;
   costChild?: number;
+  singleCost?: number;
   /** ISO code, default USD; other currencies are converted with the rate card */
   currency: string;
   supplier?: string;
@@ -453,6 +457,7 @@ export interface CostLine {
   override?: number;
   /** Something staff must look at (no rate found, closed on that day, ...) */
   warning?: string;
+  blocking?: boolean;
   /** Added by hand (kept when rebuilding) */
   manual?: boolean;
   /** Set on lines that depend on the hotel level (hotels, packages); other lines are shared by all levels */
@@ -480,6 +485,7 @@ export interface CostDayInput {
 }
 
 export interface CostSheetInputs {
+  cruisePlans?: Record<string, { direction?: 'DOWNSTREAM' | 'UPSTREAM'; nights?: number }>;
   travellers: number;
   rooms: number;
   withVehicle: boolean;
