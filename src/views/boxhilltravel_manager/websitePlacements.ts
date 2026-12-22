@@ -34,10 +34,13 @@ export const TOUR_PUBLISHED = 1;
 export type PlacementKey = 'seasonPick' | 'toursMenu' | 'homepage' | 'hotDeal';
 export const PLACEMENT_KEYS: PlacementKey[] = ['seasonPick', 'toursMenu', 'homepage', 'hotDeal'];
 
-/** Admin list each website spot is managed in (route path) */
-export const LIST_PATHS = {
-  featured: '/boxhilltravel_manager/featured_tour',
-  hot: '/boxhilltravel_manager/hot_deal_tour'
+/**
+ * Admin list each website spot is managed in, by page component. Open it with useMenuNav().openPage:
+ * the URL comes from the backend menu row and differs between servers.
+ */
+export const LIST_PAGES = {
+  featured: 'boxhilltravel_manager/featured_tour',
+  hot: 'boxhilltravel_manager/hot_deal_tour'
 } as const;
 
 /** Where to look on the website for each spot */

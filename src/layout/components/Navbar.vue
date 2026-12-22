@@ -325,7 +325,9 @@ const handleCommand = (command: string) => {
     align-items: center;
     gap: 8px;
     height: 34px;
-    min-width: 210px;
+    // Compact so the top menu has room; opens the full Find anything window on click / Ctrl-K
+    min-width: 0;
+    width: 150px;
     margin-right: 6px;
     padding: 0 8px 0 12px;
     border: 1px solid var(--el-border-color);
@@ -354,6 +356,10 @@ const handleCommand = (command: string) => {
 
   .find-trigger__text {
     flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     text-align: left;
   }
 
@@ -368,9 +374,12 @@ const handleCommand = (command: string) => {
     color: var(--el-text-color-secondary);
   }
 
-  @media (max-width: 1100px) {
+  // Below 1600px only the search icon shows (a round button), leaving the space to the menu
+  @media (max-width: 1599px) {
     .find-trigger {
-      min-width: 0;
+      width: 34px;
+      padding: 0;
+      justify-content: center;
     }
 
     .find-trigger__text,

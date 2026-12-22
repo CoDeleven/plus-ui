@@ -2,8 +2,8 @@
  * BoxHillTravel side-menu layout, applied on the frontend.
  *
  * The backend menu table (sys_menu) puts every travel page under one directory
- * ("BoxHillTravel管理"). This file regroups those pages into clear groups (Tours, Destinations,
- * Orders & Customers, Website) when the menu loads. Only the menu tree is changed:
+ * ("BoxHillTravel管理"). This file regroups those pages into clear groups (Tours, Bookings,
+ * Website, Destinations) when the menu loads. Only the menu tree is changed:
  * - every page keeps its URL (e.g. /boxhilltravel_manager/tour), so links, bookmarks and the
  *   pages that open each other keep working;
  * - pages are matched by their component, wherever the backend put them, and only pages the
@@ -25,6 +25,8 @@ export interface MenuGroup {
 }
 
 export const MENU_GROUPS: MenuGroup[] = [
+  // Order = top bar order after the Dashboard: Tours and Bookings first (always visible), then Website,
+  // Destinations; System and the other built-in menus come after and fold into "More" first.
   {
     title: 'group:tours',
     path: '/bht-tours',
@@ -39,16 +41,33 @@ export const MENU_GROUPS: MenuGroup[] = [
     ]
   },
   {
-    // Every list that decides what the homepage and the menus show, in one place
-    title: 'group:websiteSpots',
-    path: '/bht-website-spots',
-    name: 'BhtWebsiteSpots',
+    // Every booking screen plus the customer enquiries (tailor-made enquiries and website messages)
+    title: 'group:orders',
+    path: '/bht-orders',
+    name: 'BhtOrders',
+    icon: 'shopping',
+    pages: [
+      'boxhilltravel_manager/order',
+      'boxhilltravel_manager/enquiry',
+      'boxhilltravel_manager/contact_us',
+      'boxhilltravel_manager/customer_user',
+      'boxhilltravel_manager/review'
+    ]
+  },
+  {
+    // One Website menu: first the lists that decide what the homepage and the menus show,
+    // then the other website content
+    title: 'group:website',
+    path: '/bht-website',
+    name: 'BhtWebsite',
     icon: 'monitor',
     pages: [
       'boxhilltravel_manager/featured_tour',
       'boxhilltravel_manager/hot_deal_tour',
       'boxhilltravel_manager/destination_tag',
-      'boxhilltravel_manager/home_banner'
+      'boxhilltravel_manager/home_banner',
+      'boxhilltravel_manager/faq_group',
+      'boxhilltravel_manager/faq_item'
     ]
   },
   {
@@ -61,25 +80,6 @@ export const MENU_GROUPS: MenuGroup[] = [
       'boxhilltravel_manager/featured_destination',
       'boxhilltravel_manager/destination_page_content'
     ]
-  },
-  {
-    title: 'group:orders',
-    path: '/bht-orders',
-    name: 'BhtOrders',
-    icon: 'shopping',
-    pages: [
-      'boxhilltravel_manager/order',
-      'boxhilltravel_manager/customer_user',
-      'boxhilltravel_manager/review',
-      'boxhilltravel_manager/contact_us'
-    ]
-  },
-  {
-    title: 'group:website',
-    path: '/bht-website',
-    name: 'BhtWebsite',
-    icon: 'tab',
-    pages: ['boxhilltravel_manager/faq_group', 'boxhilltravel_manager/faq_item']
   }
 ];
 

@@ -6,7 +6,7 @@ import { listFeatured_tour } from '@/api/boxhilltravel_manager/featured_tour';
 import { listHot_deal_tour } from '@/api/boxhilltravel_manager/hot_deal_tour';
 import { listTour } from '@/api/boxhilltravel_manager/tour';
 import type { TourVO } from '@/api/boxhilltravel_manager/tour/types';
-import { LIST_PATHS, PLACEMENT_KEYS, TOUR_PUBLISHED, expectedView, placementsOf, type ListEntry, type PlacementKey, type WebsiteView } from '../websitePlacements';
+import { LIST_PAGES, PLACEMENT_KEYS, TOUR_PUBLISHED, expectedView, placementsOf, type ListEntry, type PlacementKey, type WebsiteView } from '../websitePlacements';
 
 const byListOrder = (a: { sortOrder?: number; id: string | number }, b: { sortOrder?: number; id: string | number }) =>
   (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0) || Number(a.id) - Number(b.id);
@@ -45,8 +45,8 @@ export interface PlacementTag {
   /** values for the label text */
   named?: Record<string, unknown>;
   type: 'primary' | 'success' | 'warning' | 'danger' | 'info';
-  /** admin list that controls it */
-  path: string;
+  /** component of the admin list that controls it (open with useMenuNav().openPage) */
+  page: string;
   /** in a list but not shown on the website */
   hidden?: boolean;
 }
@@ -84,16 +84,16 @@ export const useTourPlacements = () => {
       key,
       labelKey: PLACEMENT_LABEL_KEYS[key],
       type: PLACEMENT_TAG_TYPES[key],
-      path: key === 'hotDeal' || (key === 'homepage' && card?.from === 'hot') ? LIST_PATHS.hot : LIST_PATHS.featured
+      page: key === 'hotDeal' || (key === 'homepage' && card?.from === 'hot') ? LIST_PAGES.hot : LIST_PAGES.featured
     }));
     const fPos = position(lists.value.featured, tourId);
     const hPos = position(lists.value.hot, tourId);
     const published = status === undefined ? tours.value.get(String(tourId))?.status === TOUR_PUBLISHED : status === TOUR_PUBLISHED;
     if (fPos && !spots.some(s => s !== 'hotDeal')) {
-      out.push({ key: 'featuredHidden', labelKey: published ? 'wpTagFeaturedNotShown' : 'wpTagFeaturedUnpublished', named: { n: fPos }, type: 'info', path: LIST_PATHS.featured, hidden: true });
+      out.push({ key: 'featuredHidden', labelKey: published ? 'wpTagFeaturedNotShown' : 'wpTagFeaturedUnpublished', named: { n: fPos }, type: 'info', page: LIST_PAGES.featured, hidden: true });
     }
     if (hPos && !spots.includes('hotDeal')) {
-      out.push({ key: 'hotHidden', labelKey: published ? 'wpTagHotNotShown' : 'wpTagHotUnpublished', named: { n: hPos }, type: 'info', path: LIST_PATHS.hot, hidden: true });
+      out.push({ key: 'hotHidden', labelKey: published ? 'wpTagHotNotShown' : 'wpTagHotUnpublished', named: { n: hPos }, type: 'info', page: LIST_PAGES.hot, hidden: true });
     }
     return out;
   };

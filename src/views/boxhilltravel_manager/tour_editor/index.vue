@@ -41,8 +41,8 @@
         </template>
         <span v-else class="te-muted">{{ bt('wpNotOnAnyList') }}</span>
         <span class="te-website-links">
-          <el-button link type="primary" size="small" @click="router.push(LIST_PATHS.featured)">{{ bt('wpOpenFeaturedList') }}</el-button>
-          <el-button link type="primary" size="small" @click="router.push(LIST_PATHS.hot)">{{ bt('wpOpenHotList') }}</el-button>
+          <el-button link type="primary" size="small" @click="openPage(LIST_PAGES.featured)">{{ bt('wpOpenFeaturedList') }}</el-button>
+          <el-button link type="primary" size="small" @click="openPage(LIST_PAGES.hot)">{{ bt('wpOpenHotList') }}</el-button>
         </span>
         <span class="te-muted te-small">{{ bt('wpReadOnlyHint') }}</span>
       </div>
@@ -270,7 +270,8 @@ import DepartureSection from './components/DepartureSection.vue';
 import ServiceItemSection from './components/ServiceItemSection.vue';
 import { snapshotOf } from './editorUtils';
 import { useTourPlacements } from '../website_placements/useTourPlacements';
-import { LIST_PATHS } from '../websitePlacements';
+import { LIST_PAGES } from '../websitePlacements';
+import { useMenuNav } from '../useMenuNav';
 import { checkPermi } from '@/utils/permission';
 import { useDict } from '@/utils/dict';
 import modal from '@/plugins/modal';
@@ -591,6 +592,7 @@ watch(
 
 // Where the tour shows on the website (read-only)
 const { load: loadPlacements, loaded: placementsLoaded, failed: placementsFailed, tagsFor } = useTourPlacements();
+const { openPage } = useMenuNav();
 const websiteTags = computed(() => (tourId.value ? tagsFor(tourId.value, savedForm.value.status) : []));
 watch(() => [tourId.value, savedForm.value.status], () => {
   if (tourId.value) loadPlacements();
