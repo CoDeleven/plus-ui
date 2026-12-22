@@ -601,7 +601,7 @@ const submitAssign = async () => {
 };
 
 /*
- * Links: ?tab=sales|other, ?status=NEW, ?assignee=me, ?attention=1, ?unread=1 (or the old
+ * Links: ?tab=sales|other, ?status=NEW, ?assignee=me, ?attention=1, ?overdue=1, ?unread=1 (or the old
  * Messages ?readStatus=0), ?id=101 opens that record on the tab it belongs to.
  */
 let stopOnce: (() => void) | undefined;
@@ -613,6 +613,7 @@ useRouteFilter(query => {
   const assignee = queryText(query, 'assignee');
   if (assignee) filters.value.assigneeId = assignee;
   filters.value.attentionOnly = queryText(query, 'attention') === '1' || undefined;
+  filters.value.overdueOnly = queryText(query, 'overdue') === '1' || undefined;
   const unread = queryText(query, 'unread') === '1' || queryText(query, 'readStatus') === '0';
   filters.value.readStatus = unread ? 0 : undefined;
   pageNum.value = 1;
