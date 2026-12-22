@@ -202,7 +202,7 @@
               :precision="2"
               :controls="false"
               size="small"
-              :disabled="!editable"
+              :disabled="!editable || row.blocking"
               placeholder="-"
               style="width: 100%"
               @update:model-value="(v: number | undefined | null) => (row.override = v ?? undefined)"
@@ -211,7 +211,7 @@
         </el-table-column>
         <el-table-column :label="bt('csLineTotalUsd')" width="110" align="right">
           <template #default="{ row }">
-            <strong>{{ money(lineTotal(row as CostLine)) }}</strong>
+            <strong>{{ row.blocking ? '—' : money(lineTotal(row as CostLine)) }}</strong>
           </template>
         </el-table-column>
         <el-table-column v-if="editable" width="44" align="center">
