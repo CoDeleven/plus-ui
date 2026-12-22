@@ -32,12 +32,23 @@ export const MENU_GROUPS: MenuGroup[] = [
     icon: 'guide',
     pages: [
       'boxhilltravel_manager/tour',
-      'boxhilltravel_manager/hot_deal_tour',
-      'boxhilltravel_manager/featured_tour',
       'boxhilltravel_manager/departure',
       'boxhilltravel_manager/tour_itinerary',
       'boxhilltravel_manager/tour_itinerary_activity',
       'boxhilltravel_manager/tour_service_item'
+    ]
+  },
+  {
+    // Every list that decides what the homepage and the menus show, in one place
+    title: 'group:websiteSpots',
+    path: '/bht-website-spots',
+    name: 'BhtWebsiteSpots',
+    icon: 'monitor',
+    pages: [
+      'boxhilltravel_manager/featured_tour',
+      'boxhilltravel_manager/hot_deal_tour',
+      'boxhilltravel_manager/destination_tag',
+      'boxhilltravel_manager/home_banner'
     ]
   },
   {
@@ -48,8 +59,7 @@ export const MENU_GROUPS: MenuGroup[] = [
     pages: [
       'boxhilltravel_manager/destination',
       'boxhilltravel_manager/featured_destination',
-      'boxhilltravel_manager/destination_page_content',
-      'boxhilltravel_manager/destination_tag'
+      'boxhilltravel_manager/destination_page_content'
     ]
   },
   {
@@ -69,7 +79,7 @@ export const MENU_GROUPS: MenuGroup[] = [
     path: '/bht-website',
     name: 'BhtWebsite',
     icon: 'tab',
-    pages: ['boxhilltravel_manager/home_banner', 'boxhilltravel_manager/faq_group', 'boxhilltravel_manager/faq_item']
+    pages: ['boxhilltravel_manager/faq_group', 'boxhilltravel_manager/faq_item']
   }
 ];
 

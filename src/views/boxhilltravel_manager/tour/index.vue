@@ -13,6 +13,11 @@
           <el-option :label="bt('unpublished')" :value="statusInactiveValue" />
         </el-select>
       </el-form-item>
+      <el-form-item :label="bt('wpOnWebsite')" prop="placement">
+        <el-select v-model="queryParams.placement" :placeholder="bt('wpFilterAll')" clearable @change="handleQuery">
+          <el-option v-for="f in PLACEMENT_FILTERS" :key="f" :label="bt(PLACEMENT_LABEL_KEYS[f])" :value="f" />
+        </el-select>
+      </el-form-item>
       <el-form-item :label="bt('countriesVisited')" prop="countryName">
         <el-input v-model="queryParams.countryName" :placeholder="bt('countryPlaceholder')" clearable />
       </el-form-item>
@@ -95,6 +100,15 @@
                 <a class="tour-name-link" :title="scope.row.name" @click.prevent="openEditor(scope.row)">{{ scope.row.name }}</a>
                 <span class="tour-code">{{ scope.row.code }}</span>
               </div>
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column :label="bt('wpOnWebsite')" min-width="150">
+          <template #default="scope">
+            <div class="tour-placements">
+              <el-tooltip v-for="tag in placementTags(scope.row)" :key="tag.key" :content="bt(tag.hidden ? 'wpTagHiddenTip' : 'wpTagTip')" placement="top" :show-after="300">
+                <el-tag size="small" :type="tag.type" :effect="tag.hidden ? 'plain' : 'light'" class="tour-placement-tag" disable-transitions @click="router.push(tag.path)">{{ bt(tag.labelKey, tag.named) }}</el-tag>
+              </el-tooltip>
             </div>
           </template>
         </el-table-column>
@@ -461,6 +475,7 @@ import { activeFilterCount } from '@/components/BhtFilterPanel/activeFilters';
 import { queryText, useRouteFilter } from '../useRouteFilter';
 
 import { useBoxhillI18n } from '../useBoxhillI18n';
+import { PLACEMENT_FILTERS, PLACEMENT_LABEL_KEYS, useTourPlacements, type PlacementFilter } from '../website_placements/useTourPlacements';
 import {
   addTour,
   changeTourStatus,
@@ -566,6 +581,7 @@ const data = reactive<PageData<TourForm, TourQuery>>({
     physicalRating: undefined,
     tripType: undefined,
     status: undefined,
+    placement: undefined,
     params: {
     }
   },
@@ -706,11 +722,28 @@ const openEditor = (row?: Partial<TourVO>) => {
 };
 
 
+// Where each tour shows on the website (read-only; edited in the Featured tours / Hot Deals lists)
+const router = useRouter();
+const { load: loadPlacements, tagsFor, matches: matchesPlacement } = useTourPlacements();
+const placementTags = (row: Partial<TourVO>) => (row.id ? tagsFor(row.id, row.status) : []);
+
 const getList = async () => {
   await withLoading(async () => {
-    const res = await listTour(queryParams.value);
-    tourList.value = res.data?.rows;
-    total.value = res.data?.total;
+    const { placement, ...query } = queryParams.value;
+    const placementsReady = loadPlacements();
+    if (!placement) {
+      const res = await listTour(query);
+      tourList.value = res.data?.rows;
+      total.value = res.data?.total;
+      await placementsReady;
+      return;
+    }
+    // The backend cannot filter by website spot: load every match of the other filters, filter here, then page
+    const [res] = await Promise.all([listTour({ ...query, pageNum: 1, pageSize: 10000 }), placementsReady]);
+    const rows = (res.data?.rows || []).filter(row => matchesPlacement(row.id, placement as PlacementFilter));
+    const start = (query.pageNum - 1) * query.pageSize;
+    tourList.value = rows.slice(start, start + query.pageSize);
+    total.value = rows.length;
   });
 };
 
