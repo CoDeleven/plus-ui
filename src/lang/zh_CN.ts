@@ -1464,7 +1464,7 @@ export default {
       wpDestWarnOverPopular: "有 {n} 个国家带此标签，但首页只显示 {limit} 个。",
       tmMockBanner: "演示数据：定制游接口在本浏览器中模拟（VITE_TAILOR_MADE_MOCK），不会保存到服务器。",
       tmEnquiriesTitle: "询价跟进",
-      tmEnquiriesSubtitle: "共 {n} 条。网站定制游询价，从首次联系到下单。",
+      tmEnquiriesSubtitle: "共 {n} 条询价。网站所有表单（免费报价、定制线路、联系我们、邮件行程）提交的询价，从首次联系到成交。",
       tmProposalsTitle: "定制方案",
       tmProposalsSubtitle: "已发送、已接受或已成交方案的定制询价。打开可查看各版本。",
       tmKeyword: "搜索",
@@ -1817,6 +1817,8 @@ export default {
       homeTodoNewEnquiries: "新询价",
       homeTodoNewEnquiriesHint: "还没有联系过的网站询价",
       tmCustomerRequest: "客户的需求",
+      tmNewProposalSoon: "新建方案：等待服务器修复后开放",
+      tmPartialDetail: "此询价的部分信息加载失败（服务器错误），因此不显示方案和跟进记录。下面的需求、联系方式和回复是完整的。",
       tmDiscardChanges: "有未保存的修改，确定不保存离开？"
     }
   },

@@ -446,6 +446,7 @@ import {
   tripDates
 } from './tailorMade';
 import { parseEnquiryMessage } from './enquirySource';
+import { PROPOSAL_CREATE_ENABLED } from './tailorMade';
 import { useTailorMadeLabels } from './useTailorMadeLabels';
 
 type HeaderModel = Omit<TmVersionHeaderForm, 'totalPrice' | 'adults' | 'hotelLevel' | 'inclusions' | 'exclusions' | 'nonRefundableItems' | 'nonRefundableAmount'> & {
@@ -467,7 +468,7 @@ const { versionLabel, hotelLevelLabel, travellersText } = useTailorMadeLabels();
 const { openPage } = useMenuNav();
 const mockOn = tailorMadeMockOn();
 
-const canAdd = checkPermi(['boxhilltravel_manager:tm_proposal:add']);
+const canAdd = PROPOSAL_CREATE_ENABLED && checkPermi(['boxhilltravel_manager:tm_proposal:add']);
 const canEdit = checkPermi(['boxhilltravel_manager:tm_proposal:edit']);
 const canSend = checkPermi(['boxhilltravel_manager:tm_proposal:send']);
 const canConvert = checkPermi(['boxhilltravel_manager:tm_proposal:convert']);

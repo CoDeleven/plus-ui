@@ -23,6 +23,8 @@
           :description="detail.lostNote || ''"
         />
 
+        <el-alert v-if="partial" type="warning" show-icon :closable="false" class="mb-3" :title="bt('tmPartialDetail')" />
+
         <!-- Request -->
         <section class="ed-section">
           <h4>{{ bt('tmRequest') }}</h4>
@@ -84,7 +86,7 @@
             </div>
             <label>{{ bt('tmNextFollowUp') }}</label>
             <div>
-              <el-date-picker v-if="canEdit" :model-value="detail.nextFollowUp" type="date" value-format="YYYY-MM-DD" :placeholder="bt('tmPickDate')" style="width: 220px" @change="changeFollowUp" />
+              <el-date-picker v-if="canEdit" v-model="followUp" type="date" value-format="YYYY-MM-DD" :placeholder="bt('tmPickDate')" style="width: 220px" @change="changeFollowUp" />
               <span v-else>{{ detail.nextFollowUp || '-' }}</span>
               <span v-if="isOverdue(detail.nextFollowUp, detail.pipelineStatus)" class="is-overdue ml-2">{{ bt('tmOverdue') }}</span>
             </div>
@@ -98,6 +100,7 @@
           <div class="ed-section-head">
             <h4>{{ bt('tmProposals') }}</h4>
             <el-button v-if="canAddProposal" type="primary" plain size="small" icon="Plus" data-testid="enquiry-create-proposal" @click="openEditor()">{{ bt('tmNewProposal') }}</el-button>
+            <span v-else-if="canAddPerm" class="bht-cell-sub" data-testid="enquiry-create-proposal-soon">{{ bt('tmNewProposalSoon') }}</span>
           </div>
           <p v-if="!detail.proposals?.length" class="bht-cell-sub">{{ bt('tmNoProposals') }}</p>
           <div v-for="proposal in detail.proposals" :key="proposal.id" class="ed-proposal">
@@ -190,7 +193,7 @@
 </template>
 
 <script setup lang="ts">
-import { listCustomerContactUsReplies } from '@/api/boxhilltravel_manager/contact_us';
+import { getCustomerContactUs, listCustomerContactUsReplies } from '@/api/boxhilltravel_manager/contact_us';
 import type { CustomerContactUsVO, HolidaysContactUsReplyVO } from '@/api/boxhilltravel_manager/contact_us/types';
 import { addEnquiryNote, assignEnquiry, getEnquiry, updateEnquiry, updateEnquiryStatus } from '@/api/boxhilltravel_manager/enquiry';
 import type { EnquiryDetailVO, EnquiryNoteForm, EnquiryStatus, EnquiryStatusForm, StaffOptionVO } from '@/api/boxhilltravel_manager/enquiry/types';
@@ -204,7 +207,7 @@ import { whatsappLink } from '../../order/orderView';
 import { enquirySource, mailtoLink, parseEnquiryMessage, whatsappNumberOf } from '../enquirySource';
 import { useBoxhillI18n } from '../../useBoxhillI18n';
 import { useMenuNav } from '../../useMenuNav';
-import { ENQUIRY_STATUS_TAG, LOST_REASONS, NOTE_TYPES, VERSION_STATUS_TAG, allowedStatusMoves, formatMoney, isOverdue } from '../tailorMade';
+import { ENQUIRY_STATUS_TAG, LOST_REASONS, NOTE_TYPES, PROPOSAL_CREATE_ENABLED, VERSION_STATUS_TAG, allowedStatusMoves, formatMoney, isOverdue } from '../tailorMade';
 import { useTailorMadeLabels } from '../useTailorMadeLabels';
 
 const props = defineProps<{ enquiryId?: string | number; staffOptions: StaffOptionVO[] }>();
@@ -219,19 +222,30 @@ const router = useRouter();
 const canEdit = checkPermi(['boxhilltravel_manager:enquiry:edit']);
 const canAssign = checkPermi(['boxhilltravel_manager:enquiry:assign']);
 const canQueryProposal = checkPermi(['boxhilltravel_manager:tm_proposal:query']);
-const canAddProposal = checkPermi(['boxhilltravel_manager:tm_proposal:add']);
+const canAddPerm = checkPermi(['boxhilltravel_manager:tm_proposal:add']);
+const canAddProposal = PROPOSAL_CREATE_ENABLED && canAddPerm;
 const canReadReplies = checkPermi(['boxhilltravel_manager:contact_us:query']);
 const canReply = checkPermi(['boxhilltravel_manager:contact_us:reply']);
 
 const loading = ref(false);
 const detail = ref<EnquiryDetailVO>();
+/** True when only the Messages record could be loaded */
+const partial = ref(false);
 
 const load = async () => {
   if (!props.enquiryId) return;
   loading.value = true;
   try {
-    const res = await getEnquiry(props.enquiryId);
-    detail.value = res.data;
+    try {
+      detail.value = (await getEnquiry(props.enquiryId)).data;
+      partial.value = false;
+    } catch {
+      // The enquiry detail failed (e.g. a server error on its proposals): show the same record from
+      // Messages so staff can still read and answer it; proposals and activity are left out.
+      const base = (await getCustomerContactUs(props.enquiryId)).data;
+      detail.value = { ...(base as any), pipelineStatus: (base as any).pipelineStatus || 'NEW', notes: [], proposals: [] } as EnquiryDetailVO;
+      partial.value = true;
+    }
     if (canReadReplies) loadReplies();
   } finally {
     loading.value = false;
@@ -306,6 +320,13 @@ const versionTag = (status?: string) => VERSION_STATUS_TAG[status || ''] || 'inf
 const noteColour = (type?: string) => (({ STATUS: 'warning', SYSTEM: 'primary', CALL: 'success', WHATSAPP: 'success', EMAIL: 'primary' }) as Record<string, any>)[type || ''];
 
 /* ---------- assign / follow-up ---------- */
+/** Local copy for the picker: Element Plus only emits change with a two-way bound value */
+const followUp = ref<string>();
+watch(
+  () => detail.value?.nextFollowUp,
+  value => (followUp.value = value || undefined),
+  { immediate: true }
+);
 const changeAssignee = async (value?: string | number) => {
   if (!detail.value) return;
   await assignEnquiry(detail.value.id, value || undefined);

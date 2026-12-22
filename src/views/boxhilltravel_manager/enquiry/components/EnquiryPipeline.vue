@@ -134,7 +134,7 @@
         </el-table-column>
         <el-table-column :label="bt('assignedTo')" width="120">
           <template #default="{ row }">
-            <span v-if="row.assigneeName">{{ row.assigneeName }}</span>
+            <span v-if="assigneeOf(row)">{{ assigneeOf(row) }}</span>
             <span v-else class="bht-cell-sub">{{ bt('tmUnassigned') }}</span>
           </template>
         </el-table-column>
@@ -167,11 +167,11 @@
             <span v-else class="bht-cell-sub">-</span>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('actions')" align="center" fixed="right" width="132">
+        <el-table-column :label="bt('actions')" align="center" fixed="right" width="170">
           <template #default="{ row }">
             <div class="bht-row-actions">
               <el-button link type="primary" @click="openDetail(row)">{{ bt('tmOpen') }}</el-button>
-              <el-button v-if="canQueryProposal" link type="primary" @click="openProposals(row)">{{ bt('tmProposal') }}</el-button>
+              <el-button v-if="canQueryProposal && (row.latestProposalVersion || canAddProposal)" link type="primary" @click="openProposals(row)">{{ bt('tmProposal') }}</el-button>
             </div>
           </template>
         </el-table-column>
@@ -212,7 +212,7 @@ import { parseTime } from '@/utils/ruoyi';
 import { useBoxhillI18n } from '../../useBoxhillI18n';
 import { useMenuNav } from '../../useMenuNav';
 import { queryText, useRouteFilter } from '../../useRouteFilter';
-import { ENQUIRY_STATUS_TAG, PIPELINE_TABS, VERSION_STATUS_TAG, isOverdue } from '../tailorMade';
+import { ENQUIRY_STATUS_TAG, PIPELINE_TABS, PROPOSAL_CREATE_ENABLED, VERSION_STATUS_TAG, isOverdue } from '../tailorMade';
 import { useTailorMadeLabels } from '../useTailorMadeLabels';
 import { type EnquirySource, enquirySource, messageExcerpt, parseEnquiryMessage, whatsappNumberOf } from '../enquirySource';
 import EnquiryDetailDrawer from './EnquiryDetailDrawer.vue';
@@ -227,6 +227,10 @@ const mockOn = tailorMadeMockOn();
 
 const canAssign = checkPermi(['boxhilltravel_manager:enquiry:assign']);
 const canMarkRead = checkPermi(['boxhilltravel_manager:contact_us:edit']);
+const canAddProposal = PROPOSAL_CREATE_ENABLED && checkPermi(['boxhilltravel_manager:tm_proposal:add']);
+/** The list API leaves assigneeName empty: fall back to the staff list */
+const assigneeOf = (row: Record<string, any>) =>
+  row.assigneeName || (row.assigneeId ? staffOptions.value.find(u => String(u.userId) === String(row.assigneeId))?.nickName : '') || '';
 const canQueryProposal = checkPermi(['boxhilltravel_manager:tm_proposal:query']);
 
 /** Proposals view: only the stages where a proposal has gone out */

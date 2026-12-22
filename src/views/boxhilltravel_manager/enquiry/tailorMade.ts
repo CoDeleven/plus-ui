@@ -44,6 +44,14 @@ export const NOTE_TYPES = ['NOTE', 'CALL', 'EMAIL', 'WHATSAPP'] as const;
 /** Cancellation policy the backend puts on new proposals (CancellationPolicy.current()) */
 export const DEFAULT_POLICY_CODE = 'STD-2026-12-10';
 export const DEFAULT_VALID_DAYS = 14;
+
+/**
+ * Creating a proposal from the admin. Off until the backend fix CoDeleven/RuoYi-Vue-Plus#46 is
+ * deployed: on the current server, once an enquiry has a proposal without an order, opening that
+ * enquiry or its proposal editor answers 500 (Map.of().get(null) in TmProposalServiceImpl).
+ * Set to true after the fix is live.
+ */
+export const PROPOSAL_CREATE_ENABLED = false;
 export const DEFAULT_DEPOSIT_PER_PERSON = 500;
 /** boxhilltravel.deposit.balance-due-days-before-departure (#136) */
 export const BALANCE_DUE_DAYS = 60;

@@ -1464,7 +1464,7 @@ export default {
       wpDestWarnOverPopular: "{n} countries tagged but the homepage shows only {limit}.",
       tmMockBanner: "Demo data: the tailor-made API is mocked in this browser (VITE_TAILOR_MADE_MOCK). Nothing is saved to the server.",
       tmEnquiriesTitle: "Enquiries",
-      tmEnquiriesSubtitle: "{n} enquiries match. Tailor-made requests from the website, from first contact to booking.",
+      tmEnquiriesSubtitle: "{n} enquiries match. Every enquiry sent from the website (free quote, customise a tour, Contact Us, itinerary email), from first contact to booking.",
       tmProposalsTitle: "Proposals",
       tmProposalsSubtitle: "Tailor-made enquiries with a proposal sent, accepted or won. Open one to see its versions.",
       tmKeyword: "Search",
@@ -1817,6 +1817,8 @@ export default {
       homeTodoNewEnquiries: "New enquiries",
       homeTodoNewEnquiriesHint: "Website enquiries nobody has contacted yet",
       tmCustomerRequest: "What the customer asked for",
+      tmNewProposalSoon: "New proposals: waiting for a server fix",
+      tmPartialDetail: "Part of this enquiry could not be loaded (server error), so its proposals and activity are not shown. The request, contact details and replies below are complete.",
       tmDiscardChanges: "You have unsaved changes. Leave without saving?"
     }
   },
