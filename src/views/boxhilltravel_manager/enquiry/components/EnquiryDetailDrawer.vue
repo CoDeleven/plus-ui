@@ -1,19 +1,25 @@
 <template>
-  <el-drawer v-model="visible" size="760px" :title="detail ? detail.fullName || bt('tmEnquiry') : bt('tmEnquiry')" append-to-body destroy-on-close>
+  <bht-detail-dialog v-model="visible" :title="bt('tmEnquiry')" testid="enquiry-detail-dialog">
+    <template #header>
+      <span class="bht-detail-dialog__title">{{ detail?.fullName || bt('tmEnquiry') }}</span>
+      <template v-if="detail">
+        <el-tag :type="statusTag(detail.pipelineStatus)" disable-transitions>{{ statusLabel(detail.pipelineStatus) }}</el-tag>
+        <el-tag v-if="detail.enquiryCategory" type="info" effect="plain" disable-transitions>{{ bt(`tmCategory${detail.enquiryCategory}`) }}</el-tag>
+        <el-tag type="info" effect="plain" disable-transitions data-testid="enquiry-source">{{ bt(`tmSource${source}`) }}</el-tag>
+        <span class="bht-cell-sub">{{ bt('tmReceivedOn', { date: parseTime(detail.createTime, '{y}-{m}-{d} {h}:{i}') }) }}</span>
+      </template>
+    </template>
+    <template v-if="detail" #footer>
+      <!-- Quick contact: they only open the mail app or WhatsApp, nothing is sent from the server -->
+      <el-button v-if="emailHref" icon="Message" tag="a" :href="emailHref" data-testid="enquiry-email">{{ bt('tmEmailButton') }}</el-button>
+      <el-button v-if="whatsapp" type="success" plain tag="a" :href="whatsapp" target="_blank" rel="noopener" data-testid="enquiry-whatsapp">WhatsApp</el-button>
+      <el-button v-if="canReadReplies && canReply" type="primary" plain icon="Promotion" :disabled="!hasReplyEmail(detail.emailAddress)" data-testid="enquiry-reply" @click="replyVisible = true">
+        {{ bt('replyToCustomer') }}
+      </el-button>
+      <el-button v-if="canEdit && statusMoves.length" type="primary" data-testid="enquiry-change-status" @click="openStatus">{{ bt('tmChangeStatus') }}</el-button>
+    </template>
     <div v-loading="loading" class="enquiry-detail">
       <template v-if="detail">
-        <div class="ed-head">
-          <el-tag :type="statusTag(detail.pipelineStatus)" disable-transitions>{{ statusLabel(detail.pipelineStatus) }}</el-tag>
-          <el-tag v-if="detail.enquiryCategory" type="info" effect="plain" disable-transitions>{{ bt(`tmCategory${detail.enquiryCategory}`) }}</el-tag>
-          <el-tag type="info" effect="plain" disable-transitions data-testid="enquiry-source">{{ bt(`tmSource${source}`) }}</el-tag>
-          <span class="bht-cell-sub">{{ bt('tmReceivedOn', { date: parseTime(detail.createTime, '{y}-{m}-{d} {h}:{i}') }) }}</span>
-          <span class="ed-head-actions">
-            <!-- Quick contact: they only open the mail app or WhatsApp, nothing is sent from the server -->
-            <el-button v-if="emailHref" size="small" icon="Message" tag="a" :href="emailHref" data-testid="enquiry-email">{{ bt('tmEmailButton') }}</el-button>
-            <el-button v-if="whatsapp" size="small" type="success" plain tag="a" :href="whatsapp" target="_blank" rel="noopener" data-testid="enquiry-whatsapp">WhatsApp</el-button>
-            <el-button v-if="canEdit && statusMoves.length" type="primary" plain size="small" @click="openStatus">{{ bt('tmChangeStatus') }}</el-button>
-          </span>
-        </div>
         <el-alert
           v-if="detail.pipelineStatus === 'LOST'"
           type="error"
@@ -122,12 +128,7 @@
 
         <!-- Conversation: the same replies as the Messages screen (same record), not a second inbox -->
         <section v-if="canReadReplies" class="ed-section" data-testid="enquiry-conversation">
-          <div class="ed-section-head">
-            <h4>{{ bt('tmConversation') }}</h4>
-            <el-button v-if="canReply" size="small" type="primary" plain icon="Promotion" :disabled="!hasReplyEmail(detail.emailAddress)" @click="replyVisible = true">
-              {{ bt('replyToCustomer') }}
-            </el-button>
-          </div>
+          <h4>{{ bt('tmConversation') }}</h4>
           <p v-if="canReply && !hasReplyEmail(detail.emailAddress)" class="bht-cell-sub">{{ bt('replyNoEmail') }}</p>
           <contact-reply-history :replies="replies" :loading="repliesLoading" />
         </section>
@@ -189,10 +190,11 @@
         <el-button type="primary" :loading="savingStatus" @click="submitStatus">{{ bt('confirm') }}</el-button>
       </template>
     </el-dialog>
-  </el-drawer>
+  </bht-detail-dialog>
 </template>
 
 <script setup lang="ts">
+import BhtDetailDialog from '@/components/BhtDetailDialog/index.vue';
 import { getCustomerContactUs, listCustomerContactUsReplies } from '@/api/boxhilltravel_manager/contact_us';
 import type { CustomerContactUsVO, HolidaysContactUsReplyVO } from '@/api/boxhilltravel_manager/contact_us/types';
 import { addEnquiryNote, assignEnquiry, getEnquiry, updateEnquiry, updateEnquiryStatus } from '@/api/boxhilltravel_manager/enquiry';
@@ -431,20 +433,8 @@ const openCustomer = () => detail.value?.customerUserId && openPage('boxhilltrav
 <style scoped>
 .enquiry-detail {
   min-height: 200px;
-  padding: 0 4px 24px;
 }
 
-.ed-head {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-
-.ed-head-actions {
-  margin-left: auto;
-}
 
 .ed-section {
   margin-bottom: 20px;
