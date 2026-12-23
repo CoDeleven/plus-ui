@@ -19,7 +19,7 @@ export interface EnquiryCrmFields {
   quoteSentDate?: string;
   /** Free text quote summary from before quotes were made in the admin */
   quotedPriceText?: string;
-  /** Filled by the server from the order when the deposit is paid; staff may correct it */
+  /** Always USD. Filled by the server from the order when the deposit is paid (other currencies at the day rate, original in a note); staff may correct it */
   finalPriceUsd?: number;
   confirmedDepartureDate?: string;
   openToGroup?: boolean;
