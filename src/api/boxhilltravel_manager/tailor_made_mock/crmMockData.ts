@@ -93,4 +93,23 @@ export const seedCrmEnquiries = (): MockEnquiry[] =>
         tripRequirements: 'Solo traveller, happy to join a small group, vegetarian meals'
       }
     ] as Seed[]
-  ).map(row => ({ enquiryCategory: 'TAILOR_MADE', ...row }) as MockEnquiry);
+  ).map(row => ({ enquiryCategory: 'TAILOR_MADE', ...row, ...BATCH1[row.id] }) as MockEnquiry);
+
+const hoursAfter = (createTime: string | undefined, hours: number) => (createTime ? isoDateTime(new Date(Date.parse(createTime.replace(' ', 'T')) + hours * 3600000)) : undefined);
+
+/** Batch 1 fields (nationality, budget, contact method, first reply, cadence, order dates), all made up */
+const BATCH1: Record<number, Partial<MockEnquiry>> = {
+  201: { nationality: 'AU', country: 'AU', budgetRange: '2000_3500', preferredContactMethod: 'WHATSAPP', followUpCount: 1, firstContactDate: isoDate(day(-4)), startDate: isoDate(day(45)) },
+  202: { nationality: 'ES', country: 'ES', budgetRange: 'UNDER_1000', preferredContactMethod: 'EMAIL', followUpCount: 4, autoReplySentAt: isoDateTime(day(-6, 9)) },
+  203: { nationality: 'NO', country: 'NO', budgetRange: 'NOT_SURE', preferredContactMethod: 'MESSENGER', followUpCount: 0 },
+  204: { nationality: 'JP', country: 'SG', budgetRange: '1000_2000', preferredContactMethod: 'EMAIL', followUpCount: 0, autoReplySentAt: isoDateTime(day(-1, 13)) },
+  205: { nationality: 'GB', country: 'GB', budgetRange: '1000_2000', preferredContactMethod: 'EMAIL', followUpCount: 2, autoReplySentAt: isoDateTime(day(-12, 10)) },
+  206: { nationality: 'DE', country: 'DE', budgetRange: '2000_3500', preferredContactMethod: 'WHATSAPP', depositPaidDate: isoDate(day(-20)), balanceDueDate: isoDate(day(35)) },
+  208: { nationality: 'IN', country: 'AE', budgetRange: '2000_3500', preferredContactMethod: 'WHATSAPP', depositPaidDate: isoDate(day(-25)), balanceDueDate: isoDate(day(0)) },
+  210: { nationality: 'US', country: 'US', budgetRange: 'OVER_5000', preferredContactMethod: 'EMAIL', depositPaidDate: isoDate(day(-50)) },
+  211: { nationality: 'SE', country: 'SE', budgetRange: '1000_2000', preferredContactMethod: 'WHATSAPP', followUpCount: 1 }
+};
+/** Minutes to the first staff reply per sample customer (for the report) */
+export const FIRST_REPLY_HOURS: Record<number, number> = { 102: 3, 103: 1.5, 104: 26, 105: 0.5, 106: 8, 201: 0.4, 202: 5, 205: 2, 206: 1, 207: 30, 208: 0.7, 209: 52, 210: 4, 211: 6 };
+export const withFirstReply = (row: MockEnquiry): MockEnquiry =>
+  FIRST_REPLY_HOURS[row.id] !== undefined && !row.firstReplyTime ? { ...row, firstReplyTime: hoursAfter(row.createTime, FIRST_REPLY_HOURS[row.id]) } : row;

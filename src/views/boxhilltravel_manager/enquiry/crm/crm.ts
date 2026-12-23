@@ -162,6 +162,11 @@ export const groupMatches = <T extends GroupCandidate>(target: GroupCandidate, r
 
 export interface ReportRow {
   key: string;
+  /** Average hours from lead created to first staff reply (leads with a reply only) */
+  avgFirstReplyHours?: number;
+  /** internal: hours summed and count, for the average */
+  replyHoursSum?: number;
+  replyCount?: number;
   leads: number;
   quotes: number;
   won: number;
@@ -187,6 +192,7 @@ export interface ReportInput {
   quoteSentDate?: string;
   latestProposalVersion?: number;
   finalPriceUsd?: number;
+  firstReplyTime?: string;
 }
 
 const QUOTED = new Set(['PROPOSAL_SENT', 'NEGOTIATING', 'ACCEPTED', 'WON']);
@@ -220,10 +226,20 @@ export const buildReport = (rows: ReportInput[], month: string, unassignedKey = 
           line.revenueUsd += Number(row.finalPriceUsd) || 0;
         }
         if (row.pipelineStatus === 'LOST') line.lost++;
+        const hours = firstReplyHours(row.createTime, row.firstReplyTime);
+        if (hours !== undefined) {
+          line.replyHoursSum = (line.replyHoursSum || 0) + hours;
+          line.replyCount = (line.replyCount || 0) + 1;
+        }
       });
     });
   const finish = (list: ReportRow[]) =>
-    list.map(line => ({ ...line, revenueUsd: Math.round(line.revenueUsd * 100) / 100, conversion: line.leads ? line.won / line.leads : 0 })).toSorted((a, b) => b.leads - a.leads || a.key.localeCompare(b.key));
+    list.map(({ replyHoursSum, replyCount, ...line }) => ({
+      ...line,
+      revenueUsd: Math.round(line.revenueUsd * 100) / 100,
+      conversion: line.leads ? line.won / line.leads : 0,
+      avgFirstReplyHours: replyCount ? Math.round(((replyHoursSum || 0) / replyCount) * 10) / 10 : undefined
+    })).toSorted((a, b) => b.leads - a.leads || a.key.localeCompare(b.key));
   return { month, totals: finish([totals])[0], bySource: finish([...sources.values()]), byRep: finish([...reps.values()]) };
 };
 
@@ -257,3 +273,118 @@ export const safeChatUrl = (url?: string) => (/^https:\/\/[^\s]+$/i.test(String(
 
 /** USD amount for the report and the detail: "USD 1,234" */
 export const usd = (value?: number) => (value || value === 0 ? `USD ${Math.round(Number(value)).toLocaleString('en-US')}` : '-');
+
+/* ---------- batch 1: fast first reply, follow-up cadence, travel urgency ---------- */
+
+/** Follow-up cadence after first contact: due on day 1, 3, 7 and 14 (owner, batch 1) */
+export const CADENCE_DAYS = [1, 3, 7, 14] as const;
+export const CADENCE_STEPS = CADENCE_DAYS.length;
+
+const addDays = (date: string, days: number) => {
+  const [y, m, d] = date.slice(0, 10).split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+};
+const dayDiff = (from: string, to: string) => Math.round((Date.parse(`${to.slice(0, 10)}T00:00:00Z`) - Date.parse(`${from.slice(0, 10)}T00:00:00Z`)) / 86400000);
+
+export interface CadenceInput {
+  firstContactDate?: string;
+  createTime?: string;
+  /** Follow-ups done without a customer reply since the last reply (0..4) */
+  followUpCount?: number;
+  pipelineStatus?: string;
+}
+
+/**
+ * Next follow-up date of the cadence: first contact (else received) + 1, 3, 7, 14 days for
+ * follow-up 1..4. undefined when the cadence is over or the customer is closed. Staff may still
+ * change the date by hand; the server applies the same rule when a follow-up is logged.
+ */
+export const cadenceNextDate = (row: CadenceInput): string | undefined => {
+  const start = String(row.firstContactDate || row.createTime || '').slice(0, 10);
+  const done = Number(row.followUpCount) || 0;
+  if (!start || !isOpen(row.pipelineStatus) || done >= CADENCE_STEPS) return undefined;
+  return addDays(start, CADENCE_DAYS[done]);
+};
+
+/** After the 4th follow-up with no reply: ask staff to mark Lost (No response); never closed automatically */
+export const suggestLostNoResponse = (row: CadenceInput) => isOpen(row.pipelineStatus) && (Number(row.followUpCount) || 0) >= CADENCE_STEPS;
+
+/** Travel start used for urgency: confirmed departure, start date, else the 1st of the travel month */
+export const travelStart = (row: { confirmedDepartureDate?: string; startDate?: string; travelWhen?: string }) => {
+  const exact = row.confirmedDepartureDate || row.startDate;
+  if (exact && /^\d{4}-\d{2}-\d{2}/.test(exact)) return exact.slice(0, 10);
+  const month = travelMonth(row);
+  return month ? `${month}-01` : '';
+};
+
+/** Days from today until travel (negative = already started), undefined when unknown */
+export const daysUntilTravel = (row: Parameters<typeof travelStart>[0], today: string) => {
+  const start = travelStart(row);
+  return start ? dayDiff(today, start) : undefined;
+};
+
+/** Badge for open leads departing within 60 days (won and lost ones never) */
+export const SOON_DAYS = 60;
+export const departsSoon = (row: Parameters<typeof travelStart>[0] & { pipelineStatus?: string }, today: string) => {
+  const days = daysUntilTravel(row, today);
+  return days !== undefined && days >= 0 && days <= SOON_DAYS && isOpen(row.pipelineStatus);
+};
+
+/** Most urgent first: open customers by travel date (past ones, then unknown dates after), closed ones last */
+export const sortByTravel = <T extends Parameters<typeof travelStart>[0] & { pipelineStatus?: string }>(rows: T[], today: string): T[] => {
+  const rank = (row: T) => {
+    const days = daysUntilTravel(row, today);
+    // Won and lost customers after every open one
+    if (!isOpen(row.pipelineStatus)) return 2_000_000 + (days ?? 0);
+    if (days === undefined) return 1_900_000;
+    return days < 0 ? 1_000_000 - days : days;
+  };
+  return rows.toSorted((a, b) => rank(a) - rank(b));
+};
+
+/** Hours from lead created to the first staff reply (auto email does not count) */
+export const firstReplyHours = (createTime?: string, firstReplyTime?: string): number | undefined => {
+  if (!createTime || !firstReplyTime) return undefined;
+  const ms = Date.parse(firstReplyTime.replace(' ', 'T')) - Date.parse(createTime.replace(' ', 'T'));
+  return Number.isNaN(ms) || ms < 0 ? undefined : Math.round((ms / 3600000) * 10) / 10;
+};
+
+/** "45 min", "3.5 h", "2.1 days" */
+export const durationText = (hours?: number) => {
+  if (hours === undefined || hours === null || Number.isNaN(hours)) return '-';
+  if (hours < 1) return `${Math.max(1, Math.round(hours * 60))} min`;
+  if (hours < 48) return `${Math.round(hours * 10) / 10} h`;
+  return `${Math.round((hours / 24) * 10) / 10} days`;
+};
+
+/** Budget ranges (per person, USD) and preferred contact methods */
+export const BUDGET_RANGES = ['UNDER_1000', '1000_2000', '2000_3500', '3500_5000', 'OVER_5000', 'NOT_SURE'] as const;
+export const CONTACT_METHODS = ['WHATSAPP', 'EMAIL', 'PHONE', 'MESSENGER'] as const;
+
+/** ISO country codes with their English (or Chinese) names, for nationality / residence pickers */
+export const countryOptions = (locale = 'en'): Array<{ code: string; name: string }> => {
+  const names = new Intl.DisplayNames([locale], { type: 'region' });
+  const out: Array<{ code: string; name: string }> = [];
+  for (let a = 65; a <= 90; a++)
+    for (let b = 65; b <= 90; b++) {
+      const code = String.fromCharCode(a, b);
+      const name = names.of(code);
+      if (name && name !== code && !/unknown|^ZZ$/i.test(name) && !['EU', 'EZ', 'UN', 'QO', 'XA', 'XB', 'XK'].includes(code)) out.push({ code, name });
+    }
+  return out.toSorted((x, y) => x.name.localeCompare(y.name));
+};
+
+/** Main time zone of common source markets (for "is it a good time to call?") */
+const MAIN_ZONE: Record<string, string> = {
+  AU: 'Australia/Sydney', NZ: 'Pacific/Auckland', GB: 'Europe/London', IE: 'Europe/Dublin', US: 'America/New_York', CA: 'America/Toronto',
+  DE: 'Europe/Berlin', FR: 'Europe/Paris', ES: 'Europe/Madrid', IT: 'Europe/Rome', NL: 'Europe/Amsterdam', BE: 'Europe/Brussels', CH: 'Europe/Zurich',
+  AT: 'Europe/Vienna', NO: 'Europe/Oslo', SE: 'Europe/Stockholm', DK: 'Europe/Copenhagen', FI: 'Europe/Helsinki', PL: 'Europe/Warsaw', PT: 'Europe/Lisbon',
+  SG: 'Asia/Singapore', MY: 'Asia/Kuala_Lumpur', PH: 'Asia/Manila', IN: 'Asia/Kolkata', AE: 'Asia/Dubai', JP: 'Asia/Tokyo', KR: 'Asia/Seoul',
+  VN: 'Asia/Ho_Chi_Minh', TH: 'Asia/Bangkok', ID: 'Asia/Jakarta', HK: 'Asia/Hong_Kong', TW: 'Asia/Taipei', CN: 'Asia/Shanghai', IL: 'Asia/Jerusalem',
+  ZA: 'Africa/Johannesburg', BR: 'America/Sao_Paulo', MX: 'America/Mexico_City'
+};
+export const mainTimeZone = (country?: string) => (country ? MAIN_ZONE[country.toUpperCase()] : undefined);
+export const localTimeIn = (country?: string, now = new Date()) => {
+  const zone = mainTimeZone(country);
+  return zone ? now.toLocaleTimeString('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit' }) : '';
+};

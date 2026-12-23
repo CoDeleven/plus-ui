@@ -20,17 +20,22 @@
           <el-table-column :label="bt('crmSource')" min-width="220">
             <template #default="{ row }">{{ sourceLine(row.key) }}</template>
           </el-table-column>
-          <el-table-column v-for="col in numberCols" :key="col.prop" :label="col.label" :prop="col.prop" align="right" width="100">
+          <el-table-column v-for="col in numberCols" :key="col.prop" :label="col.label" :prop="col.prop" align="right" width="88">
             <template #default="{ row }">{{ col.format(row as EnquiryReportLineVO) }}</template>
           </el-table-column>
         </el-table>
 
         <h4>{{ bt('crmByRep') }}</h4>
         <el-table :data="report.byRep" border size="small" data-testid="crm-report-rep">
-          <el-table-column :label="bt('assignedTo')" min-width="220">
+          <el-table-column :label="bt('assignedTo')" min-width="140">
             <template #default="{ row }">{{ row.key || bt('crmNoRep') }}</template>
           </el-table-column>
-          <el-table-column v-for="col in numberCols" :key="col.prop" :label="col.label" :prop="col.prop" align="right" width="100">
+          <el-table-column :label="bt('crmAvgFirstReply')" align="right" width="110">
+            <template #default="{ row }">
+              <span :class="{ 'is-slow': (row as EnquiryReportLineVO).avgFirstReplyHours! > 24 }">{{ durationText((row as EnquiryReportLineVO).avgFirstReplyHours) }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column v-for="col in numberCols" :key="col.prop" :label="col.label" :prop="col.prop" align="right" width="88">
             <template #default="{ row }">{{ col.format(row as EnquiryReportLineVO) }}</template>
           </el-table-column>
         </el-table>
@@ -46,7 +51,7 @@ import type { EnquiryReportLineVO, EnquiryReportVO } from '@/api/boxhilltravel_m
 import { useBoxhillI18n } from '../../useBoxhillI18n';
 import { todayText } from '../tailorMade';
 import { useTailorMadeLabels } from '../useTailorMadeLabels';
-import { usd } from './crm';
+import { durationText, usd } from './crm';
 
 const visible = defineModel<boolean>({ default: false });
 const { bt } = useBoxhillI18n();
@@ -102,6 +107,10 @@ const sourceLine = (key: string) => {
   gap: 10px;
   flex-wrap: wrap;
   margin-bottom: 14px;
+}
+
+.is-slow {
+  color: var(--el-color-danger);
 }
 
 .crm-kpis {

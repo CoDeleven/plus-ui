@@ -112,6 +112,7 @@
             <span class="tab-count">{{ item.count }}</span>
           </template>
         </el-segmented>
+        <el-checkbox v-model="crmUrgentFirst" data-testid="crm-urgent-first" @change="handleQuery">{{ bt('crmUrgentFirst') }}</el-checkbox>
       </div>
 
       <div v-if="tab === 'sales'" class="status-bar">
@@ -182,6 +183,7 @@
             <template #default="{ row }">
               <div class="bht-cell-stack">
                 <span class="bht-cell-main-text">{{ tripLine(row) }}</span>
+                <span v-if="crmOn && departsSoon(row, today)"><el-tag size="small" type="danger" effect="light" disable-transitions data-testid="crm-soon">{{ bt('crmDepartsIn', { n: daysUntilTravel(row, today) }) }}</el-tag></span>
                 <span v-if="row.tourName || extraOf(row).parsed.tour" class="bht-cell-sub" :title="row.tourName || extraOf(row).parsed.tour">
                   {{ bt('tmBasedOn', { tour: row.tourName || extraOf(row).parsed.tour }) }}
                 </span>
@@ -215,6 +217,7 @@
                 <span v-else class="bht-cell-sub">-</span>
                 <span v-if="isOverdue(row.nextFollowUp, row.pipelineStatus)" class="is-overdue bht-cell-sub">{{ bt('tmOverdue') }}</span>
                 <span v-else-if="crmOn && followUpState(row, today) === 'due'" class="is-due bht-cell-sub">{{ bt('crmDueToday') }}</span>
+                <span v-if="crmOn && row.followUpCount && row.pipelineStatus !== 'WON' && row.pipelineStatus !== 'LOST'" class="bht-cell-sub">{{ bt('crmCadenceStep', { n: row.followUpCount, total: 4 }) }}</span>
               </div>
             </template>
           </el-table-column>
@@ -343,7 +346,7 @@ import { loadStaffOptions } from '../staffOptions';
 import { ENQUIRY_STATUS_TAG, PIPELINE_TABS, PROPOSAL_CREATE_ENABLED, VERSION_STATUS_TAG, isOverdue, todayText } from '../tailorMade';
 import { useTailorMadeLabels } from '../useTailorMadeLabels';
 import EnquiryDetailDrawer from './EnquiryDetailDrawer.vue';
-import { CRM_ENABLED, CRM_VIEWS, type CrmView, crmViewCounts, followUpState, inCrmView, sortByFollowUp, usd } from '../crm/crm';
+import { CRM_ENABLED, CRM_VIEWS, type CrmView, crmViewCounts, daysUntilTravel, departsSoon, followUpState, inCrmView, sortByFollowUp, sortByTravel, usd } from '../crm/crm';
 import CrmLeadDialog from '../crm/CrmLeadDialog.vue';
 import CrmReportDialog from '../crm/CrmReportDialog.vue';
 
@@ -375,6 +378,8 @@ const crmOn = CRM_ENABLED && props.mode === 'enquiries';
 const canAddLead = checkPermi(['boxhilltravel_manager:enquiry:add']);
 const today = todayText();
 const crmView = ref<CrmView>('all');
+/** Batch 1: most urgent travel date first (badge for departures within 60 days) */
+const crmUrgentFirst = ref(false);
 const leadVisible = ref(false);
 const reportVisible = ref(false);
 
@@ -454,8 +459,9 @@ const crmOnTab = computed(() => crmOn && tab.value === 'sales');
 const crmCounts = computed(() => crmViewCounts(inTab.value as any[], today));
 const crmViewOptions = computed(() => CRM_VIEWS.map(view => ({ value: view, label: bt(`crmView${view}`), count: crmCounts.value[view] })));
 const inView = computed(() => {
-  if (!crmOnTab.value || crmView.value === 'all') return inTab.value;
+  if (!crmOnTab.value || (crmView.value === 'all' && !crmUrgentFirst.value)) return inTab.value;
   const list = inTab.value.filter(row => inCrmView(row as any, crmView.value, today));
+  if (crmUrgentFirst.value) return sortByTravel(list as any[], today);
   return crmView.value === 'due' ? sortByFollowUp(list as any[]) : list;
 });
 const byStatus = computed(() => statusCounts(inView.value));
@@ -756,6 +762,10 @@ onMounted(async () => {
 }
 
 .crm-views {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
   margin-bottom: 10px;
 }
 

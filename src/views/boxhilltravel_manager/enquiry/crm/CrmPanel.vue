@@ -9,6 +9,53 @@
       </el-button>
     </div>
 
+    <!-- Batch 1: first reply and follow-up cadence (day 1, 3, 7, 14) with ready-made messages -->
+    <div class="crm-cadence" data-testid="crm-cadence">
+      <div class="crm-cadence-facts">
+        <span>
+          <span class="bht-cell-sub">{{ bt('crmFirstReplyTime') }}:</span>
+          <strong v-if="replyHours !== undefined" :class="{ 'is-slow': replyHours > 24 }">{{ durationText(replyHours) }}</strong>
+          <span v-else class="bht-cell-sub">{{ bt('crmNotYet') }}</span>
+        </span>
+        <span v-if="enquiry.autoReplySentAt" class="bht-cell-sub">{{ bt('crmAutoReplySent', { time: enquiry.autoReplySentAt.slice(0, 16) }) }}</span>
+        <span v-if="isOpenNow">
+          <span class="bht-cell-sub">{{ bt('crmCadence') }}:</span>
+          <strong>{{ bt('crmCadenceStep', { n: followUps, total: CADENCE_STEPS }) }}</strong>
+          <span v-if="nextCadence" class="bht-cell-sub"> · {{ bt('crmCadenceNext', { date: nextCadence }) }}</span>
+        </span>
+        <span v-if="enquiry.depositPaidDate || enquiry.balanceDueDate">
+          <span class="bht-cell-sub">{{ bt('crmDepositPaid') }}:</span> {{ enquiry.depositPaidDate || '-' }}
+          <span class="bht-cell-sub ml-2">{{ bt('crmBalanceDue') }}:</span>
+          <span :class="{ 'is-overdue': balanceDueSoon }">{{ enquiry.balanceDueDate || '-' }}</span>
+        </span>
+      </div>
+
+      <el-alert v-if="askLost" type="warning" show-icon :closable="false" class="mb-2" :title="bt('crmAskLost')" data-testid="crm-ask-lost">
+        <el-button v-if="canEdit" size="small" type="danger" plain :loading="markingLost" data-testid="crm-mark-lost" @click="markLostNoResponse">{{ bt('crmMarkLostNoResponse') }}</el-button>
+      </el-alert>
+
+      <div v-if="isOpenNow" class="crm-template">
+        <div class="crm-template-head">
+          <strong>{{ template.step === 0 ? bt('crmTemplateFirst') : bt('crmTemplateStep', { n: template.step, day: template.day }) }}</strong>
+          <span class="bht-cell-sub">{{ bt('crmTemplateHint') }}</span>
+        </div>
+        <div class="crm-template-text" data-testid="crm-template-text">{{ templateText }}</div>
+        <div class="crm-template-actions">
+          <el-button size="small" icon="DocumentCopy" data-testid="crm-copy-message" @click="copy(templateText)">{{ bt('crmCopyMessage') }}</el-button>
+          <el-button size="small" icon="DocumentCopy" @click="copy(templateSubject)">{{ bt('crmCopySubject') }}</el-button>
+          <template v-if="canEdit">
+            <el-select v-model="followUpChannel" size="small" style="width: 130px" class="ml-auto">
+              <el-option v-for="code in CONTACT_METHODS" :key="code" :label="crmChannelLabel(code)" :value="code" />
+            </el-select>
+            <el-button size="small" type="primary" :loading="logging" :disabled="followUps >= CADENCE_STEPS" data-testid="crm-follow-up-sent" @click="logFollowUp(false)">
+              {{ followUps === 0 && !enquiry.firstReplyTime ? bt('crmFirstReplySent') : bt('crmFollowUpSent') }}
+            </el-button>
+            <el-button size="small" type="success" plain :loading="logging" data-testid="crm-customer-replied" @click="logFollowUp(true)">{{ bt('crmCustomerReplied') }}</el-button>
+          </template>
+        </div>
+      </div>
+    </div>
+
     <el-form :model="form" label-width="150px" size="small" class="crm-form" :disabled="!canEdit">
       <div class="crm-grid">
         <el-form-item :label="bt('crmSource')">
@@ -26,6 +73,27 @@
         </el-form-item>
         <el-form-item :label="bt('crmFirstContact')">
           <el-date-picker v-model="form.firstContactDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" />
+        </el-form-item>
+        <el-form-item :label="bt('crmNationality')">
+          <el-select v-model="form.nationality" filterable clearable style="width: 100%">
+            <el-option v-for="c in countries" :key="c.code" :label="c.name" :value="c.code" />
+          </el-select>
+        </el-form-item>
+        <el-form-item :label="bt('crmResidence')">
+          <el-select v-model="form.country" filterable clearable style="width: 100%">
+            <el-option v-for="c in countries" :key="c.code" :label="c.name" :value="c.code" />
+          </el-select>
+          <span v-if="localTime" class="bht-cell-sub">{{ bt('crmLocalTime', { time: localTime }) }}</span>
+        </el-form-item>
+        <el-form-item :label="bt('crmBudgetRange')">
+          <el-select v-model="form.budgetRange" clearable style="width: 100%">
+            <el-option v-for="code in BUDGET_RANGES" :key="code" :label="bt(`crmBudget${code}`)" :value="code" />
+          </el-select>
+        </el-form-item>
+        <el-form-item :label="bt('crmPreferredContact')">
+          <el-select v-model="form.preferredContactMethod" clearable style="width: 100%">
+            <el-option v-for="code in CONTACT_METHODS" :key="code" :label="crmChannelLabel(code)" :value="code" />
+          </el-select>
         </el-form-item>
         <el-form-item :label="bt('crmChatUrl')" class="crm-span-2">
           <el-input v-model="form.chatUrl" :placeholder="bt('crmChatUrlPlaceholder')" maxlength="500" clearable />
@@ -96,12 +164,29 @@
 </template>
 
 <script setup lang="ts">
-import { getEnquiryGroupMatches, updateEnquiry } from '@/api/boxhilltravel_manager/enquiry';
+import { getEnquiryGroupMatches, logEnquiryFollowUp, updateEnquiry, updateEnquiryStatus } from '@/api/boxhilltravel_manager/enquiry';
 import type { EnquiryDetailVO, EnquiryListVO, EnquiryUpdateForm } from '@/api/boxhilltravel_manager/enquiry/types';
 import modal from '@/plugins/modal';
 import { useBoxhillI18n } from '../../useBoxhillI18n';
 import { useTailorMadeLabels } from '../useTailorMadeLabels';
-import { CRM_CHANNELS, LEAD_SOURCES, safeChatUrl } from './crm';
+import { useI18n } from 'vue-i18n';
+import { todayText } from '../tailorMade';
+import {
+  BUDGET_RANGES,
+  CADENCE_STEPS,
+  CONTACT_METHODS,
+  CRM_CHANNELS,
+  LEAD_SOURCES,
+  cadenceNextDate,
+  countryOptions,
+  durationText,
+  firstReplyHours,
+  isOpen,
+  localTimeIn,
+  safeChatUrl,
+  suggestLostNoResponse
+} from './crm';
+import { fillTemplate, templateFor } from './templates';
 
 const props = defineProps<{ enquiry: EnquiryDetailVO; canEdit: boolean }>();
 const emit = defineEmits<{ saved: []; open: [id: string | number] }>();
@@ -121,7 +206,11 @@ const FIELDS = [
   'tripRequirements',
   'confirmedDepartureDate',
   'openToGroup',
-  'groupCode'
+  'groupCode',
+  'nationality',
+  'country',
+  'budgetRange',
+  'preferredContactMethod'
 ] as const;
 type CrmForm = Pick<EnquiryUpdateForm, (typeof FIELDS)[number]>;
 
@@ -153,6 +242,53 @@ const save = async () => {
     emit('saved');
   } finally {
     saving.value = false;
+  }
+};
+
+/* ---------- batch 1: first reply, cadence, templates ---------- */
+const { locale } = useI18n();
+const countries = computed(() => countryOptions(String(locale.value).startsWith('zh') ? 'zh' : 'en'));
+const isOpenNow = computed(() => isOpen(props.enquiry.pipelineStatus));
+const followUps = computed(() => Number(props.enquiry.followUpCount) || 0);
+const replyHours = computed(() => firstReplyHours(props.enquiry.createTime, props.enquiry.firstReplyTime));
+const nextCadence = computed(() => cadenceNextDate(props.enquiry));
+const askLost = computed(() => suggestLostNoResponse(props.enquiry));
+const balanceDueSoon = computed(() => !!props.enquiry.balanceDueDate && props.enquiry.balanceDueDate <= todayText());
+/** No staff reply yet: the first-reply message; then the message of the next cadence step */
+const template = computed(() => templateFor(followUps.value, !!props.enquiry.firstReplyTime));
+const values = computed(() => ({ name: props.enquiry.fullName, rep: props.enquiry.assigneeName, trip: props.enquiry.tourName || props.enquiry.destination }));
+const templateText = computed(() => fillTemplate(template.value.body, values.value));
+const templateSubject = computed(() => fillTemplate(template.value.subject, values.value));
+const copy = async (text: string) => {
+  await navigator.clipboard.writeText(text);
+  modal.msgSuccess(bt('crmCopied'));
+};
+
+/** Customer's local time from the country of residence (main time zone; empty when unknown) */
+const localTime = computed(() => localTimeIn(props.enquiry.country));
+
+const logging = ref(false);
+const followUpChannel = ref<'EMAIL' | 'WHATSAPP' | 'MESSENGER' | 'PHONE'>((props.enquiry.preferredContactMethod as any) || 'WHATSAPP');
+const logFollowUp = async (customerReplied: boolean) => {
+  logging.value = true;
+  try {
+    await logEnquiryFollowUp(props.enquiry.id, { channel: followUpChannel.value, customerReplied });
+    modal.msgSuccess(customerReplied ? bt('crmCadenceRestarted') : bt('crmFollowUpLogged'));
+    emit('saved');
+  } finally {
+    logging.value = false;
+  }
+};
+
+const markingLost = ref(false);
+const markLostNoResponse = async () => {
+  await modal.confirm(bt('crmMarkLostConfirm'));
+  markingLost.value = true;
+  try {
+    await updateEnquiryStatus(props.enquiry.id, { status: 'LOST', lostReason: 'NO_RESPONSE', note: bt('crmMarkLostNote') });
+    emit('saved');
+  } finally {
+    markingLost.value = false;
   }
 };
 
@@ -212,6 +348,52 @@ watch(() => props.enquiry.id, loadMatches, { immediate: true });
 
 .crm-matches {
   margin-top: 12px;
+}
+
+.crm-cadence {
+  margin-bottom: 12px;
+}
+
+.crm-cadence-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+
+.crm-template {
+  padding: 10px 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
+  background: var(--el-fill-color-lighter);
+}
+
+.crm-template-head {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.crm-template-text {
+  white-space: pre-line;
+  font-size: 13px;
+  line-height: 1.55;
+  margin-bottom: 8px;
+}
+
+.crm-template-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.is-slow,
+.is-overdue {
+  color: var(--el-color-danger);
 }
 
 .crm-matches h5 {

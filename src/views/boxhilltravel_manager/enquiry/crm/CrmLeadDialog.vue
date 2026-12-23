@@ -1,6 +1,6 @@
 <template>
   <el-dialog v-model="visible" :title="bt('crmAddCustomerTitle')" width="680px" append-to-body align-center destroy-on-close data-testid="crm-lead-dialog">
-    <p class="bht-cell-sub crm-hint">{{ bt('crmAddCustomerHint') }}</p>
+    <p class="bht-cell-sub crm-hint">{{ bt('crmAddCustomerHint') }} {{ bt('crmAutoReplyHint') }}</p>
     <el-form ref="formRef" :model="form" :rules="rules" label-position="top" class="crm-lead-form">
       <div class="crm-grid">
         <el-form-item :label="bt('crmCustomerName')" prop="fullName">
@@ -44,6 +44,26 @@
         <el-form-item :label="bt('crmOpenToGroup')">
           <el-switch v-model="form.openToGroup" />
         </el-form-item>
+        <el-form-item :label="bt('crmResidence')" prop="country">
+          <el-select v-model="form.country" filterable clearable style="width: 100%">
+            <el-option v-for="c in countries" :key="c.code" :label="c.name" :value="c.code" />
+          </el-select>
+        </el-form-item>
+        <el-form-item :label="bt('crmNationality')" prop="nationality">
+          <el-select v-model="form.nationality" filterable clearable style="width: 100%">
+            <el-option v-for="c in countries" :key="c.code" :label="c.name" :value="c.code" />
+          </el-select>
+        </el-form-item>
+        <el-form-item :label="bt('crmBudgetRange')" prop="budgetRange">
+          <el-select v-model="form.budgetRange" clearable style="width: 100%">
+            <el-option v-for="code in BUDGET_RANGES" :key="code" :label="bt(`crmBudget${code}`)" :value="code" />
+          </el-select>
+        </el-form-item>
+        <el-form-item :label="bt('crmPreferredContact')" prop="preferredContactMethod">
+          <el-select v-model="form.preferredContactMethod" clearable style="width: 100%">
+            <el-option v-for="code in CONTACT_METHODS" :key="code" :label="crmChannelLabel(code)" :value="code" />
+          </el-select>
+        </el-form-item>
         <el-form-item :label="bt('assignedTo')" prop="assigneeId">
           <el-select v-model="form.assigneeId" :placeholder="bt('tmUnassigned')" clearable filterable style="width: 100%">
             <el-option v-for="user in staffOptions" :key="user.userId" :label="user.nickName" :value="user.userId" />
@@ -73,7 +93,8 @@ import { useBoxhillI18n } from '../../useBoxhillI18n';
 import type { InboxRow } from '../inbox';
 import { todayText } from '../tailorMade';
 import { useTailorMadeLabels } from '../useTailorMadeLabels';
-import { CRM_CHANNELS, LEAD_SOURCES, parseGroupSize, safeChatUrl } from './crm';
+import { useI18n } from 'vue-i18n';
+import { BUDGET_RANGES, CONTACT_METHODS, CRM_CHANNELS, LEAD_SOURCES, countryOptions, parseGroupSize, safeChatUrl } from './crm';
 
 const props = defineProps<{ staffOptions: StaffOptionVO[]; rows: InboxRow[]; me?: string | number }>();
 const emit = defineEmits<{ created: [id: string | number] }>();
@@ -81,6 +102,8 @@ const visible = defineModel<boolean>({ default: false });
 
 const { bt } = useBoxhillI18n();
 const { sourceLabel, crmChannelLabel, travellersText } = useTailorMadeLabels();
+const { locale } = useI18n();
+const countries = computed(() => countryOptions(String(locale.value).startsWith('zh') ? 'zh' : 'en'));
 
 const empty = (): EnquiryCreateForm => ({
   fullName: '',

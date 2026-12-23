@@ -24,12 +24,12 @@ import {
   seedNotes,
   seedProposals
 } from './mockData';
-import { CRM_SEED_FIELDS, seedCrmEnquiries } from './crmMockData';
-import { buildReport, groupMatches } from '@/views/boxhilltravel_manager/enquiry/crm/crm';
+import { CRM_SEED_FIELDS, seedCrmEnquiries, withFirstReply } from './crmMockData';
+import { buildReport, cadenceNextDate, groupMatches } from '@/views/boxhilltravel_manager/enquiry/crm/crm';
 
 const db = {
   // CRM fields (source, campaign, channel, ...) on the old seed rows, plus the CRM sample customers
-  enquiries: [...seedEnquiries().map(e => ({ ...e, ...CRM_SEED_FIELDS[e.id] })), ...seedCrmEnquiries()],
+  enquiries: [...seedEnquiries().map(e => ({ ...e, ...CRM_SEED_FIELDS[e.id] })), ...seedCrmEnquiries()].map(withFirstReply),
   notes: seedNotes(),
   ...seedProposals(),
   seq: 10000
@@ -134,12 +134,35 @@ const createLead = (body: any) => {
     enquiryCategory: 'TAILOR_MADE',
     pipelineStatus: 'NEW',
     assigneeName: staff?.nickName,
-    readStatus: 1
+    readStatus: 1,
+    followUpCount: 0
   };
   db.enquiries.push(enquiry);
   record(enquiry.id, 'SYSTEM', `Customer added by ${ME.nickName}`);
+  // Batch 1: the server sends the first reply by email at once (not WhatsApp)
+  if (enquiry.emailAddress) {
+    enquiry.autoReplySentAt = nowText();
+    record(enquiry.id, 'SYSTEM', 'Automatic first reply sent by email (travel month, group size, budget)');
+  }
   if (String(firstNote || '').trim()) record(enquiry.id, 'NOTE', String(firstNote).trim());
   return enquiry.id;
+};
+
+/** POST /{id}/follow-ups (batch 1): count the follow-up and move the next date along the cadence */
+const logFollowUp = (id: unknown, body: any) => {
+  const enquiry = findEnquiry(id);
+  if (body.customerReplied) {
+    enquiry.followUpCount = 0;
+    enquiry.firstContactDate = isoDate(new Date());
+    record(enquiry.id, 'NOTE', String(body.note || '').trim() || 'Customer replied; follow-up cadence restarted');
+  } else {
+    enquiry.followUpCount = Math.min(4, (enquiry.followUpCount || 0) + 1);
+    record(enquiry.id, (({ EMAIL: 'EMAIL', WHATSAPP: 'WHATSAPP', PHONE: 'CALL' }) as Record<string, EnquiryNoteVO['noteType']>)[body.channel] || 'NOTE', String(body.note || '').trim() || `Follow-up ${enquiry.followUpCount} of 4 sent`);
+  }
+  enquiry.lastContactTime = nowText();
+  enquiry.firstReplyTime ??= enquiry.lastContactTime;
+  enquiry.firstContactDate ??= isoDate(new Date());
+  enquiry.nextFollowUp = cadenceNextDate(enquiry);
 };
 
 /* ---------------- proposals ---------------- */
@@ -377,6 +400,7 @@ const routes: Array<[string, RegExp, Handler]> = [
   }],
   ['get', /^\/boxhilltravel_manager\/enquiry\/staff-options$/, () => clone(STAFF)],
   /* ---- CRM (customer follow-up) ---- */
+  ['post', /^\/boxhilltravel_manager\/enquiry\/(\d+)\/follow-ups$/, (m, _p, b) => logFollowUp(m[1], b)],
   ['post', /^\/boxhilltravel_manager\/enquiry$/, (_m, _p, b) => createLead(b)],
   ['get', /^\/boxhilltravel_manager\/enquiry\/report$/, (_m, p) => buildReport(db.enquiries.map(toListRow), String(p.month || ''), '')],
   ['get', /^\/boxhilltravel_manager\/enquiry\/(\d+)\/group-matches$/, m => groupMatches(findEnquiry(m[1]), db.enquiries).slice(0, 20).map(toListRow)],
@@ -400,7 +424,10 @@ const routes: Array<[string, RegExp, Handler]> = [
     const enquiry = findEnquiry(m[1]);
     if (!String(b.content || '').trim()) fail('Note content is required');
     record(enquiry.id, b.noteType || 'NOTE', String(b.content).trim());
-    if (b.noteType && b.noteType !== 'NOTE') enquiry.lastContactTime = nowText();
+    if (b.noteType && b.noteType !== 'NOTE') {
+      enquiry.lastContactTime = nowText();
+      enquiry.firstReplyTime ??= enquiry.lastContactTime;
+    }
   }],
   ['post', /^\/boxhilltravel_manager\/tm-proposal$/, (_m, _p, b) => createProposal(b)],
   ['get', /^\/boxhilltravel_manager\/tm-proposal\/by-enquiry\/(\d+)$/, m =>

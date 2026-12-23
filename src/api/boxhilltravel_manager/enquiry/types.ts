@@ -27,6 +27,34 @@ export interface EnquiryCrmFields {
   tripRequirements?: string;
   /** LEAD_SHEET_2026_12 for imported rows */
   importBatch?: string;
+
+  /* ---- batch 1 ---- */
+  /** Nationality (ISO 3166-1 alpha-2), for visa notes */
+  nationality?: string;
+  /** Country of residence (ISO alpha-2), for the contact time zone */
+  country?: string;
+  /** UNDER_1000, 1000_2000, 2000_3500, 3500_5000, OVER_5000, NOT_SURE (USD per person) */
+  budgetRange?: string;
+  /** WHATSAPP, EMAIL, PHONE, MESSENGER */
+  preferredContactMethod?: string;
+  /** When the automatic first email went out (server) */
+  autoReplySentAt?: string;
+  /** First staff reply (call, email, WhatsApp note or reply); the auto email does not count */
+  firstReplyTime?: string;
+  /** Follow-ups logged since the customer last replied (0..4); reset by a customer reply */
+  followUpCount?: number;
+  /** Read from the linked order, never typed in here */
+  depositPaidDate?: string;
+  balanceDueDate?: string;
+}
+
+/** POST /{id}/follow-ups (batch 1): a cadence follow-up was sent; the server sets the next date */
+export interface EnquiryFollowUpForm {
+  channel: 'EMAIL' | 'WHATSAPP' | 'MESSENGER' | 'PHONE';
+  /** Optional text, saved as a note */
+  note?: string;
+  /** true when the customer has answered (resets the cadence) */
+  customerReplied?: boolean;
 }
 
 /** EnquiryPipelineStatus (Java enum). ACCEPTED and WON are set by the system only. */
@@ -132,7 +160,7 @@ export interface EnquiryAssignForm {
 }
 
 /** PUT /{id} (EnquiryUpdateBo) */
-export interface EnquiryUpdateForm extends Omit<EnquiryCrmFields, 'importBatch'> {
+export interface EnquiryUpdateForm extends Omit<EnquiryCrmFields, 'importBatch' | 'autoReplySentAt' | 'firstReplyTime' | 'followUpCount' | 'depositPaidDate' | 'balanceDueDate'> {
   destination?: string;
   tourId?: string | number;
   travelWhen?: string;
@@ -158,7 +186,7 @@ export interface StaffOptionVO {
 }
 
 /** POST /enquiry (CRM): a customer who wrote by WhatsApp, email, Messenger or a Meta form */
-export interface EnquiryCreateForm extends Omit<EnquiryCrmFields, 'importBatch' | 'finalPriceUsd'> {
+export interface EnquiryCreateForm extends Omit<EnquiryCrmFields, 'importBatch' | 'finalPriceUsd' | 'autoReplySentAt' | 'firstReplyTime' | 'followUpCount' | 'depositPaidDate' | 'balanceDueDate'> {
   fullName: string;
   emailAddress?: string;
   phoneNumber?: string;
@@ -180,6 +208,8 @@ export interface EnquiryCreateForm extends Omit<EnquiryCrmFields, 'importBatch' 
 /** GET /enquiry/report?month=YYYY-MM (CRM) */
 export interface EnquiryReportLineVO {
   key: string;
+  /** Average hours from lead created to first staff reply */
+  avgFirstReplyHours?: number;
   leads: number;
   quotes: number;
   won: number;

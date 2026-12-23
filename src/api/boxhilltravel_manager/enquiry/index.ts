@@ -5,6 +5,7 @@
 import type {
   EnquiryAssignForm,
   EnquiryCreateForm,
+  EnquiryFollowUpForm,
   EnquiryDetailVO,
   EnquiryListVO,
   EnquiryNoteForm,
@@ -61,3 +62,7 @@ export const getEnquiryReport = (month: string): AxiosPromise<EnquiryReportVO> =
 
 /** Other open customers for the same tour and travel month (group matching) */
 export const getEnquiryGroupMatches = (id: string | number): AxiosPromise<EnquiryListVO[]> => tmRequest({ url: `${BASE}/${id}/group-matches`, method: 'get' });
+
+/** Log a cadence follow-up (day 1, 3, 7, 14); the server sets the next follow-up date */
+export const logEnquiryFollowUp = (id: string | number, data: EnquiryFollowUpForm): AxiosPromise<void> =>
+  tmRequest({ url: `${BASE}/${id}/follow-ups`, method: 'post', data });
