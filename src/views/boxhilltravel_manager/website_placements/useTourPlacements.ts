@@ -32,6 +32,14 @@ export const PLACEMENT_LABEL_KEYS: Record<PlacementFilter, string> = {
   none: 'wpFilterNone'
 };
 
+/** One-word labels for narrow places (the tour list column); the full label goes in the tooltip */
+export const PLACEMENT_SHORT_LABEL_KEYS: Record<PlacementKey, string> = {
+  seasonPick: 'wpSpotSeasonPickShort',
+  toursMenu: 'wpSpotToursMenuShort',
+  homepage: 'wpSpotHomepageShort',
+  hotDeal: 'wpSpotHotDealShort'
+};
+
 export const PLACEMENT_TAG_TYPES: Record<PlacementKey, 'primary' | 'success' | 'warning' | 'danger'> = {
   seasonPick: 'warning',
   toursMenu: 'primary',
@@ -42,6 +50,8 @@ export const PLACEMENT_TAG_TYPES: Record<PlacementKey, 'primary' | 'success' | '
 export interface PlacementTag {
   key: string;
   labelKey: string;
+  /** shorter label for narrow places; uses the same `named` values */
+  shortLabelKey: string;
   /** values for the label text */
   named?: Record<string, unknown>;
   type: 'primary' | 'success' | 'warning' | 'danger' | 'info';
@@ -83,6 +93,7 @@ export const useTourPlacements = () => {
     const out: PlacementTag[] = spots.map(key => ({
       key,
       labelKey: PLACEMENT_LABEL_KEYS[key],
+      shortLabelKey: PLACEMENT_SHORT_LABEL_KEYS[key],
       type: PLACEMENT_TAG_TYPES[key],
       page: key === 'hotDeal' || (key === 'homepage' && card?.from === 'hot') ? LIST_PAGES.hot : LIST_PAGES.featured
     }));
@@ -90,10 +101,10 @@ export const useTourPlacements = () => {
     const hPos = position(lists.value.hot, tourId);
     const published = status === undefined ? tours.value.get(String(tourId))?.status === TOUR_PUBLISHED : status === TOUR_PUBLISHED;
     if (fPos && !spots.some(s => s !== 'hotDeal')) {
-      out.push({ key: 'featuredHidden', labelKey: published ? 'wpTagFeaturedNotShown' : 'wpTagFeaturedUnpublished', named: { n: fPos }, type: 'info', page: LIST_PAGES.featured, hidden: true });
+      out.push({ key: 'featuredHidden', labelKey: published ? 'wpTagFeaturedNotShown' : 'wpTagFeaturedUnpublished', shortLabelKey: 'wpTagFeaturedShort', named: { n: fPos }, type: 'info', page: LIST_PAGES.featured, hidden: true });
     }
     if (hPos && !spots.includes('hotDeal')) {
-      out.push({ key: 'hotHidden', labelKey: published ? 'wpTagHotNotShown' : 'wpTagHotUnpublished', named: { n: hPos }, type: 'info', page: LIST_PAGES.hot, hidden: true });
+      out.push({ key: 'hotHidden', labelKey: published ? 'wpTagHotNotShown' : 'wpTagHotUnpublished', shortLabelKey: 'wpTagHotShort', named: { n: hPos }, type: 'info', page: LIST_PAGES.hot, hidden: true });
     }
     return out;
   };

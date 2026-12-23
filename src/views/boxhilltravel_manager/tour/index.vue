@@ -13,7 +13,7 @@
           <el-option :label="bt('unpublished')" :value="statusInactiveValue" />
         </el-select>
       </el-form-item>
-      <el-form-item :label="bt('wpOnWebsite')" prop="placement">
+      <el-form-item :label="bt('wpWebsiteShort')" prop="placement">
         <el-select v-model="queryParams.placement" :placeholder="bt('wpFilterAll')" clearable @change="handleQuery">
           <el-option v-for="f in PLACEMENT_FILTERS" :key="f" :label="bt(PLACEMENT_LABEL_KEYS[f])" :value="f" />
         </el-select>
@@ -68,6 +68,22 @@
 
         </template>
         <el-table-column type="selection" width="44" align="center" fixed="left" />
+        <el-table-column :label="bt('tour')" prop="name" min-width="254">
+          <template #default="scope">
+            <div class="tour-cell">
+              <el-image v-if="scope.row.coverImageUrl" class="tour-thumb" :src="scope.row.coverImageUrl" fit="cover" lazy>
+                <template #error>
+                  <div class="tour-thumb tour-thumb--empty"><el-icon><PictureFilled /></el-icon></div>
+                </template>
+              </el-image>
+              <div v-else class="tour-thumb tour-thumb--empty"><el-icon><PictureFilled /></el-icon></div>
+              <div class="tour-cell-text">
+                <a class="tour-name-link" :title="scope.row.name" @click.prevent="openEditor(scope.row)">{{ scope.row.name }}</a>
+                <span class="tour-code">{{ scope.row.code }}</span>
+              </div>
+            </div>
+          </template>
+        </el-table-column>
         <el-table-column :label="bt('countriesShort')" align="center" prop="countryNames" width="72" class-name="tour-country-col">
           <template #default="scope">
             <div v-if="scope.row.countryNames?.length" class="tour-country-flags">
@@ -87,28 +103,22 @@
             <span v-else>-</span>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('tour')" prop="name" min-width="254">
+        <el-table-column :label="bt('days')" align="center" prop="durationDays" width="64" />
+        <el-table-column :label="bt('priceShort')" align="right" prop="salePrice" width="120">
           <template #default="scope">
-            <div class="tour-cell">
-              <el-image v-if="scope.row.coverImageUrl" class="tour-thumb" :src="scope.row.coverImageUrl" fit="cover" lazy>
-                <template #error>
-                  <div class="tour-thumb tour-thumb--empty"><el-icon><PictureFilled /></el-icon></div>
-                </template>
-              </el-image>
-              <div v-else class="tour-thumb tour-thumb--empty"><el-icon><PictureFilled /></el-icon></div>
-              <div class="tour-cell-text">
-                <a class="tour-name-link" :title="scope.row.name" @click.prevent="openEditor(scope.row)">{{ scope.row.name }}</a>
-                <span class="tour-code">{{ scope.row.code }}</span>
-              </div>
+            <div class="tour-price">
+              <span class="tour-price-sale">{{ formatMoney(scope.row.salePrice, scope.row.currency) }}</span>
+              <span v-if="hasDetailValue(scope.row.basePrice) && Number(scope.row.basePrice) !== Number(scope.row.salePrice)" class="tour-price-base">{{ formatMoney(scope.row.basePrice, scope.row.currency) }}</span>
+              <span v-if="hasDetailValue(scope.row.singleSupplement) && Number(scope.row.singleSupplement) > 0" class="tour-price-extra" :title="bt('singleSupplement')">{{ bt('singleSuppShort') }} {{ formatMoney(scope.row.singleSupplement, scope.row.currency) }}</span>
             </div>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('wpOnWebsite')" min-width="150">
+        <el-table-column :label="bt('category')" prop="travelStyle" min-width="150">
           <template #default="scope">
-            <div class="tour-placements">
-              <el-tooltip v-for="tag in placementTags(scope.row)" :key="tag.key" :content="bt(tag.hidden ? 'wpTagHiddenTip' : 'wpTagTip')" placement="top" :show-after="300">
-                <el-tag size="small" :type="tag.type" :effect="tag.hidden ? 'plain' : 'light'" class="tour-placement-tag" disable-transitions @click="openPage(tag.page)">{{ bt(tag.labelKey, tag.named) }}</el-tag>
-              </el-tooltip>
+            <div class="tour-category-tags">
+              <template v-for="cat in categoryTags(scope.row)" :key="cat.key">
+                <el-tag size="small" :type="cat.type" :class="cat.cls" :title="cat.title" disable-transitions>{{ cat.label }}</el-tag>
+              </template>
             </div>
           </template>
         </el-table-column>
@@ -127,26 +137,30 @@
             <el-tag v-else size="small" :type="scope.row.status === statusActiveValue ? 'success' : 'info'" disable-transitions>{{ scope.row.status === statusActiveValue ? bt('published') : bt('draft') }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('days')" align="center" prop="durationDays" width="64" />
-        <el-table-column :label="bt('category')" prop="travelStyle" min-width="174">
+        <el-table-column :label="bt('wpWebsiteShort')" min-width="104" class-name="tour-website-col">
           <template #default="scope">
-            <div class="tour-category-tags">
-              <template v-for="cat in categoryTags(scope.row)" :key="cat.key">
-                <el-tag size="small" :type="cat.type" :class="cat.cls" :title="cat.title" disable-transitions>{{ cat.label }}</el-tag>
-              </template>
+            <div class="tour-placements">
+              <el-tooltip v-for="tag in placementTags(scope.row)" :key="tag.key" placement="top" :show-after="200">
+                <template #content>
+                  <div class="tour-placement-tip">
+                    <strong>{{ bt(tag.labelKey, tag.named) }}</strong>
+                    <div>{{ bt(tag.hidden ? 'wpTagHiddenTip' : 'wpTagTip') }}</div>
+                  </div>
+                </template>
+                <el-tag
+                  size="small"
+                  :type="tag.type"
+                  :effect="tag.hidden ? 'plain' : 'light'"
+                  :class="['tour-placement-tag', { 'tour-placement-tag--hidden': tag.hidden }]"
+                  :aria-label="bt(tag.labelKey, tag.named)"
+                  disable-transitions
+                  @click="openPage(tag.page)"
+                >{{ bt(tag.shortLabelKey, tag.named) }}</el-tag>
+              </el-tooltip>
             </div>
           </template>
         </el-table-column>
-        <el-table-column :label="bt('priceShort')" align="right" prop="salePrice" width="120">
-          <template #default="scope">
-            <div class="tour-price">
-              <span class="tour-price-sale">{{ formatMoney(scope.row.salePrice, scope.row.currency) }}</span>
-              <span v-if="hasDetailValue(scope.row.basePrice) && Number(scope.row.basePrice) !== Number(scope.row.salePrice)" class="tour-price-base">{{ formatMoney(scope.row.basePrice, scope.row.currency) }}</span>
-              <span v-if="hasDetailValue(scope.row.singleSupplement) && Number(scope.row.singleSupplement) > 0" class="tour-price-extra" :title="bt('singleSupplement')">{{ bt('singleSuppShort') }} {{ formatMoney(scope.row.singleSupplement, scope.row.currency) }}</span>
-            </div>
-          </template>
-        </el-table-column>
-        <el-table-column :label="bt('sort')" align="center" prop="sortOrder" width="100">
+        <el-table-column :label="bt('sort')" align="center" prop="sortOrder" width="92">
           <template #default="scope">
             <el-input-number
               v-model="scope.row.sortOrder"
@@ -1091,6 +1105,27 @@ onMounted(() => {
   min-width: 24px;
   padding: 0 3px;
   color: var(--el-text-color-secondary);
+}
+
+/* Website column: one-word tags that wrap; the full wording is in the tooltip */
+.tour-placements {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.tour-placement-tag {
+  cursor: pointer;
+}
+
+/* In a list but not shown on the website */
+.tour-placement-tag--hidden {
+  border-style: dashed;
+}
+
+.tour-placement-tip {
+  max-width: 260px;
+  line-height: 1.45;
 }
 
 .tour-detail-descriptions :deep(.el-descriptions__label) {
