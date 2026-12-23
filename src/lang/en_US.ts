@@ -1,3 +1,5 @@
+import { enquiryCrmText } from './enquiryCrm';
+
 export default {
   route: {
     workbench: "Workbench",
@@ -288,6 +290,7 @@ export default {
   },
   boxhilltravelManager: {
     text: {
+      ...enquiryCrmText.en,
       tourBulkImport: "Bulk Import Tours",
       importing: "Importing, please wait…",
       importDragText: "Drop the file here, or",

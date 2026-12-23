@@ -4,10 +4,12 @@
  */
 import type {
   EnquiryAssignForm,
+  EnquiryCreateForm,
   EnquiryDetailVO,
   EnquiryListVO,
   EnquiryNoteForm,
   EnquiryQuery,
+  EnquiryReportVO,
   EnquiryStatusForm,
   EnquirySummaryVO,
   EnquiryUpdateForm,
@@ -48,3 +50,14 @@ export const addEnquiryNote = (id: string | number, data: EnquiryNoteForm): Axio
   tmRequest({ url: `${BASE}/${id}/notes`, method: 'post', data });
 
 export const listEnquiryStaffOptions = (): AxiosPromise<StaffOptionVO[]> => tmRequest({ url: `${BASE}/staff-options`, method: 'get' });
+
+/* ---------- customer follow-up (CRM); backend: see the CRM developer issue ---------- */
+
+/** Add a customer by hand (WhatsApp, email, Messenger, Meta form); returns the new id */
+export const createEnquiry = (data: EnquiryCreateForm): AxiosPromise<string | number> => tmRequest({ url: BASE, method: 'post', data });
+
+/** Leads received in the month, with quotes, won, lost and revenue by source/campaign and by rep */
+export const getEnquiryReport = (month: string): AxiosPromise<EnquiryReportVO> => tmRequest({ url: `${BASE}/report`, method: 'get', params: { month } });
+
+/** Other open customers for the same tour and travel month (group matching) */
+export const getEnquiryGroupMatches = (id: string | number): AxiosPromise<EnquiryListVO[]> => tmRequest({ url: `${BASE}/${id}/group-matches`, method: 'get' });

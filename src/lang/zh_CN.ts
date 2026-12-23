@@ -1,3 +1,5 @@
+import { enquiryCrmText } from './enquiryCrm';
+
 export default {
   route: {
     workbench: "移动工作台",
@@ -288,6 +290,7 @@ export default {
   },
   boxhilltravelManager: {
     text: {
+      ...enquiryCrmText.zh,
       tourBulkImport: "线路批量导入",
       importing: "正在导入，请稍候…",
       importDragText: "将文件拖到此处，或",

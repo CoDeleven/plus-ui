@@ -10,12 +10,13 @@ type TagType = 'primary' | 'success' | 'info' | 'warning' | 'danger';
 
 /** Pipeline tabs, in order. ON_HOLD exists in the backend enum and gets a tab only when used. */
 export const PIPELINE_TABS: EnquiryStatus[] = ['NEW', 'CONTACTED', 'PROPOSAL_SENT', 'ACCEPTED', 'WON', 'LOST'];
-export const ALL_STATUSES: EnquiryStatus[] = ['NEW', 'CONTACTED', 'PROPOSAL_SENT', 'ACCEPTED', 'WON', 'ON_HOLD', 'LOST'];
+export const ALL_STATUSES: EnquiryStatus[] = ['NEW', 'CONTACTED', 'PROPOSAL_SENT', 'NEGOTIATING', 'ACCEPTED', 'WON', 'ON_HOLD', 'LOST'];
 
 export const ENQUIRY_STATUS_TAG: Record<EnquiryStatus, TagType> = {
   NEW: 'info',
   CONTACTED: 'primary',
   PROPOSAL_SENT: 'warning',
+  NEGOTIATING: 'warning',
   ACCEPTED: 'warning',
   WON: 'success',
   ON_HOLD: 'info',
@@ -61,11 +62,13 @@ export const BALANCE_DUE_DAYS = 60;
  * never ACCEPTED/WON (system only); nothing once WON; LOST from any open status; a LOST
  * enquiry can only be reopened to CONTACTED.
  */
-export const allowedStatusMoves = (current?: EnquiryStatus): EnquiryStatus[] => {
+export const allowedStatusMoves = (current?: EnquiryStatus, withNegotiating = false): EnquiryStatus[] => {
   const from = current || 'NEW';
   if (from === 'WON') return [];
   if (from === 'LOST') return ['CONTACTED'];
-  return (['NEW', 'CONTACTED', 'PROPOSAL_SENT', 'ON_HOLD', 'LOST'] as EnquiryStatus[]).filter(status => status !== from);
+  // NEGOTIATING needs the backend of the CRM issue (crm/crm.ts, CRM_ENABLED)
+  const open: EnquiryStatus[] = withNegotiating ? ['NEW', 'CONTACTED', 'PROPOSAL_SENT', 'NEGOTIATING', 'ON_HOLD', 'LOST'] : ['NEW', 'CONTACTED', 'PROPOSAL_SENT', 'ON_HOLD', 'LOST'];
+  return open.filter(status => status !== from);
 };
 
 /** Open statuses: overdue follow-up only counts for these */

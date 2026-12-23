@@ -4,8 +4,34 @@
  */
 import type { TmProposalWithVersionsVO } from '@/api/boxhilltravel_manager/tm_proposal/types';
 
+/**
+ * Customer follow-up (CRM) fields, see the developer issue "Backend: customer follow-up (CRM) on
+ * Enquiries + one-time import of the lead sheet". Optional until the backend returns them.
+ */
+export interface EnquiryCrmFields {
+  /** WEBSITE, META_LEAD_FORM, META_AD, WHATSAPP, EMAIL, REFERRAL, REPEAT, OTHER, UNKNOWN */
+  leadSource?: string;
+  /** Ad campaign name, e.g. "Beijing & Shanghai" */
+  campaign?: string;
+  /** Link to the conversation (Meta Business inbox, WhatsApp, Gmail thread); staff only */
+  chatUrl?: string;
+  firstContactDate?: string;
+  quoteSentDate?: string;
+  /** Free text quote summary from before quotes were made in the admin */
+  quotedPriceText?: string;
+  /** Filled by the server from the order when the deposit is paid; staff may correct it */
+  finalPriceUsd?: number;
+  confirmedDepartureDate?: string;
+  openToGroup?: boolean;
+  groupCode?: string;
+  tripRequirements?: string;
+  /** LEAD_SHEET_2026_12 for imported rows */
+  importBatch?: string;
+}
+
 /** EnquiryPipelineStatus (Java enum). ACCEPTED and WON are set by the system only. */
-export type EnquiryStatus = 'NEW' | 'CONTACTED' | 'PROPOSAL_SENT' | 'ACCEPTED' | 'WON' | 'ON_HOLD' | 'LOST';
+/** NEGOTIATING is new with the CRM issue (owner's step between Quote sent and Deposit paid). */
+export type EnquiryStatus = 'NEW' | 'CONTACTED' | 'PROPOSAL_SENT' | 'NEGOTIATING' | 'ACCEPTED' | 'WON' | 'ON_HOLD' | 'LOST';
 export type EnquiryCategory = 'GENERAL' | 'TAILOR_MADE';
 export type EnquiryNoteType = 'NOTE' | 'CALL' | 'EMAIL' | 'WHATSAPP' | 'STATUS' | 'SYSTEM';
 
@@ -27,7 +53,7 @@ export interface EnquiryQuery {
 }
 
 /** EnquiryListVo */
-export interface EnquiryListVO {
+export interface EnquiryListVO extends EnquiryCrmFields {
   id: string | number;
   createTime?: string;
   enquiryCategory?: EnquiryCategory;
@@ -106,7 +132,7 @@ export interface EnquiryAssignForm {
 }
 
 /** PUT /{id} (EnquiryUpdateBo) */
-export interface EnquiryUpdateForm {
+export interface EnquiryUpdateForm extends Omit<EnquiryCrmFields, 'importBatch'> {
   destination?: string;
   tourId?: string | number;
   travelWhen?: string;
@@ -129,4 +155,41 @@ export interface EnquiryNoteForm {
 export interface StaffOptionVO {
   userId: string | number;
   nickName: string;
+}
+
+/** POST /enquiry (CRM): a customer who wrote by WhatsApp, email, Messenger or a Meta form */
+export interface EnquiryCreateForm extends Omit<EnquiryCrmFields, 'importBatch' | 'finalPriceUsd'> {
+  fullName: string;
+  emailAddress?: string;
+  phoneNumber?: string;
+  replyChannel?: string;
+  destination?: string;
+  tourId?: string | number;
+  travelWhen?: string;
+  startDate?: string;
+  adults?: number;
+  children?: number;
+  assigneeId?: string | number;
+  nextFollowUp?: string;
+  /** Received date when it is not today ('YYYY-MM-DD') */
+  receivedDate?: string;
+  /** Becomes the first entry of the notes history */
+  firstNote?: string;
+}
+
+/** GET /enquiry/report?month=YYYY-MM (CRM) */
+export interface EnquiryReportLineVO {
+  key: string;
+  leads: number;
+  quotes: number;
+  won: number;
+  lost: number;
+  revenueUsd: number;
+  conversion: number;
+}
+export interface EnquiryReportVO {
+  month: string;
+  totals: EnquiryReportLineVO;
+  bySource: EnquiryReportLineVO[];
+  byRep: EnquiryReportLineVO[];
 }

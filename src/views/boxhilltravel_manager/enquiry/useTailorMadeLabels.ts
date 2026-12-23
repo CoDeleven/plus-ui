@@ -5,6 +5,7 @@
  */
 import { useI18n } from 'vue-i18n';
 import { useBoxhillI18n } from '../useBoxhillI18n';
+import { CRM_ENABLED } from './crm/crm';
 
 export const useTailorMadeLabels = () => {
   const { bt } = useBoxhillI18n();
@@ -27,7 +28,10 @@ export const useTailorMadeLabels = () => {
 
   return {
     travellersText,
-    statusLabel: (code?: string | null) => label('tmStatus', code || 'NEW'),
+    /** With the CRM on, the owner's step names (Replied, Quote sent, Won (deposit paid), ...) */
+    statusLabel: (code?: string | null) => label(CRM_ENABLED ? 'crmStatus' : 'tmStatus', code || 'NEW'),
+    sourceLabel: (code?: string | null) => label('crmSource', code || 'UNKNOWN'),
+    crmChannelLabel: (code?: string | null) => label('crmChannel', code),
     versionLabel: (code?: string | null) => label('tmVersionStatus', code),
     proposalStatusLabel: (code?: string | null) => label('tmVersionStatus', code),
     lostReasonLabel: (code?: string | null) => label('tmLost', code),

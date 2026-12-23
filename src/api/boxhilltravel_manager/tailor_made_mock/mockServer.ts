@@ -24,9 +24,12 @@ import {
   seedNotes,
   seedProposals
 } from './mockData';
+import { CRM_SEED_FIELDS, seedCrmEnquiries } from './crmMockData';
+import { buildReport, groupMatches } from '@/views/boxhilltravel_manager/enquiry/crm/crm';
 
 const db = {
-  enquiries: seedEnquiries(),
+  // CRM fields (source, campaign, channel, ...) on the old seed rows, plus the CRM sample customers
+  enquiries: [...seedEnquiries().map(e => ({ ...e, ...CRM_SEED_FIELDS[e.id] })), ...seedCrmEnquiries()],
   notes: seedNotes(),
   ...seedProposals(),
   seq: 10000
@@ -86,7 +89,7 @@ const filterEnquiries = (params: Record<string, any>, ignoreStatus = false) => {
     .toSorted((a, b) => String(b.createTime).localeCompare(String(a.createTime)));
 };
 
-const STAFF_SETTABLE: EnquiryStatus[] = ['NEW', 'CONTACTED', 'PROPOSAL_SENT', 'ON_HOLD', 'LOST'];
+const STAFF_SETTABLE: EnquiryStatus[] = ['NEW', 'CONTACTED', 'PROPOSAL_SENT', 'NEGOTIATING', 'ON_HOLD', 'LOST'];
 
 const updateStatus = (id: unknown, body: any) => {
   const enquiry = findEnquiry(id);
@@ -116,6 +119,27 @@ const assign = (ids: unknown[], assigneeId: unknown) => {
     enquiry.assigneeName = staff?.nickName;
     record(enquiry.id, 'SYSTEM', staff ? `Assigned to ${staff.nickName}` : 'Unassigned');
   });
+};
+
+/** POST /enquiry (CRM): a customer added by hand; the first note starts the history */
+const createLead = (body: any) => {
+  if (!String(body.fullName || '').trim()) fail('Customer name is required');
+  if (!body.emailAddress && !body.phoneNumber && !body.chatUrl) fail('An email, a phone number or a chat link is required');
+  const staff = STAFF.find(s => String(s.userId) === String(body.assigneeId));
+  const { firstNote, receivedDate, ...fields } = clone(body);
+  const enquiry: MockEnquiry = {
+    ...fields,
+    id: nextId(),
+    createTime: receivedDate ? `${receivedDate} 09:00:00` : nowText(),
+    enquiryCategory: 'TAILOR_MADE',
+    pipelineStatus: 'NEW',
+    assigneeName: staff?.nickName,
+    readStatus: 1
+  };
+  db.enquiries.push(enquiry);
+  record(enquiry.id, 'SYSTEM', `Customer added by ${ME.nickName}`);
+  if (String(firstNote || '').trim()) record(enquiry.id, 'NOTE', String(firstNote).trim());
+  return enquiry.id;
 };
 
 /* ---------------- proposals ---------------- */
@@ -352,6 +376,10 @@ const routes: Array<[string, RegExp, Handler]> = [
     return { countsByStatus, total: rows.length };
   }],
   ['get', /^\/boxhilltravel_manager\/enquiry\/staff-options$/, () => clone(STAFF)],
+  /* ---- CRM (customer follow-up) ---- */
+  ['post', /^\/boxhilltravel_manager\/enquiry$/, (_m, _p, b) => createLead(b)],
+  ['get', /^\/boxhilltravel_manager\/enquiry\/report$/, (_m, p) => buildReport(db.enquiries.map(toListRow), String(p.month || ''), '')],
+  ['get', /^\/boxhilltravel_manager\/enquiry\/(\d+)\/group-matches$/, m => groupMatches(findEnquiry(m[1]), db.enquiries).slice(0, 20).map(toListRow)],
   ['put', /^\/boxhilltravel_manager\/enquiry\/assign$/, (_m, _p, b) => assign(b.ids || [], b.assigneeId)],
   ['get', /^\/boxhilltravel_manager\/enquiry\/(\d+)$/, m => {
     const enquiry = findEnquiry(m[1]);

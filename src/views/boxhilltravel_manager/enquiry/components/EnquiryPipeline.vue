@@ -73,6 +73,10 @@
             <el-button v-if="selected.length && canDelete && tab === 'other'" type="danger" plain icon="Delete" data-testid="bulk-delete" @click="handleDelete(selected)">
               {{ bt('delete') }} ({{ selected.length }})
             </el-button>
+            <template v-if="crmOn && mode === 'enquiries' && tab === 'sales'">
+              <el-button plain icon="DataAnalysis" data-testid="crm-report" @click="reportVisible = true">{{ bt('crmReport') }}</el-button>
+              <el-button v-if="canAddLead" type="primary" icon="Plus" data-testid="crm-add-customer" @click="leadVisible = true">{{ bt('crmAddCustomer') }}</el-button>
+            </template>
             <right-toolbar v-model:show-search="showSearch" :search="false" @query-table="reload" />
           </div>
         </div>
@@ -100,11 +104,21 @@
 
       <el-alert v-if="truncated" type="info" show-icon :closable="false" class="mb-2" :title="bt('inboxTruncated', { n: INBOX_LIMIT })" />
 
+      <!-- Customer follow-up views (CRM) -->
+      <div v-if="crmOn && tab === 'sales' && mode === 'enquiries'" class="crm-views" data-testid="crm-views">
+        <el-segmented v-model="crmView" :options="crmViewOptions" @change="handleQuery">
+          <template #default="{ item }">
+            <span :class="{ 'is-overdue': item.value === 'due' && crmCounts.due && crmView !== 'due' }">{{ item.label }}</span>
+            <span class="tab-count">{{ item.count }}</span>
+          </template>
+        </el-segmented>
+      </div>
+
       <div v-if="tab === 'sales'" class="status-bar">
         <el-radio-group :model-value="statusTab" class="status-tabs" @change="handleStatusTab">
           <el-radio-button value="all">{{ bt('tmTabAll') }} <span class="tab-count">{{ tabTotal }}</span></el-radio-button>
           <el-radio-button v-for="status in visibleTabs" :key="status" :value="status">
-            {{ bt(`tmStatus${status}`) }} <span class="tab-count">{{ byStatus[status] ?? 0 }}</span>
+            {{ statusLabel(status) }} <span class="tab-count">{{ byStatus[status] ?? 0 }}</span>
           </el-radio-button>
         </el-radio-group>
       </div>
@@ -150,9 +164,14 @@
         <el-table-column :label="tab === 'sales' ? bt('tmSource') : bt('inboxSubject')" width="160">
           <template #default="{ row }">
             <div class="bht-cell-stack">
-              <span v-if="extraOf(row).loaded"><el-tag size="small" type="info" effect="plain" disable-transitions>{{ bt(`tmSource${extraOf(row).source}`) }}</el-tag></span>
+              <template v-if="crmOn && tab === 'sales' && row.leadSource">
+                <span><el-tag size="small" type="info" effect="plain" disable-transitions>{{ sourceLabel(row.leadSource) }}</el-tag></span>
+                <span v-if="row.campaign" class="bht-cell-sub" :title="row.campaign">{{ row.campaign }}</span>
+              </template>
+              <span v-else-if="extraOf(row).loaded"><el-tag size="small" type="info" effect="plain" disable-transitions>{{ bt(`tmSource${extraOf(row).source}`) }}</el-tag></span>
               <span v-if="row.enquiryType && extraOf(row).source === 'CONTACT_US'" class="bht-cell-sub">{{ enquiryTypeLabel(row.enquiryType) }}</span>
-              <span v-if="tab === 'sales'" class="bht-cell-sub">{{ bt(`tmCategory${row.enquiryCategory || 'GENERAL'}`) }}</span>
+              <span v-if="crmOn && tab === 'sales' && row.replyChannel" class="bht-cell-sub">{{ crmChannelLabel(row.replyChannel) }}</span>
+              <span v-else-if="tab === 'sales'" class="bht-cell-sub">{{ bt(`tmCategory${row.enquiryCategory || 'GENERAL'}`) }}</span>
             </div>
           </template>
         </el-table-column>
@@ -178,6 +197,8 @@
               <div class="bht-cell-stack">
                 <span><el-tag size="small" :type="statusTag(row.pipelineStatus)" disable-transitions>{{ statusLabel(row.pipelineStatus) }}</el-tag></span>
                 <span v-if="row.pipelineStatus === 'LOST' && row.lostReason" class="bht-cell-sub">{{ lostReasonLabel(row.lostReason) }}</span>
+                <span v-if="crmOn && row.pipelineStatus === 'WON' && row.finalPriceUsd" class="bht-cell-sub">{{ usd(row.finalPriceUsd) }}</span>
+                <span v-if="crmOn && row.openToGroup && row.pipelineStatus !== 'WON' && row.pipelineStatus !== 'LOST'" class="bht-cell-sub">{{ bt('crmOpenToGroup') }}</span>
               </div>
             </template>
           </el-table-column>
@@ -193,6 +214,7 @@
                 <span v-if="row.nextFollowUp" :class="{ 'is-overdue': isOverdue(row.nextFollowUp, row.pipelineStatus) }">{{ row.nextFollowUp }}</span>
                 <span v-else class="bht-cell-sub">-</span>
                 <span v-if="isOverdue(row.nextFollowUp, row.pipelineStatus)" class="is-overdue bht-cell-sub">{{ bt('tmOverdue') }}</span>
+                <span v-else-if="crmOn && followUpState(row, today) === 'due'" class="is-due bht-cell-sub">{{ bt('crmDueToday') }}</span>
               </div>
             </template>
           </el-table-column>
@@ -277,7 +299,12 @@
       <pagination v-show="filtered.length > 0" v-model:page="pageNum" v-model:limit="pageSize" :total="filtered.length" @pagination="() => undefined" />
     </el-card>
 
-    <enquiry-detail-drawer v-model="detailVisible" :enquiry-id="detailId" :staff-options="staffOptions" @changed="reload" @moved="onMoved" @deleted="reload" />
+    <enquiry-detail-drawer v-model="detailVisible" :enquiry-id="detailId" :staff-options="staffOptions" @changed="reload" @moved="onMoved" @deleted="reload" @open="(id: string | number) => openDetail({ id })" />
+
+    <template v-if="crmOn">
+      <crm-lead-dialog v-model="leadVisible" :staff-options="staffOptions" :rows="rows" :me="userStore.userId" @created="onLeadCreated" />
+      <crm-report-dialog v-model="reportVisible" />
+    </template>
 
     <el-dialog v-model="assignVisible" :title="bt('tmAssignTitle', { n: assignIds.length })" width="420px" append-to-body>
       <el-select v-model="assignTo" :placeholder="bt('tmChooseStaff')" clearable filterable style="width: 100%">
@@ -313,9 +340,12 @@ import { type EnquirySource, enquirySource, messageExcerpt, parseEnquiryMessage,
 import { INBOX_LIMIT, type InboxRow, type InboxTab, filterInbox, inboxCounts, readOverrides, saveOverride, statusCounts, tabOf } from '../inbox';
 import { loadInbox } from '../inboxApi';
 import { loadStaffOptions } from '../staffOptions';
-import { ENQUIRY_STATUS_TAG, PIPELINE_TABS, PROPOSAL_CREATE_ENABLED, VERSION_STATUS_TAG, isOverdue } from '../tailorMade';
+import { ENQUIRY_STATUS_TAG, PIPELINE_TABS, PROPOSAL_CREATE_ENABLED, VERSION_STATUS_TAG, isOverdue, todayText } from '../tailorMade';
 import { useTailorMadeLabels } from '../useTailorMadeLabels';
 import EnquiryDetailDrawer from './EnquiryDetailDrawer.vue';
+import { CRM_ENABLED, CRM_VIEWS, type CrmView, crmViewCounts, followUpState, inCrmView, sortByFollowUp, usd } from '../crm/crm';
+import CrmLeadDialog from '../crm/CrmLeadDialog.vue';
+import CrmReportDialog from '../crm/CrmReportDialog.vue';
 
 /** Table rows reach the handlers as Element Plus rows: same objects, loosely typed */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -324,7 +354,7 @@ type Row = any;
 const props = withDefaults(defineProps<{ mode?: 'enquiries' | 'proposals' }>(), { mode: 'enquiries' });
 
 const { bt } = useBoxhillI18n();
-const { statusLabel, versionLabel, lostReasonLabel, travellersText } = useTailorMadeLabels();
+const { statusLabel, versionLabel, lostReasonLabel, travellersText, sourceLabel, crmChannelLabel } = useTailorMadeLabels();
 const { openPage } = useMenuNav();
 const router = useRouter();
 const userStore = useUserStore();
@@ -339,6 +369,14 @@ const canAssignAny = canAssignEnquiry || canMarkRead;
 const canSelect = canAssignAny || canDelete;
 const canAddProposal = PROPOSAL_CREATE_ENABLED && checkPermi(['boxhilltravel_manager:tm_proposal:add']);
 const canQueryProposal = checkPermi(['boxhilltravel_manager:tm_proposal:query']);
+
+/* ---------- customer follow-up (CRM), see crm/crm.ts ---------- */
+const crmOn = CRM_ENABLED && props.mode === 'enquiries';
+const canAddLead = checkPermi(['boxhilltravel_manager:enquiry:add']);
+const today = todayText();
+const crmView = ref<CrmView>('all');
+const leadVisible = ref(false);
+const reportVisible = ref(false);
 
 /** Proposals view: only the stages where a proposal has gone out */
 const PROPOSAL_TABS: EnquiryStatus[] = ['PROPOSAL_SENT', 'ACCEPTED', 'WON'];
@@ -411,10 +449,19 @@ const baseFilter = computed(() => {
 });
 /** Rows of the tab under every filter except the status tab (for the status counts) */
 const inTab = computed(() => filterInbox(rows.value, baseFilter.value, overrides.value));
-const byStatus = computed(() => statusCounts(inTab.value));
+/** CRM views (Due today / overdue, Unassigned, Open to joining a group) come before the status tabs */
+const crmOnTab = computed(() => crmOn && tab.value === 'sales');
+const crmCounts = computed(() => crmViewCounts(inTab.value as any[], today));
+const crmViewOptions = computed(() => CRM_VIEWS.map(view => ({ value: view, label: bt(`crmView${view}`), count: crmCounts.value[view] })));
+const inView = computed(() => {
+  if (!crmOnTab.value || crmView.value === 'all') return inTab.value;
+  const list = inTab.value.filter(row => inCrmView(row as any, crmView.value, today));
+  return crmView.value === 'due' ? sortByFollowUp(list as any[]) : list;
+});
+const byStatus = computed(() => statusCounts(inView.value));
 const filtered = computed(() => {
-  if (tab.value !== 'sales' || statusTab.value === 'all') return inTab.value;
-  return inTab.value.filter(row => String(row.pipelineStatus || 'NEW') === statusTab.value);
+  if (tab.value !== 'sales' || statusTab.value === 'all') return inView.value;
+  return inView.value.filter(row => String(row.pipelineStatus || 'NEW') === statusTab.value);
 });
 const pageRows = computed(() => filtered.value.slice((pageNum.value - 1) * pageSize.value, pageNum.value * pageSize.value));
 const counts = computed(() => inboxCounts(rows.value, overrides.value));
@@ -422,10 +469,11 @@ const counts = computed(() => inboxCounts(rows.value, overrides.value));
 const visibleTabs = computed<EnquiryStatus[]>(() => {
   if (props.mode === 'proposals') return PROPOSAL_TABS;
   const tabs = [...PIPELINE_TABS];
-  if (byStatus.value.ON_HOLD) tabs.splice(5, 0, 'ON_HOLD');
+  if (crmOn) tabs.splice(3, 0, 'NEGOTIATING');
+  if (byStatus.value.ON_HOLD) tabs.splice(tabs.indexOf('LOST'), 0, 'ON_HOLD');
   return tabs;
 });
-const tabTotal = computed(() => inTab.value.length);
+const tabTotal = computed(() => inView.value.length);
 const filtersInUse = computed(() => activeFilterCount(filters.value, [], [dateRange.value]) > 0);
 const subtitle = computed(() => {
   if (props.mode === 'proposals') return bt('tmProposalsSubtitle');
@@ -470,6 +518,7 @@ const resetQuery = () => {
   filters.value = emptyFilters();
   resetDateRange();
   statusTab.value = 'all';
+  crmView.value = 'all';
   handleQuery();
 };
 
@@ -543,6 +592,10 @@ const moveTo = (row: Row, target: InboxTab) => {
   // A trace others can see in the enquiry's activity (the choice itself is kept in this browser)
   if (canEnquiryEdit) addEnquiryNote(row.id, { noteType: 'NOTE', content: text }).catch(() => undefined);
 };
+const onLeadCreated = (id: string | number) => {
+  reload();
+  if (id != null) openDetail({ id });
+};
 const onMoved = () => {
   overrides.value = readOverrides();
   reload();
@@ -614,6 +667,8 @@ useRouteFilter(query => {
   if (assignee) filters.value.assigneeId = assignee;
   filters.value.attentionOnly = queryText(query, 'attention') === '1' || undefined;
   filters.value.overdueOnly = queryText(query, 'overdue') === '1' || undefined;
+  const view = queryText(query, 'view') as CrmView;
+  if (crmOn && CRM_VIEWS.includes(view)) crmView.value = view;
   const unread = queryText(query, 'unread') === '1' || queryText(query, 'readStatus') === '0';
   filters.value.readStatus = unread ? 0 : undefined;
   pageNum.value = 1;
@@ -693,6 +748,15 @@ onMounted(async () => {
 .is-overdue {
   color: var(--el-color-danger);
   font-weight: 500;
+}
+
+.is-due {
+  color: var(--el-color-warning-dark-2);
+  font-weight: 500;
+}
+
+.crm-views {
+  margin-bottom: 10px;
 }
 
 .bht-cell-main-text {
