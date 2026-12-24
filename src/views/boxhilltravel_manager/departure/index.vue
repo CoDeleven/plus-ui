@@ -132,6 +132,10 @@
             <el-option v-for="item in departureStatusOptions" :key="item.value" :label="item.label" :value="item.value" />
           </el-select>
         </el-form-item>
+        <el-form-item :label="bt('stopSales')" prop="salesClosed">
+          <el-switch v-model="form.salesClosed" />
+          <div class="form-tip">{{ bt('stopSalesTip') }}</div>
+        </el-form-item>
         <el-form-item :label="bt('remark')" prop="remark">
           <el-input v-model="form.remark" type="textarea" :placeholder="bt('enterRemark')" />
         </el-form-item>
@@ -245,7 +249,8 @@ const initFormData: DepartureForm = {
   salePrice: undefined,
   discountRate: undefined,
   status: undefined,
-  remark: undefined
+  remark: undefined,
+  salesClosed: false
 };
 
 const data = reactive<PageData<DepartureForm, DepartureQuery>>({
@@ -547,6 +552,14 @@ watch(
   width: 100%;
   margin-top: 4px;
   color: var(--el-color-warning);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.form-tip {
+  width: 100%;
+  margin-top: 4px;
+  color: var(--el-text-color-secondary);
   font-size: 12px;
   line-height: 1.4;
 }

@@ -415,6 +415,8 @@ export default {
       cancelled: "已取消",
       full: "已满",
       ended: "已结束",
+      stopSales: "停止销售",
+      stopSalesTip: "开启后网站不再接受此团期的新预订，已有订单不受影响。关闭即可重新开放。",
       salesClosed: "已停售",
       bookingClosedCutoff: "已截止（7天）",
       bookingClosedCutoffTip: "距出发不到7天，网站已停止接受预订",

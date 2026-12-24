@@ -415,6 +415,8 @@ export default {
       cancelled: "Cancelled",
       full: "Full",
       ended: "Ended",
+      stopSales: "Stop sales",
+      stopSalesTip: "On: the website no longer takes new bookings for this date. Existing bookings are not changed. Turn off to reopen.",
       salesClosed: "Sales closed",
       bookingClosedCutoff: "Closed (7-day)",
       bookingClosedCutoffTip: "Leaves in less than 7 days, so the website no longer takes bookings for it",

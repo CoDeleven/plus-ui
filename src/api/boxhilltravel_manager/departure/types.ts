@@ -129,6 +129,9 @@ export interface DepartureForm extends BaseEntity {
    * 备注
    */
   remark?: string;
+
+  /** Stop new bookings on this date without cancelling it. */
+  salesClosed?: boolean;
 }
 
 export interface DepartureQuery extends PageQuery {
