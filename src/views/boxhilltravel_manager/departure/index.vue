@@ -64,7 +64,9 @@
         </el-table-column>
         <el-table-column :label="bt('status')" align="center" prop="status" width="120">
           <template #default="scope">
-            <span>{{ departureStatusLabel(scope.row.status) }}</span>
+            <el-tag :type="stateTag(rowState(scope.row))" :title="stateTip(rowState(scope.row))" size="small" disable-transitions>
+              {{ rowState(scope.row) ? stateLabel(rowState(scope.row)) : departureStatusLabel(scope.row.status) }}
+            </el-tag>
           </template>
         </el-table-column>
         <el-table-column :label="bt('remark')" prop="remark" min-width="140" show-overflow-tooltip />
@@ -151,7 +153,9 @@ import { useBoxhillI18n } from '../useBoxhillI18n';
 import { useDepartureGuard } from './useDepartureGuard';
 import {
   DEPARTURE_STATUS_CANCELLED,
+  bookingToday,
   departureErrors,
+  departureState,
   isPastDeparture,
   salePriceAboveBase,
   sortByDepartureDate,
@@ -204,6 +208,9 @@ const departureTypeLabel = (value?: number) => departureTypeOptions.value.find(i
 const departureStatusLabel = (value?: number) => departureStatusOptions.value.find(item => item.value === value)?.label || '-';
 
 const today = new Date();
+// Status tag as the website treats the date today (adds "Sales closed" and "Closed (7-day)")
+const bookingDay = bookingToday(today);
+const rowState = (row: DepartureVO) => departureState(row, bookingDay);
 const departureList = ref<DepartureVO[]>([]);
 const showPast = ref(false);
 const sortedDepartures = computed(() => sortByDepartureDate(departureList.value));
@@ -214,7 +221,7 @@ const hiddenPastCount = computed(() => sortedDepartures.value.length - shownDepa
 /** Status the open form had when it was loaded, to notice a change to Cancelled. */
 const loadedStatus = ref<number>();
 
-const { discountLabel, confirmWithBookings } = useDepartureGuard();
+const { discountLabel, confirmWithBookings, stateLabel, stateTag, stateTip } = useDepartureGuard();
 const buttonLoading = ref(false);
 const { loading, withLoading } = useLoading(true);
 const { showSearch } = useSearchToggle();

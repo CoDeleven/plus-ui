@@ -52,7 +52,7 @@
               {{ discountLabel(row.basePrice, row.salePrice) }}
             </span>
           </span>
-          <span><el-tag :type="statusTag(row.status)" size="small" disable-transitions>{{ statusLabel(row.status) }}</el-tag></span>
+          <span><el-tag :type="rowState(row) ? stateTag(rowState(row)) : statusTag(row.status)" :title="stateTip(rowState(row))" size="small" disable-transitions>{{ rowState(row) ? stateLabel(rowState(row)) : statusLabel(row.status) }}</el-tag></span>
           <span class="te-row-tools">
             <el-button link type="primary" @click="editRow(row)" v-hasPermi="['boxhilltravel_manager:departure:edit']">{{ bt('edit') }}</el-button>
             <el-button link type="primary" @click="duplicateRow(row)" v-hasPermi="['boxhilltravel_manager:departure:add']">{{ bt('teCopy') }}</el-button>
@@ -138,7 +138,7 @@ import type { DepartureForm, DepartureVO } from '@/api/boxhilltravel_manager/dep
 import { addDays, discountRateOf, formatDay, normalizeDateValue, snapshotOf } from '../editorUtils';
 import modal from '@/plugins/modal';
 import { checkPermi } from '@/utils/permission';
-import { DEPARTURE_STATUS_CANCELLED, departureErrors, salePriceAboveBase, tripDays } from '../../departure/departureView';
+import { DEPARTURE_STATUS_CANCELLED, bookingToday, departureErrors, departureState, salePriceAboveBase, tripDays } from '../../departure/departureView';
 import { useDepartureGuard } from '../../departure/useDepartureGuard';
 
 type Row = Partial<DepartureVO> & { tmpKey?: string };
@@ -154,7 +154,7 @@ const props = defineProps<{
 const emit = defineEmits<{ (e: 'dirty', value: boolean): void }>();
 const { bt } = useBoxhillI18n();
 
-const { discountLabel, confirmWithBookings } = useDepartureGuard();
+const { discountLabel, confirmWithBookings, stateLabel, stateTag, stateTip } = useDepartureGuard();
 
 // computed so the labels follow a language switch (the page is not reloaded)
 const typeOptions = computed(() => [
@@ -224,6 +224,9 @@ let tmpSeq = 0;
 const today = new Date().toISOString().slice(0, 10);
 const rowKey = (row: Row) => (row.id ? `p${row.id}` : row.tmpKey!);
 const isPast = (row: Row) => (normalizeDateValue(row.departureDate) || '') < today;
+// Status tag as the website treats the date today (adds "Sales closed" and "Closed (7-day)")
+const bookingDay = bookingToday();
+const rowState = (row: Row) => (row.id ? departureState({ ...row, departureDate: normalizeDateValue(row.departureDate) }, bookingDay) : undefined);
 const openCount = computed(() => rows.value.filter((r) => r.status === 1 && !isPast(r)).length);
 const visibleRows = computed(() => (filter.value === 'all' ? rows.value : rows.value.filter((r) => !isPast(r) || drafts[rowKey(r)])));
 const visibleRowsWithNew = computed(() => (newRow.value ? [newRow.value, ...visibleRows.value] : visibleRows.value));
