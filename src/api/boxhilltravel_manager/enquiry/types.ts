@@ -4,8 +4,62 @@
  */
 import type { TmProposalWithVersionsVO } from '@/api/boxhilltravel_manager/tm_proposal/types';
 
+/**
+ * Customer follow-up (CRM) fields, see the developer issue "Backend: customer follow-up (CRM) on
+ * Enquiries + one-time import of the lead sheet". Optional until the backend returns them.
+ */
+export interface EnquiryCrmFields {
+  /** WEBSITE, META_LEAD_FORM, META_AD, WHATSAPP, EMAIL, REFERRAL, REPEAT, OTHER, UNKNOWN */
+  leadSource?: string;
+  /** Ad campaign name, e.g. "Beijing & Shanghai" */
+  campaign?: string;
+  /** Link to the conversation (Meta Business inbox, WhatsApp, Gmail thread); staff only */
+  chatUrl?: string;
+  firstContactDate?: string;
+  quoteSentDate?: string;
+  /** Free text quote summary from before quotes were made in the admin */
+  quotedPriceText?: string;
+  /** Always USD. Filled by the server from the order when the deposit is paid (other currencies at the day rate, original in a note); staff may correct it */
+  finalPriceUsd?: number;
+  confirmedDepartureDate?: string;
+  openToGroup?: boolean;
+  groupCode?: string;
+  tripRequirements?: string;
+  /** LEAD_SHEET_2026_12 for imported rows */
+  importBatch?: string;
+
+  /* ---- batch 1 ---- */
+  /** Nationality (ISO 3166-1 alpha-2), for visa notes */
+  nationality?: string;
+  /** Country of residence (ISO alpha-2), for the contact time zone */
+  country?: string;
+  /** UNDER_1000, 1000_2000, 2000_3500, 3500_5000, OVER_5000, NOT_SURE (USD per person) */
+  budgetRange?: string;
+  /** WHATSAPP, EMAIL, PHONE, MESSENGER */
+  preferredContactMethod?: string;
+  /** When the automatic first email went out (server) */
+  autoReplySentAt?: string;
+  /** First staff reply (call, email, WhatsApp note or reply); the auto email does not count */
+  firstReplyTime?: string;
+  /** Follow-ups logged since the customer last replied (0..4); reset by a customer reply */
+  followUpCount?: number;
+  /** Read from the linked order, never typed in here */
+  depositPaidDate?: string;
+  balanceDueDate?: string;
+}
+
+/** POST /{id}/follow-ups (batch 1): a cadence follow-up was sent; the server sets the next date */
+export interface EnquiryFollowUpForm {
+  channel: 'EMAIL' | 'WHATSAPP' | 'MESSENGER' | 'PHONE';
+  /** Optional text, saved as a note */
+  note?: string;
+  /** true when the customer has answered (resets the cadence) */
+  customerReplied?: boolean;
+}
+
 /** EnquiryPipelineStatus (Java enum). ACCEPTED and WON are set by the system only. */
-export type EnquiryStatus = 'NEW' | 'CONTACTED' | 'PROPOSAL_SENT' | 'ACCEPTED' | 'WON' | 'ON_HOLD' | 'LOST';
+/** NEGOTIATING is new with the CRM issue (owner's step between Quote sent and Deposit paid). */
+export type EnquiryStatus = 'NEW' | 'CONTACTED' | 'PROPOSAL_SENT' | 'NEGOTIATING' | 'ACCEPTED' | 'WON' | 'ON_HOLD' | 'LOST';
 export type EnquiryCategory = 'GENERAL' | 'TAILOR_MADE';
 export type EnquiryNoteType = 'NOTE' | 'CALL' | 'EMAIL' | 'WHATSAPP' | 'STATUS' | 'SYSTEM';
 
@@ -27,7 +81,7 @@ export interface EnquiryQuery {
 }
 
 /** EnquiryListVo */
-export interface EnquiryListVO {
+export interface EnquiryListVO extends EnquiryCrmFields {
   id: string | number;
   createTime?: string;
   enquiryCategory?: EnquiryCategory;
@@ -106,7 +160,7 @@ export interface EnquiryAssignForm {
 }
 
 /** PUT /{id} (EnquiryUpdateBo) */
-export interface EnquiryUpdateForm {
+export interface EnquiryUpdateForm extends Omit<EnquiryCrmFields, 'importBatch' | 'autoReplySentAt' | 'firstReplyTime' | 'followUpCount' | 'depositPaidDate' | 'balanceDueDate'> {
   destination?: string;
   tourId?: string | number;
   travelWhen?: string;
@@ -129,4 +183,43 @@ export interface EnquiryNoteForm {
 export interface StaffOptionVO {
   userId: string | number;
   nickName: string;
+}
+
+/** POST /enquiry (CRM): a customer who wrote by WhatsApp, email, Messenger or a Meta form */
+export interface EnquiryCreateForm extends Omit<EnquiryCrmFields, 'importBatch' | 'finalPriceUsd' | 'autoReplySentAt' | 'firstReplyTime' | 'followUpCount' | 'depositPaidDate' | 'balanceDueDate'> {
+  fullName: string;
+  emailAddress?: string;
+  phoneNumber?: string;
+  replyChannel?: string;
+  destination?: string;
+  tourId?: string | number;
+  travelWhen?: string;
+  startDate?: string;
+  adults?: number;
+  children?: number;
+  assigneeId?: string | number;
+  nextFollowUp?: string;
+  /** Received date when it is not today ('YYYY-MM-DD') */
+  receivedDate?: string;
+  /** Becomes the first entry of the notes history */
+  firstNote?: string;
+}
+
+/** GET /enquiry/report?month=YYYY-MM (CRM) */
+export interface EnquiryReportLineVO {
+  key: string;
+  /** Average hours from lead created to first staff reply */
+  avgFirstReplyHours?: number;
+  leads: number;
+  quotes: number;
+  won: number;
+  lost: number;
+  revenueUsd: number;
+  conversion: number;
+}
+export interface EnquiryReportVO {
+  month: string;
+  totals: EnquiryReportLineVO;
+  bySource: EnquiryReportLineVO[];
+  byRep: EnquiryReportLineVO[];
 }

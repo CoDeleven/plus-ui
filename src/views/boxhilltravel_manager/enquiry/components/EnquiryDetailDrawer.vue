@@ -10,7 +10,7 @@
         </el-tag>
         <el-tag type="info" effect="plain" disable-transitions data-testid="detail-tab">{{ isSales ? bt('inboxSalesTab') : bt('inboxOtherTab') }}</el-tag>
         <el-tag v-if="detail.lastRepliedAt" type="success" effect="plain" disable-transitions>{{ bt('repliedOn', { time: parseTime(detail.lastRepliedAt) }) }}</el-tag>
-        <el-tag type="info" effect="plain" disable-transitions data-testid="enquiry-source">{{ bt(`tmSource${source}`) }}</el-tag>
+        <el-tag type="info" effect="plain" disable-transitions data-testid="enquiry-source">{{ crmOn && detail.leadSource && detail.leadSource !== 'WEBSITE' ? sourceLabel(detail.leadSource) : bt(`tmSource${source}`) }}</el-tag>
         <span class="bht-cell-sub">{{ bt('tmReceivedOn', { date: parseTime(detail.createTime, '{y}-{m}-{d} {h}:{i}') }) }}</span>
       </template>
     </template>
@@ -157,6 +157,9 @@
           </div>
         </section>
 
+        <!-- Customer follow-up (CRM): source, campaign, chat link, quote and result, group matching -->
+        <crm-panel v-if="crmOn && isSales" :enquiry="detail" :can-edit="canEdit" @saved="afterCrmSave" @open="(id: string | number) => emit('open', id)" />
+
         <!-- Proposals -->
         <section v-if="isSales && canQueryProposal" class="ed-section">
           <div class="ed-section-head">
@@ -242,7 +245,7 @@
         <template v-if="statusForm.status === 'LOST'">
           <el-form-item :label="bt('tmLostReason')" prop="lostReason">
             <el-select v-model="statusForm.lostReason" :placeholder="bt('tmChooseReason')" style="width: 100%">
-              <el-option v-for="reason in LOST_REASONS" :key="reason" :label="lostReasonLabel(reason)" :value="reason" />
+              <el-option v-for="reason in lostReasons" :key="reason" :label="lostReasonLabel(reason)" :value="reason" />
             </el-select>
           </el-form-item>
           <el-form-item :label="bt('tmLostNote')" prop="lostNote">
@@ -289,13 +292,17 @@ import { useBoxhillI18n } from '../../useBoxhillI18n';
 import { useMenuNav } from '../../useMenuNav';
 import { ENQUIRY_STATUS_TAG, LOST_REASONS, NOTE_TYPES, PROPOSAL_CREATE_ENABLED, VERSION_STATUS_TAG, allowedStatusMoves, formatMoney, isOverdue } from '../tailorMade';
 import { useTailorMadeLabels } from '../useTailorMadeLabels';
+import { CRM_ENABLED, CRM_LOST_REASONS } from '../crm/crm';
+import CrmPanel from '../crm/CrmPanel.vue';
+
+const crmOn = CRM_ENABLED;
 
 const props = defineProps<{ enquiryId?: string | number; staffOptions: StaffOptionVO[] }>();
-const emit = defineEmits<{ changed: []; moved: []; deleted: [] }>();
+const emit = defineEmits<{ changed: []; moved: []; deleted: []; open: [id: string | number] }>();
 const visible = defineModel<boolean>({ default: false });
 
 const { bt } = useBoxhillI18n();
-const { statusLabel, versionLabel, proposalStatusLabel, lostReasonLabel, noteTypeLabel, channelLabel, travellersText } = useTailorMadeLabels();
+const { statusLabel, versionLabel, proposalStatusLabel, lostReasonLabel, noteTypeLabel, channelLabel, travellersText, sourceLabel } = useTailorMadeLabels();
 const { openPage } = useMenuNav();
 const router = useRouter();
 
@@ -484,7 +491,13 @@ const replyMessage = computed(
 );
 /** Newest first */
 const timeline = computed(() => (detail.value?.notes || []).toReversed());
-const statusMoves = computed(() => allowedStatusMoves(detail.value?.pipelineStatus));
+const statusMoves = computed(() => allowedStatusMoves(detail.value?.pipelineStatus, crmOn));
+/** With the CRM on: the owner's five lost reasons (older codes still show their label) */
+const lostReasons = crmOn ? CRM_LOST_REASONS : LOST_REASONS;
+const afterCrmSave = async () => {
+  await load();
+  emit('changed');
+};
 
 const statusTag = (status?: string) => ENQUIRY_STATUS_TAG[(status || 'NEW') as EnquiryStatus] || 'info';
 const versionTag = (status?: string) => VERSION_STATUS_TAG[status || ''] || 'info';
