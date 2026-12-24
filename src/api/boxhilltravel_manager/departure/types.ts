@@ -55,6 +55,9 @@ export interface DepartureVO {
    * 备注
    */
   remark: string;
+
+  /** Staff stopped new bookings on this date without cancelling it. */
+  salesClosed?: boolean;
   /**
    * 有效订单数（待付款、已支付、已确认、已完成），只在 GET /{id} 返回
    */

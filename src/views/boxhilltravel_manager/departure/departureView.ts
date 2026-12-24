@@ -4,6 +4,52 @@ export const DEPARTURE_STATUS_FULL = 2;
 export const DEPARTURE_STATUS_ENDED = 3;
 export const DEPARTURE_STATUS_CANCELLED = 4;
 
+/** Bookings close this many days before departure: leaves on the 15th → the 8th is the last day to book. */
+export const BOOKING_CUTOFF_DAYS = 7;
+/** The backend counts booking and cancellation days in this timezone. */
+const BOOKING_TIME_ZONE = 'America/New_York';
+
+/** Today (yyyy-mm-dd) as the booking system counts it. */
+export const bookingToday = (now: Date = new Date()): string => {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: BOOKING_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
+  const part = (type: string) => parts.find(p => p.type === type)?.value || '';
+  return `${part('year')}-${part('month')}-${part('day')}`;
+};
+
+export type DepartureState = 'available' | 'full' | 'ended' | 'cancelled' | 'salesClosed' | 'cutoff';
+
+/** Element Plus tag colour for each state. */
+export const DEPARTURE_STATE_TAG: Record<DepartureState, 'success' | 'warning' | 'info' | 'danger'> = {
+  available: 'success',
+  full: 'warning',
+  ended: 'info',
+  cancelled: 'danger',
+  salesClosed: 'warning',
+  cutoff: 'info'
+};
+
+/**
+ * What the website does with this date today: a date that has passed counts as Ended, and an
+ * Available date that stopped sales or leaves in under 7 days counts as closed. Undefined when the
+ * status is unknown.
+ */
+export const departureState = (
+  row: { status?: number | string; departureDate?: string; salesClosed?: boolean },
+  today: string = bookingToday()
+): DepartureState | undefined => {
+  const status = Number(row.status);
+  if (status === DEPARTURE_STATUS_CANCELLED) return 'cancelled';
+  if (status === DEPARTURE_STATUS_ENDED) return 'ended';
+  const day = dayNumber(row.departureDate);
+  const todayNumber = dayNumber(today);
+  if (day !== undefined && todayNumber !== undefined && day < todayNumber) return 'ended';
+  if (status === DEPARTURE_STATUS_FULL) return 'full';
+  if (status !== DEPARTURE_STATUS_AVAILABLE) return undefined;
+  if (row.salesClosed) return 'salesClosed';
+  if (day !== undefined && todayNumber !== undefined && day - todayNumber < BOOKING_CUTOFF_DAYS) return 'cutoff';
+  return 'available';
+};
+
 const dayNumber = (value?: string) => {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value ?? ''));
   if (!match) return undefined;

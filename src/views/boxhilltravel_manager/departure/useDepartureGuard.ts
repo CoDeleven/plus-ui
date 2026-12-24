@@ -3,8 +3,8 @@ import { h } from 'vue';
 import { getDeparture } from '@/api/boxhilltravel_manager/departure';
 import { useAppStore } from '@/store/modules/app';
 import { useBoxhillI18n } from '../useBoxhillI18n';
-import { discountOf, sumDepartureBookings } from './departureView';
-import type { DepartureBookings } from './departureView';
+import { DEPARTURE_STATE_TAG, discountOf, sumDepartureBookings } from './departureView';
+import type { DepartureBookings, DepartureState } from './departureView';
 
 interface DepartureRow {
   id?: string | number;
@@ -94,5 +94,18 @@ export const useDepartureGuard = () => {
     );
   };
 
-  return { discountLabel, formatDate, confirmWithBookings };
+  const STATE_LABEL_KEYS: Record<DepartureState, string> = {
+    available: 'available',
+    full: 'full',
+    ended: 'ended',
+    cancelled: 'cancelled',
+    salesClosed: 'salesClosed',
+    cutoff: 'bookingClosedCutoff'
+  };
+  /** Status tag text: Available / Full / Ended / Cancelled / Sales closed / Closed (7-day) */
+  const stateLabel = (state?: DepartureState) => (state ? bt(STATE_LABEL_KEYS[state]) : '-');
+  const stateTag = (state?: DepartureState) => (state ? DEPARTURE_STATE_TAG[state] : 'info');
+  const stateTip = (state?: DepartureState) => (state === 'cutoff' ? bt('bookingClosedCutoffTip') : '');
+
+  return { discountLabel, formatDate, confirmWithBookings, stateLabel, stateTag, stateTip };
 };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { departureErrors, discountOf, isPastDeparture, payPercent, salePriceAboveBase, sortByDepartureDate, sumDepartureBookings, tripDays } from '../departureView';
+import { bookingToday, departureErrors, departureState, discountOf, isPastDeparture, payPercent, salePriceAboveBase, sortByDepartureDate, sumDepartureBookings, tripDays } from '../departureView';
 
 describe('tripDays', () => {
   it('counts departure and return day (as the tour editor does)', () => {
@@ -81,5 +81,24 @@ describe('sumDepartureBookings', () => {
   it('is unknown when a departure could not be read or has no counts', () => {
     expect(sumDepartureBookings([{ activeOrderCount: 1, activeTravelerCount: 2 }, undefined])).toBeUndefined();
     expect(sumDepartureBookings([{}])).toBeUndefined();
+  });
+});
+
+describe('departureState', () => {
+  const today = '2027-03-08';
+  it('7-day cutoff: leaves on the 15th, the 8th is the last day to book', () => {
+    expect(departureState({ status: 1, departureDate: '2027-03-15' }, today)).toBe('available');
+    expect(departureState({ status: 1, departureDate: '2027-03-15' }, '2027-03-09')).toBe('cutoff');
+  });
+  it('statuses, sales closed and past dates', () => {
+    expect(departureState({ status: 2, departureDate: '2027-04-01' }, today)).toBe('full');
+    expect(departureState({ status: 3, departureDate: '2027-04-01' }, today)).toBe('ended');
+    expect(departureState({ status: 4, departureDate: '2027-03-01' }, today)).toBe('cancelled');
+    expect(departureState({ status: 1, departureDate: '2027-04-01', salesClosed: true }, today)).toBe('salesClosed');
+    expect(departureState({ status: 1, departureDate: '2027-03-01' }, today)).toBe('ended');
+    expect(departureState({ status: 9, departureDate: '2027-04-01' }, today)).toBeUndefined();
+  });
+  it('today is counted in New York time', () => {
+    expect(bookingToday(new Date('2027-01-01T03:00:00Z'))).toBe('2026-12-31');
   });
 });
