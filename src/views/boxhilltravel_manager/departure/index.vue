@@ -214,7 +214,7 @@ const departureStatusLabel = (value?: number) => departureStatusOptions.value.fi
 const today = new Date();
 // Status tag as the website treats the date today (adds "Sales closed" and "Closed (7-day)")
 const bookingDay = bookingToday(today);
-const rowState = (row: DepartureVO) => departureState(row, bookingDay);
+const rowState = (row: Parameters<typeof departureState>[0]) => departureState(row, bookingDay);
 const departureList = ref<DepartureVO[]>([]);
 const showPast = ref(false);
 const sortedDepartures = computed(() => sortByDepartureDate(departureList.value));
